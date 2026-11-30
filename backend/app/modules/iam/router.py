@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -100,6 +100,24 @@ class AuditLogOut(BaseModel):
     created_at: datetime
 
 
+@router.get("/auth/check-email")
+async def check_email_availability(
+    email: str,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str | bool]:
+    normalized_email = email.strip().lower()
+    existing = (
+        await db.execute(select(User).where(func.lower(User.email) == normalized_email))
+    ).scalar_one_or_none()
+    if existing is not None:
+        return {
+            "exists": True,
+            "email": normalized_email,
+            "approval_status": existing.approval_status,
+        }
+    return {"exists": False, "email": normalized_email}
+
+
 @router.post("/auth/register", response_model=PendingRegistrationOut, status_code=status.HTTP_201_CREATED)
 async def register_account(
     payload: RegisterRequest,
@@ -116,7 +134,7 @@ async def register_account(
     validate_email_for_role(payload.email, payload.role)
     normalized_email = payload.email.strip().lower()
 
-    existing = (await db.execute(select(User).where(User.email == normalized_email))).scalar_one_or_none()
+    existing = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -219,6 +237,12 @@ async def decide_registration(
     if user is None:
         raise HTTPException(status_code=404, detail="User registration not found")
 
+    if user.approval_status == "APPROVED" and payload.decision == "REJECTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Approved accounts cannot be rejected. Use Edit or Delete instead.",
+        )
+
     before = {"approval_status": user.approval_status, "is_active": user.is_active}
     user.approval_status = payload.decision
     user.is_active = payload.decision == "APPROVED"
@@ -261,7 +285,7 @@ async def admin_create_user(
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
     normalized_email = payload.email.strip().lower()
-    existing = (await db.execute(select(User).where(User.email == normalized_email))).scalar_one_or_none()
+    existing = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=409, detail=f"User with email '{normalized_email}' already exists.")
 
@@ -349,7 +373,7 @@ async def admin_update_user(
     if payload.email is not None:
         normalized_email = payload.email.strip().lower()
         if normalized_email != user.email:
-            dup = (await db.execute(select(User).where(User.email == normalized_email))).scalar_one_or_none()
+            dup = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
             if dup is not None:
                 raise HTTPException(status_code=409, detail=f"Email '{normalized_email}' is already registered.")
             user.email = normalized_email
@@ -436,7 +460,9 @@ async def admin_delete_user(
         raise HTTPException(status_code=404, detail="User record not found")
 
     role_names = {ur.role.name for ur in user.user_roles}
-    if RoleName.ADMIN in role_names or RoleName.SUPER_ADMIN in role_names:
+    if user.email.lower() == "placement.admin@iitm.ac.in" or (
+        (RoleName.ADMIN in role_names or RoleName.SUPER_ADMIN in role_names) and len(role_names) == 1
+    ):
         raise HTTPException(status_code=403, detail="Protected Admin accounts cannot be deleted.")
 
     snapshot = {
@@ -444,6 +470,52 @@ async def admin_delete_user(
         "full_name": user.full_name,
         "roles": [r.value for r in role_names],
     }
+    from sqlalchemy import text as sa_text
+    # Delete any child records referencing students.id first
+    student_ids = []
+    try:
+        async with db.begin_nested():
+            s_rows = (await db.execute(sa_text("SELECT id FROM students WHERE user_id = :uid"), {"uid": user_id})).fetchall()
+            student_ids = [r[0] for r in s_rows]
+    except Exception:
+        pass
+
+    for sid in student_ids:
+        for child_sql in [
+            "DELETE FROM recruitment_applications WHERE student_id = :sid",
+            "DELETE FROM recruitment_interviews WHERE student_id = :sid",
+            "DELETE FROM recruitment_offers WHERE student_id = :sid",
+            "DELETE FROM training_examiner_evaluations WHERE student_id = :sid",
+            "DELETE FROM training_activity_points WHERE student_id = :sid",
+            "DELETE FROM training_stage_progress WHERE student_id = :sid",
+            "DELETE FROM student_resumes WHERE student_id = :sid",
+            "DELETE FROM student_documents WHERE student_id = :sid",
+        ]:
+            try:
+                async with db.begin_nested():
+                    await db.execute(sa_text(child_sql), {"sid": sid})
+            except Exception:
+                pass
+
+    cleanup_statements = [
+        "UPDATE audit_logs SET actor_id = NULL WHERE actor_id = :uid",
+        "UPDATE configuration_settings SET updated_by = NULL WHERE updated_by = :uid",
+        "UPDATE user_roles SET assigned_by = NULL WHERE assigned_by = :uid",
+        "DELETE FROM students WHERE user_id = :uid",
+        "DELETE FROM recruiters WHERE user_id = :uid",
+        "DELETE FROM examiners WHERE user_id = :uid",
+        "DELETE FROM coordinators WHERE user_id = :uid",
+        "DELETE FROM user_roles WHERE user_id = :uid",
+        "DELETE FROM portal_examiner_evaluation_records WHERE lower(student_roll) = split_part(lower(:uemail), '@', 1)",
+        "DELETE FROM student_training_stage_records WHERE lower(student_roll) = split_part(lower(:uemail), '@', 1)",
+    ]
+    for stmt_sql in cleanup_statements:
+        try:
+            async with db.begin_nested():
+                await db.execute(sa_text(stmt_sql), {"uid": user_id, "uemail": user.email})
+        except Exception:
+            pass
+
     await db.delete(user)
     await db.flush()
 

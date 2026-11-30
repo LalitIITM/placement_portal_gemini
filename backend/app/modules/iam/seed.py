@@ -46,12 +46,6 @@ async def ensure_base_seed(db: AsyncSession) -> None:
     # 3. Seed the 4 primary test users (Student, Examiner, Recruiter, Admin) with password "123456"
     seeded_accounts = [
         {
-            "email": "22f3001013@ds.study.iitm.ac.in",
-            "full_name": "Test Student (22F3001013)",
-            "role": RoleName.STUDENT,
-            "org_or_dept": "BS Data Science • Roll 22F3001013",
-        },
-        {
             "email": "shyam@ds.iitm.ac.in",
             "full_name": "Shyam (Viva Examiner)",
             "role": RoleName.EXAMINER,
@@ -128,46 +122,3 @@ async def ensure_base_seed(db: AsyncSession) -> None:
                         preferred_locations="Bengaluru, Chennai, Hyderabad, Pune",
                     )
                 )
-
-    # 4. Keep legacy demo student account seeded for backward-compatible E2E tests
-    demo_email = "22f3001234@ds.study.iitm.ac.in"
-    demo_user = (await db.execute(select(User).where(User.email == demo_email))).scalar_one_or_none()
-    if demo_user is None:
-        demo_user = User(
-            email=demo_email,
-            full_name="Aarav Sharma",
-            is_active=True,
-            approval_status="APPROVED",
-            organization_or_dept="BS Data Science • Roll 22F3001234",
-            password_hash=default_pw_hash,
-        )
-        db.add(demo_user)
-        await db.flush()
-
-        db.add(UserRole(user_id=demo_user.id, role_id=existing_roles[RoleName.STUDENT].id, is_primary=True))
-        db.add(UserRole(user_id=demo_user.id, role_id=existing_roles[RoleName.PLACEMENT_COORDINATOR].id, is_primary=False))
-        db.add(UserRole(user_id=demo_user.id, role_id=existing_roles[RoleName.ADMIN].id, is_primary=False))
-
-        student = Student(
-            user_id=demo_user.id,
-            roll_number="22F3001234",
-            program=ProgramType.BS_DATA_SCIENCE,
-            current_level=ProgramLevel.BS,
-            cgpa=Decimal("8.92"),
-            active_backlogs=0,
-            graduation_year=2027,
-        )
-        db.add(student)
-        await db.flush()
-
-        db.add(
-            StudentProfile(
-                student_id=student.id,
-                headline="BS Data Science Senior | ML Systems & Full-Stack Engineering",
-                city="Chennai",
-                state="Tamil Nadu",
-                preferred_roles="Machine Learning Engineer, Data Scientist, Backend Engineer",
-                preferred_locations="Bengaluru, Hyderabad, Chennai, Remote",
-            )
-        )
-    await db.flush()

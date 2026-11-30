@@ -27,6 +27,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     handleRegistrationDecision,
     handleAdminDownloadRosterCsv,
     handleDownloadFullTrainingReportCsv,
+    handleDownloadExaminerVivaReportCsv,
+    handleDownloadRecruiterDrivesReportCsv,
+    handleDownloadMasterAllDataCsv,
     questionBank,
     handleCreateQuestionDirect,
     handleUpdateQuestionInBank,
@@ -293,8 +296,35 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       onClick={handleDownloadFullTrainingReportCsv}
                       className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shadow-sm"
                     >
-                      Download Full Student Training &amp; Readiness Report (.csv)
+                      Student Training &amp; Readiness (.csv)
                     </button>
+                    {handleDownloadExaminerVivaReportCsv && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadExaminerVivaReportCsv}
+                        className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold transition shadow-sm"
+                      >
+                        Examiner 1-on-1 Vivas &amp; Workload (.csv)
+                      </button>
+                    )}
+                    {handleDownloadRecruiterDrivesReportCsv && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadRecruiterDrivesReportCsv}
+                        className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold transition shadow-sm"
+                      >
+                        Recruiters &amp; Drives (.csv)
+                      </button>
+                    )}
+                    {handleDownloadMasterAllDataCsv && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadMasterAllDataCsv}
+                        className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition shadow-md"
+                      >
+                        ⬇ Download ALL Platform Data (Master Workbook .csv)
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -611,15 +641,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   </>
                                 ) : (
                                   <>
-                                    {reg.role === "STUDENT" && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenUserDossier(reg)}
-                                        className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 font-semibold text-[11px] transition"
-                                      >
-                                        Full Profile
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenUserDossier(reg)}
+                                      className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 font-semibold text-[11px] transition"
+                                    >
+                                      Full Profile
+                                    </button>
                                     {reg.status !== "APPROVED" && (
                                       <button
                                         type="button"
@@ -632,8 +660,18 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                     {reg.status !== "REJECTED" && (
                                       <button
                                         type="button"
+                                        disabled={reg.status === "APPROVED"}
+                                        title={
+                                          reg.status === "APPROVED"
+                                            ? "Approved accounts cannot be rejected. Use Edit or Delete instead."
+                                            : "Reject registration request"
+                                        }
                                         onClick={() => handleRegistrationDecision(reg.id, "REJECTED")}
-                                        className="px-2.5 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white font-semibold text-[11px] transition"
+                                        className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition ${
+                                          reg.status === "APPROVED"
+                                            ? "bg-slate-800/60 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-60"
+                                            : "bg-amber-600/80 hover:bg-amber-500 text-white"
+                                        }`}
                                       >
                                         Reject
                                       </button>
@@ -983,20 +1021,39 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           {r.role === "RECRUITER" && (
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
                               <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
-                                2. Corporate Recruiter Profile &amp; Drives ({postedDrives.length})
+                                2. Corporate Recruiter Full Profile &amp; Drives ({postedDrives.length})
                               </h4>
                               {rec ? (
                                 <>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                                    <div><span className="text-slate-400">Company:</span> <span className="text-slate-100 font-semibold">{rec.companyName}</span></div>
-                                    <div><span className="text-slate-400">Designation:</span> <span className="text-slate-200">{rec.designation}</span></div>
+                                    <div><span className="text-slate-400">Company Name:</span> <span className="text-slate-100 font-semibold">{rec.companyName}</span></div>
+                                    <div><span className="text-slate-400">Company Type &amp; Size:</span> <span className="text-slate-200">{rec.companyType} • {rec.companySize}</span></div>
+                                    <div><span className="text-slate-400">Recruiter Designation:</span> <span className="text-slate-200">{rec.designation}</span></div>
+                                    <div><span className="text-slate-400">Mobile Number:</span> <span className="text-slate-200">{rec.mobileNumber || "—"}</span></div>
                                     <div><span className="text-slate-400">Headquarters:</span> <span className="text-slate-200">{rec.headquartersLocation}</span></div>
+                                    <div><span className="text-slate-400">Hiring Locations:</span> <span className="text-slate-200">{rec.hiringLocations || "—"}</span></div>
+                                    <div><span className="text-slate-400">Work Mode &amp; Hiring Mode:</span> <span className="text-cyan-300 font-semibold">{rec.workMode} • {rec.hiringMode}</span></div>
                                     <div><span className="text-slate-400">Compensation Range:</span> <span className="text-emerald-300 font-semibold">{rec.compensationRange}</span></div>
+                                    <div><span className="text-slate-400">Target Roles:</span> <span className="text-slate-200">{rec.targetRoles || "—"}</span></div>
+                                    <div><span className="text-slate-400">Expected Headcount:</span> <span className="text-slate-200">{rec.expectedHeadcount || "—"}</span></div>
+                                    <div><span className="text-slate-400">Founded Year:</span> <span className="text-slate-200">{rec.foundedYear || "—"}</span></div>
+                                    <div><span className="text-slate-400">CIN / GST Number:</span> <span className="text-slate-200">{rec.cinOrGstNumber || "—"}</span></div>
                                   </div>
+                                  {rec.companyOverview && (
+                                    <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
+                                      <span className="text-slate-400 font-semibold">Company Overview: </span>
+                                      {rec.companyOverview}
+                                    </div>
+                                  )}
                                   <div className="flex flex-wrap gap-2 pt-1">
                                     {rec.linkedinUrl && (
                                       <a href={rec.linkedinUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">
-                                        Verify LinkedIn ↗
+                                        Recruiter LinkedIn ↗
+                                      </a>
+                                    )}
+                                    {rec.companyLinkedinUrl && (
+                                      <a href={rec.companyLinkedinUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold">
+                                        Company LinkedIn ↗
                                       </a>
                                     )}
                                     {rec.companyWebsite && (
@@ -1005,6 +1062,17 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                       </a>
                                     )}
                                   </div>
+                                  {postedDrives.length > 0 && (
+                                    <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Posted Job Drives</div>
+                                      {postedDrives.map((j: any) => (
+                                        <div key={j.id} className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]">
+                                          <span className="text-white font-semibold">{j.title} ({j.roleType})</span>
+                                          <span className="text-emerald-300">{j.ctcOrStipend}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
                                 </>
                               ) : (
                                 <div className="text-slate-400">No extended corporate metadata attached yet.</div>
@@ -1015,20 +1083,31 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           {r.role === "EXAMINER" && (
                             <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
                               <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
-                                2. Examiner Credentials &amp; Evaluations ({conductedEvals.length})
+                                2. Examiner Full Profile &amp; Evaluations ({conductedEvals.length})
                               </h4>
                               {exa ? (
                                 <>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                                    <div><span className="text-slate-400">Category:</span> <span className="text-indigo-300 font-semibold">{exa.category}</span></div>
+                                    <div><span className="text-slate-400">Mobile Number:</span> <span className="text-slate-200">{exa.mobileNumber || "—"}</span></div>
                                     <div><span className="text-slate-400">Organization:</span> <span className="text-slate-100 font-semibold">{exa.organization}</span></div>
                                     <div><span className="text-slate-400">Designation:</span> <span className="text-slate-200">{exa.designation}</span></div>
                                     <div><span className="text-slate-400">Experience:</span> <span className="text-slate-200">{exa.yearsExperience} years</span></div>
                                     <div><span className="text-slate-400">Evaluation Domain:</span> <span className="text-emerald-300 font-semibold">{exa.evaluationDomain}</span></div>
+                                    <div><span className="text-slate-400">Weekly Viva Capacity:</span> <span className="text-slate-200">{exa.weeklyVivaCapacity} slots / week</span></div>
+                                    <div><span className="text-slate-400">Preferred Time Window:</span> <span className="text-slate-200">{exa.preferredTimeWindow || "—"}</span></div>
+                                    <div className="sm:col-span-2"><span className="text-slate-400">Specializations:</span> <span className="text-slate-200">{exa.specializations || "—"}</span></div>
+                                    <div><span className="text-slate-400">Conflict of Interest Policy:</span> <span className="text-emerald-300">{exa.coiAccepted ? "Accepted ✓" : "Pending"}</span></div>
                                   </div>
                                   <div className="flex flex-wrap gap-2 pt-1">
                                     {exa.linkedinUrl && (
                                       <a href={exa.linkedinUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">
                                         Verify LinkedIn ↗
+                                      </a>
+                                    )}
+                                    {exa.portfolioOrScholarUrl && (
+                                      <a href={exa.portfolioOrScholarUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold">
+                                        Portfolio / Scholar ↗
                                       </a>
                                     )}
                                     {exa.cvDriveUrl && (
@@ -1047,6 +1126,19 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                       </button>
                                     )}
                                   </div>
+                                  {conductedEvals.length > 0 && (
+                                    <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">1-on-1 Viva Evaluations Conducted</div>
+                                      {conductedEvals.map((ev: any, i: number) => (
+                                        <div key={i} className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]">
+                                          <span className="text-white font-semibold">{ev.studentName} ({ev.studentRoll})</span>
+                                          <span className={ev.verdict === "PASS" || ev.verdict === "HIRE" ? "text-emerald-300 font-semibold" : "text-amber-300"}>
+                                            {ev.verdict} • Score: {ev.totalScore ?? ev.score ?? "—"}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
                                 </>
                               ) : (
                                 <div className="text-slate-400">No extended examiner credentials attached yet.</div>
@@ -1055,12 +1147,20 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           )}
 
                           {r.role === "TRAINING_COORDINATOR" && (
-                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+                            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
                               <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
-                                2. Training Coordinator Governance Scope
+                                2. Training Coordinator Full Profile &amp; Governance Scope
                               </h4>
-                              <p className="text-slate-300">
-                                Authorized to publish readiness courses, track student cohort attendance, and certify placement readiness across IITM BS tracks.
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                                <div><span className="text-slate-400">Full Name:</span> <span className="text-slate-100 font-semibold">{r.fullName}</span></div>
+                                <div><span className="text-slate-400">Official Email:</span> <span className="text-slate-200">{r.email}</span></div>
+                                <div><span className="text-slate-400">Department / Unit:</span> <span className="text-slate-200">{r.orgOrDept || "IITM BS Placement Training Cell"}</span></div>
+                                <div><span className="text-slate-400">Approval Status:</span> <span className="text-emerald-300 font-semibold">{r.status}</span></div>
+                                <div><span className="text-slate-400">Reviewed By:</span> <span className="text-slate-200">{r.reviewedBy || "placement.admin@iitm.ac.in"}</span></div>
+                                <div><span className="text-slate-400">Registration ID:</span> <span className="text-slate-200 font-mono">{r.id}</span></div>
+                              </div>
+                              <p className="text-slate-300 text-[11px] pt-1">
+                                Authorized to publish Level 1–3 stage scores via CSV, schedule 1-on-1 examiner viva slots, verify student activity point Google Drive evidence, and certify placement readiness across IITM BS tracks.
                               </p>
                             </div>
                           )}
@@ -1604,13 +1704,32 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {(evaluations || []).map((ev: any) => (
+                    {(evaluations || []).map((ev: any) => {
+                      const normRoll = String(ev.studentRoll || "").trim().toUpperCase();
+                      const matchedStudent = (registrations || []).find(
+                        (r: any) =>
+                          r.role === "STUDENT" &&
+                          (String(r.email || "").split("@")[0] || "").trim().toUpperCase() === normRoll
+                      );
+                      const resolvedStudentName =
+                        (ev.studentName && String(ev.studentName).trim()) ||
+                        matchedStudent?.fullName ||
+                        `Student (${normRoll})`;
+                      const matchedExaminer = (registrations || []).find(
+                        (r: any) =>
+                          r.role === "EXAMINER" &&
+                          String(r.email || "").toLowerCase() === String(ev.examinerEmail || "").toLowerCase()
+                      );
+                      return (
                       <div
                         key={ev.id}
                         className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
-                          <span className="font-bold text-white">{ev.studentRoll}</span>
+                          <div>
+                            <span className="font-bold text-white">{resolvedStudentName}</span>{" "}
+                            <span className="text-[11px] font-mono text-indigo-300">({normRoll})</span>
+                          </div>
                           <span className="text-[11px] text-slate-400">{ev.evaluatedAt}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -1658,8 +1777,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             {ev.notes}
                           </div>
                         )}
+                        {matchedExaminer && (
+                          <div className="text-[10px] text-slate-400 pt-0.5">
+                            Examiner: <span className="text-slate-200 font-semibold">{matchedExaminer.fullName}</span>
+                          </div>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

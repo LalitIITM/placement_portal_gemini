@@ -484,40 +484,9 @@ interface OfferLetterRecord {
   remarks?: string;
 }
 
-const INITIAL_INTERVIEWS: InterviewScheduleRecord[] = [
-  {
-    id: "IV-901",
-    applicationId: "SEED-APP-1",
-    studentRoll: "22F3001234",
-    studentName: "Aarav Sharma",
-    companyName: "Fractal Analytics",
-    jobTitle: "Associate Data Scientist",
-    roundNumber: 1,
-    roundType: "TECHNICAL_1",
-    mode: "ONLINE_MEET",
-    scheduledAt: "2026-11-22T10:30",
-    meetingLink: "https://meet.google.com/iitm-fractal-ds1",
-    panelistName: "Dr. Meera Subramanian (Principal DS)",
-    status: "SCHEDULED",
-  },
-];
+const INITIAL_INTERVIEWS: InterviewScheduleRecord[] = [];
 
-const INITIAL_OFFERS: OfferLetterRecord[] = [
-  {
-    id: "OFR-501",
-    offerCode: "OFR-2026-8841A",
-    applicationId: "SEED-APP-2",
-    studentRoll: "22F3001234",
-    studentName: "Aarav Sharma",
-    companyName: "Flipkart",
-    roleTitle: "Data Science Intern — Supply Chain",
-    roleType: "INTERNSHIP",
-    ctcLpa: 7.2,
-    joiningDate: "2027-01-11",
-    expiresAt: "2026-12-05",
-    status: "ISSUED",
-  },
-];
+const INITIAL_OFFERS: OfferLetterRecord[] = [];
 
 const ALLOWED_DOMAINS = ["@ds.study.iitm.ac.in", "@es.study.iitm.ac.in"];
 const QUIZ_DURATION_SECONDS = 30 * 60;
@@ -869,10 +838,12 @@ function drawRandomQuestions(pool: BankQuestionItem[], count: number): BankQuest
 const AdminGovernancePortal = lazy(() => import("./components/AdminGovernancePortal"));
 const TrainingAndVettingPortal = lazy(() => import("./components/TrainingAndVettingPortal"));
 
+const PURGED_DEMO_EVAL_ROLLS = new Set(["123", "123456", "22F3001842"]);
 const dedupeEvaluationsByRoll = (list: any[]) => {
   const seen = new Set<string>();
   return list.filter((ev: any) => {
     const r = String(ev?.studentRoll || "").trim().toUpperCase();
+    if (PURGED_DEMO_EVAL_ROLLS.has(r)) return false;
     if (!r) return true;
     if (seen.has(r)) return false;
     seen.add(r);
@@ -922,7 +893,7 @@ export default function App() {
   const [password, setPassword] = useState("123456");
   const [regFullName, setRegFullName] = useState("");
   const [regOrgOrDept, setRegOrgOrDept] = useState("");
-  const [recruiterDraft, setRecruiterDraft] = useState<RecruiterOnboardingDetails>({
+  const INITIAL_RECRUITER_DRAFT: RecruiterOnboardingDetails = {
     mobileNumber: "",
     companyName: "",
     companyType: "PRODUCT",
@@ -942,8 +913,8 @@ export default function App() {
     expectedHeadcount: "1–5 hires",
     compensationRange: "",
     policyAccepted: false,
-  });
-  const [examinerDraft, setExaminerDraft] = useState<ExaminerOnboardingDetails>({
+  };
+  const INITIAL_EXAMINER_DRAFT: ExaminerOnboardingDetails = {
     mobileNumber: "",
     category: "INDUSTRY_MENTOR",
     organization: "",
@@ -957,7 +928,17 @@ export default function App() {
     preferredTimeWindow: "Weekday Evenings (6 PM – 9 PM IST)",
     cvDriveUrl: "",
     coiAccepted: false,
-  });
+  };
+  const [recruiterDraft, setRecruiterDraft] = useState<RecruiterOnboardingDetails>(INITIAL_RECRUITER_DRAFT);
+  const [examinerDraft, setExaminerDraft] = useState<ExaminerOnboardingDetails>(INITIAL_EXAMINER_DRAFT);
+  const resetNonStudentDrafts = () => {
+    setRegFullName("");
+    setRegOrgOrDept("");
+    setEmail("");
+    setPassword("");
+    setRecruiterDraft({ ...INITIAL_RECRUITER_DRAFT });
+    setExaminerDraft({ ...INITIAL_EXAMINER_DRAFT });
+  };
   // Admin Executive Command Center CRUD & Export States
   const [adminDirectoryRoleFilter, setAdminDirectoryRoleFilter] = useState<"ALL" | Role>("ALL");
   const [adminDirectorySearch, setAdminDirectorySearch] = useState("");
@@ -1254,6 +1235,391 @@ export default function App() {
     });
   };
 
+  const handleDownloadExaminerVivaReportCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "");
+      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const resolveStudentNameByRoll = (roll: string, fallbackName?: string) => {
+      if (fallbackName && fallbackName.trim()) return fallbackName.trim();
+      const norm = roll.trim().toUpperCase();
+      const matched = registrations.find(
+        (r) => r.role === "STUDENT" && (r.email.split("@")[0] || "").trim().toUpperCase() === norm
+      );
+      return matched?.fullName || `Student (${norm})`;
+    };
+
+    const resolveExaminerNameByEmail = (exEmail?: string, fallbackName?: string) => {
+      if (fallbackName && fallbackName.trim()) return fallbackName.trim();
+      if (!exEmail) return "Unassigned";
+      const matched = registrations.find(
+        (r) => r.role === "EXAMINER" && r.email.toLowerCase() === exEmail.toLowerCase()
+      );
+      return matched?.fullName || exEmail;
+    };
+
+    const summaryHeaders = [
+      "Examiner_Name",
+      "Examiner_Email",
+      "Organization_And_Domain",
+      "Account_Status",
+      "Total_1on1_Vivas_Done",
+      "Placement_Ready_Count",
+      "Not_Ready_Count",
+      "Exceptionally_Good_Count",
+      "Published_Slots_Count",
+    ];
+
+    const examinerRegsList = registrations.filter((r) => r.role === "EXAMINER");
+    const summaryRows = examinerRegsList.map((ex) => {
+      const myEvals = evaluations.filter(
+        (ev) =>
+          (ev.examinerEmail && ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
+          false
+      );
+      const mySlots = oneOnOneSlots.filter(
+        (sl) =>
+          sl.instructor.toLowerCase() === ex.fullName.toLowerCase() ||
+          sl.instructor.toLowerCase().includes(ex.email.split("@")[0].toLowerCase())
+      );
+      return [
+        ex.fullName,
+        ex.email,
+        ex.orgOrDept,
+        ex.status,
+        myEvals.length,
+        myEvals.filter((e) => e.isPlacementReady).length,
+        myEvals.filter((e) => !e.isPlacementReady).length,
+        myEvals.filter((e) => e.performingExceptionallyGood).length,
+        mySlots.length,
+      ]
+        .map(escapeCsv)
+        .join(",");
+    });
+
+    const detailHeaders = [
+      "Evaluation_ID",
+      "Student_Name",
+      "Student_Roll",
+      "Examiner_Name",
+      "Examiner_Email",
+      "Verdict",
+      "Exceptionally_Good",
+      "Programming_Rating",
+      "Data_Science_Rating",
+      "Communication_Rating",
+      "Skillsets",
+      "Remarks",
+      "Evaluated_At",
+    ];
+
+    const detailRows = evaluations.map((ev) => {
+      const roll = String(ev.studentRoll || "").trim().toUpperCase();
+      return [
+        ev.id,
+        resolveStudentNameByRoll(roll),
+        roll,
+        resolveExaminerNameByEmail(ev.examinerEmail),
+        ev.examinerEmail || "",
+        ev.isPlacementReady ? "PLACEMENT_READY" : "NOT_READY",
+        ev.performingExceptionallyGood ? "YES" : "NO",
+        `${ev.programmingRating}/5`,
+        `${ev.dataScienceRating}/5`,
+        `${ev.communicationRating}/5`,
+        (ev.skillsets || []).join(" | "),
+        ev.notes || "",
+        ev.evaluatedAt || "",
+      ]
+        .map(escapeCsv)
+        .join(",");
+    });
+
+    const sections = [
+      "=== SECTION 1: EXAMINER 1-ON-1 WORKLOAD & OUTCOME SUMMARY ===",
+      summaryHeaders.join(","),
+      ...summaryRows,
+      "",
+      "=== SECTION 2: DETAILED 1-ON-1 VIVA EVALUATION RECORDS ===",
+      detailHeaders.join(","),
+      ...detailRows,
+    ];
+
+    const csvContent = "\uFEFF" + sections.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `iitm_examiner_1on1_viva_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setAdminCommandAlert({
+      type: "OK",
+      text: `Downloaded Examiner 1-on-1 Viva Report (${examinerRegsList.length} examiners, ${evaluations.length} evaluations).`,
+    });
+  };
+
+  const handleDownloadRecruiterDrivesReportCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "");
+      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const recHeaders = [
+      "Recruiter_Reg_ID",
+      "Recruiter_Name",
+      "Corporate_Email",
+      "Account_Status",
+      "Company_Name",
+      "Company_Type",
+      "Headquarters",
+      "Hiring_Locations",
+      "Compensation_Range",
+      "Drives_Posted_Count",
+      "Total_Applicants_Received",
+      "Offers_Rolled_Count",
+    ];
+
+    const recruiterRegsList = registrations.filter((r) => r.role === "RECRUITER");
+    const recRows = recruiterRegsList.map((rec) => {
+      const rp = rec.recruiterProfileDetails;
+      const coName = (rp?.companyName || rec.orgOrDept.split("•")[0] || "").trim();
+      const myDrives = jobs.filter(
+        (j) =>
+          (j.postedByEmail && j.postedByEmail.toLowerCase() === rec.email.toLowerCase()) ||
+          (coName && j.companyName.toLowerCase().includes(coName.toLowerCase()))
+      );
+      const myDriveIds = new Set(myDrives.map((d) => d.id));
+      const myApps = applications.filter((a) => myDriveIds.has(a.jobId));
+      const myOffers = offers.filter(
+        (o) => coName && o.companyName.toLowerCase().includes(coName.toLowerCase())
+      );
+      return [
+        rec.id,
+        rec.fullName,
+        rec.email,
+        rec.status,
+        coName,
+        rp?.companyType || "—",
+        rp?.headquartersLocation || "—",
+        rp?.hiringLocations || "—",
+        rp?.compensationRange || "—",
+        myDrives.length,
+        myApps.length,
+        myOffers.length,
+      ]
+        .map(escapeCsv)
+        .join(",");
+    });
+
+    const driveHeaders = [
+      "Drive_Code",
+      "Company_Name",
+      "Role_Title",
+      "Domain",
+      "Track",
+      "Compensation",
+      "Min_CGPA",
+      "Applicants_Count",
+      "Shortlisted_Count",
+    ];
+
+    const driveRows = jobs.map((j) => {
+      const driveApps = applications.filter((a) => a.jobId === j.id);
+      return [
+        j.id,
+        j.companyName,
+        j.title,
+        j.domain,
+        j.roleType,
+        j.compensation,
+        j.minCgpa,
+        driveApps.length,
+        driveApps.filter((a) => a.status === "SHORTLISTED" || a.status === "OFFERED").length,
+      ]
+        .map(escapeCsv)
+        .join(",");
+    });
+
+    const sections = [
+      "=== SECTION 1: RECRUITER ORGANIZATIONS & HIRING ACTIVITY ===",
+      recHeaders.join(","),
+      ...recRows,
+      "",
+      "=== SECTION 2: PUBLISHED PLACEMENT DRIVES & APPLICANT FUNNEL ===",
+      driveHeaders.join(","),
+      ...driveRows,
+    ];
+
+    const csvContent = "\uFEFF" + sections.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `iitm_recruiter_and_drives_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setAdminCommandAlert({
+      type: "OK",
+      text: `Downloaded Recruiter & Drives Report (${recruiterRegsList.length} recruiters, ${jobs.length} drives).`,
+    });
+  };
+
+  const handleDownloadMasterAllDataCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "");
+      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const resolveStudentName = (roll: string, fallback?: string) => {
+      if (fallback && fallback.trim()) return fallback.trim();
+      const norm = roll.trim().toUpperCase();
+      const m = registrations.find(
+        (r) => r.role === "STUDENT" && (r.email.split("@")[0] || "").trim().toUpperCase() === norm
+      );
+      return m?.fullName || `Student (${norm})`;
+    };
+
+    const activeRoll = resolveActiveStudentRoll();
+    const allStagesMap: Record<string, TrainingStageScore[]> = {
+      ...trainingStagesByRoll,
+      [activeRoll]: trainingStages,
+    };
+
+    const lines: string[] = [];
+
+    lines.push("=== PART 1: ALL PLATFORM STAKEHOLDERS (STUDENTS, EXAMINERS, RECRUITERS, COORDINATORS) ===");
+    lines.push(["Reg_ID", "Full_Name", "Email", "Role", "Org_Or_Track", "Status", "Submitted_At"].join(","));
+    registrations.forEach((r) => {
+      lines.push([r.id, r.fullName, r.email, r.role, r.orgOrDept, r.status, r.submittedAt].map(escapeCsv).join(","));
+    });
+    lines.push("");
+
+    lines.push("=== PART 2: STUDENT TRAINING & READINESS (L1-L3, IIC POINTS, VIVA VERDICT) ===");
+    lines.push(["Roll_No", "Student_Name", "Email", "L1_Score", "L2_Score", "L3_Tech", "L3_Mock", "IIC_Approved_Pts", "Viva_Status"].join(","));
+    registrations
+      .filter((r) => r.role === "STUDENT")
+      .forEach((st) => {
+        const roll = (st.email.split("@")[0] || "").trim().toUpperCase();
+        const stages = allStagesMap[roll] || [];
+        const l1Obt = stages.filter((s) => s.level === 1).reduce((a, s) => a + s.obtainedMarks, 0);
+        const l2Obt = stages.filter((s) => s.level === 2).reduce((a, s) => a + s.obtainedMarks, 0);
+        const l3s1 = stages.find((s) => s.id === "L3-S1");
+        const l3s2 = stages.find((s) => s.id === "L3-S2");
+        const ev = evaluations.find((e) => String(e.studentRoll || "").trim().toUpperCase() === roll);
+        const approvedPts = activitySubmissions
+          .filter((sub) => String(sub.studentEmail || "").split("@")[0].trim().toUpperCase() === roll && sub.reviewStatus === "APPROVED")
+          .reduce((acc, sub) => acc + (ACTIVITY_CATALOG.find((c) => c.id === sub.activityId)?.points || 0), 0);
+        lines.push(
+          [
+            roll,
+            st.fullName,
+            st.email,
+            `${l1Obt}/120`,
+            `${l2Obt}/80`,
+            l3s1 ? `${l3s1.obtainedMarks}/${l3s1.maxMarks}` : "0/25",
+            l3s2?.statusText || "Pending",
+            approvedPts,
+            ev ? (ev.isPlacementReady ? "PLACEMENT_READY" : "NOT_READY") : "PENDING_VIVA",
+          ]
+            .map(escapeCsv)
+            .join(",")
+        );
+      });
+    lines.push("");
+
+    lines.push("=== PART 3A: EXAMINER 1-ON-1 VIVA SUMMARY (PER EXAMINER) ===");
+    lines.push(["Examiner_Name", "Examiner_Email", "Total_Vivas_Done", "Placement_Ready", "Not_Ready", "Exceptionally_Good"].join(","));
+    registrations
+      .filter((r) => r.role === "EXAMINER")
+      .forEach((ex) => {
+        const myEvals = evaluations.filter(
+          (ev) =>
+            (ev.examinerEmail && ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
+            false
+        );
+        lines.push(
+          [
+            ex.fullName,
+            ex.email,
+            myEvals.length,
+            myEvals.filter((e) => e.isPlacementReady).length,
+            myEvals.filter((e) => !e.isPlacementReady).length,
+            myEvals.filter((e) => e.performingExceptionallyGood).length,
+          ]
+            .map(escapeCsv)
+            .join(",")
+        );
+      });
+    lines.push("");
+
+    lines.push("=== PART 3B: EXAMINER 1-ON-1 VIVA DETAILED LOG ===");
+    lines.push(["Student_Name", "Student_Roll", "Examiner_Email", "Verdict", "Prog_Rating", "DS_Rating", "Comm_Rating", "Skillsets", "Remarks", "Evaluated_At"].join(","));
+    evaluations.forEach((ev) => {
+      const roll = String(ev.studentRoll || "").trim().toUpperCase();
+      lines.push(
+        [
+          resolveStudentName(roll),
+          roll,
+          ev.examinerEmail || "",
+          ev.isPlacementReady ? "PLACEMENT_READY" : "NOT_READY",
+          `${ev.programmingRating}/5`,
+          `${ev.dataScienceRating}/5`,
+          `${ev.communicationRating}/5`,
+          (ev.skillsets || []).join(" | "),
+          ev.notes || "",
+          ev.evaluatedAt || "",
+        ]
+          .map(escapeCsv)
+          .join(",")
+      );
+    });
+    lines.push("");
+
+    lines.push("=== PART 4: RECRUITER DRIVES, APPLICATIONS & OFFERS ===");
+    lines.push(["Drive_Code", "Company", "Role_Title", "Domain", "Track", "Compensation", "Applicants", "Offers_Rolled"].join(","));
+    jobs.forEach((j) => {
+      const driveApps = applications.filter((a) => a.jobId === j.id);
+      const driveOffers = offers.filter((o) => o.companyName.toLowerCase() === j.companyName.toLowerCase());
+      lines.push(
+        [j.id, j.companyName, j.title, j.domain, j.roleType, j.compensation, driveApps.length, driveOffers.length]
+          .map(escapeCsv)
+          .join(",")
+      );
+    });
+
+    const csvContent = "\uFEFF" + lines.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `iitm_COMPLETE_MASTER_PLATFORM_DATA_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setAdminCommandAlert({
+      type: "OK",
+      text: "Downloaded Complete Platform Master Data (.csv) covering Students, Training, Examiner 1-on-1s, and Recruiter Drives.",
+    });
+  };
+
   const isPersistedUuid = (val: string) => val.includes("-") && val.length >= 32;
 
   const handleAdminCreateUser = async (e: React.FormEvent) => {
@@ -1537,17 +1903,6 @@ export default function App() {
 
   const [registrations, setRegistrations] = useState<RegistrationRequestRecord[]>([
     {
-      id: "REG-101",
-      fullName: "Test Student (22F3001013)",
-      email: "22f3001013@ds.study.iitm.ac.in",
-      role: "STUDENT",
-      orgOrDept: "BS Data Science • Roll 22F3001013",
-      password: "123456",
-      status: "APPROVED",
-      submittedAt: "2026-11-10 09:15 IST",
-      reviewedBy: "placement.admin@iitm.ac.in",
-    },
-    {
       id: "REG-102",
       fullName: "Shyam (Viva Examiner)",
       email: "shyam@ds.iitm.ac.in",
@@ -1589,17 +1944,6 @@ export default function App() {
       password: "123456",
       status: "APPROVED",
       submittedAt: "2026-11-11 16:00 IST",
-      reviewedBy: "placement.admin@iitm.ac.in",
-    },
-    {
-      id: "REG-104",
-      fullName: "Aarav Sharma",
-      email: "22f3001234@ds.study.iitm.ac.in",
-      role: "STUDENT",
-      orgOrDept: "BS Data Science • Roll 22F3001234",
-      password: "123456",
-      status: "APPROVED",
-      submittedAt: "2026-11-12 09:30 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
     },
     {
@@ -2367,16 +2711,16 @@ export default function App() {
         if (Array.isArray(data.activitySubmissions)) {
           setActivitySubmissions(data.activitySubmissions);
         }
-        if (Array.isArray(snap.registrations) && snap.registrations.length > 0) {
-          setRegistrations((prevDefaults) => {
-            const existingEmails = new Set(
-              snap.registrations.map((r: RegistrationRequestRecord) => `${r.role}::${r.email.toLowerCase()}`)
-            );
-            const missingSeeded = prevDefaults.filter(
-              (d) => !existingEmails.has(`${d.role}::${d.email.toLowerCase()}`)
-            );
-            return [...snap.registrations, ...missingSeeded];
-          });
+        if (Array.isArray(snap.registrations) && snap.registrations.length > 0 && user?.role !== "ADMIN") {
+          setRegistrations(
+            snap.registrations.filter(
+              (r: RegistrationRequestRecord) =>
+                r.id !== "REG-101" &&
+                r.id !== "REG-104" &&
+                r.email?.toLowerCase() !== "22f3001013@ds.study.iitm.ac.in" &&
+                r.email?.toLowerCase() !== "22f3001234@ds.study.iitm.ac.in"
+            )
+          );
         }
         if (Array.isArray(snap.jobs) && snap.jobs.length > 0) {
           setJobs(snap.jobs);
@@ -3121,11 +3465,11 @@ export default function App() {
     }
 
     const existing = registrations.find(
-      (r) => r.email.toLowerCase() === normalized && r.role === selectedRole
+      (r) => r.email.toLowerCase() === normalized
     );
     if (existing) {
       setAuthError(
-        `A ${selectedRole} registration for ${normalized} already exists (Current Status: ${existing.status}).`
+        `An account with email ${normalized} already exists (Status: ${existing.status}). It cannot be registered again unless deleted by Placement Admin.`
       );
       return;
     }
@@ -3147,11 +3491,13 @@ export default function App() {
         const created = await res.json();
         if (created.user_id) backendUserId = created.user_id;
       } else {
-        const errBody = await res.json().catch(() => ({}));
-        if (typeof errBody.detail === "string") {
-          setAuthError(errBody.detail);
-          return;
-        }
+        const errBody = await res.json().catch(() => ({ detail: "Registration rejected by server." }));
+        setAuthError(
+          typeof errBody.detail === "string"
+            ? errBody.detail
+            : `An account with email ${normalized} already exists. Duplicate registration is blocked unless deleted by Placement Admin.`
+        );
+        return;
       }
     } catch {
       // Fallback to snapshot registration if offline
@@ -3182,8 +3528,8 @@ export default function App() {
     setAuthNotice(
       `Registration saved in PostgreSQL for ${cleanName} (${selectedRole}). Sign-in will unlock once approved by Placement Admin.`
     );
-    setRegFullName("");
-    setRegOrgOrDept("");
+    resetNonStudentDrafts();
+    setEmail(normalized);
     setAuthMode("SIGN_IN");
   };
 
@@ -3329,7 +3675,7 @@ export default function App() {
     };
   };
 
-  const handleStudentRegistrationSubmit = (e: React.FormEvent) => {
+  const handleStudentRegistrationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setEligibilityVerdict(null);
@@ -3383,13 +3729,30 @@ export default function App() {
     }
 
     const existing = registrations.find(
-      (r) => r.email.toLowerCase() === normalizedEmail && r.role === "STUDENT"
+      (r) => r.email.toLowerCase() === normalizedEmail
     );
     if (existing) {
       setAuthError(
-        `An account for ${normalizedEmail} is already registered. Please use Sign In instead.`
+        `An account with email ${normalizedEmail} already exists (Status: ${existing.status}). Duplicate registration is blocked unless deleted by Placement Admin.`
       );
       return;
+    }
+
+    try {
+      const checkRes = await fetch(
+        `${API_BASE_URL}/api/v1/auth/check-email?email=${encodeURIComponent(normalizedEmail)}`
+      );
+      if (checkRes.ok) {
+        const checkData = await checkRes.json();
+        if (checkData.exists) {
+          setAuthError(
+            `An account with email ${normalizedEmail} is already registered in PostgreSQL (Status: ${checkData.approval_status}). Duplicate registration is blocked unless deleted by Placement Admin.`
+          );
+          return;
+        }
+      }
+    } catch {
+      // Proceed to backend register check if check-email unreachable
     }
 
     const verdict = evaluateStudentEligibility(studentDraft);
@@ -5945,6 +6308,7 @@ export default function App() {
                       resetStudentDraft();
                       setOnboardingStep("STUDENT_FORM");
                     } else {
+                      resetNonStudentDrafts();
                       setAuthMode("SIGN_UP");
                     }
                   }}
@@ -9076,7 +9440,10 @@ export default function App() {
 
         {activeTab === "TRAINING" && (
           <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Training & Vetting Workspace...</div>}>
-            <TrainingAndVettingPortal ctx={{ activePoolSize, activeTrack, examinerSlots, setExaminerSlots, registrations, ingestParsedSlotRows, activityAlert, activityCompletedDate, activityProofUrl, activitySubmissions, badges, bulkImporting, bulkQDomain, bulkQMode, bulkQStatus, bulkQTrack, bulkSheetUrl, commRating, computeTrainingAndActivityProgress, coordCsvInputRef, coordFeedback, coordTargetRoll, drawnQuestions, dsRating, evalBanner, evalSkillsets, evaluations, examinerNotes, examinerSlotScope, formatTimer, handleAddQuestionToBank, handleCreateQuestionDirect, handleUpdateQuestionInBank, handleDeleteQuestionFromBank, handleDownloadQuestionBankCsv, handleAddSingleSlot, handleAttemptTrainingStage, handleBatchTrainingCsvUpload, handleCoordinatorReviewActivity, handleCoordinatorUpdateStageScore, handleDownloadSampleQuestionCsv, handleDownloadSampleSlotsCsv, handleDownloadSampleTrainingCsv, handleDownloadFullTrainingReportCsv, trainingStagesByRoll, handleLogActivityPoint, handlePasteSlotRowsSubmit, handleQuestionBankFileUpload, handleQuestionBankSheetUrlImport, handleSaveExaminerEvaluation, handleSimulateOneOnOneSignoff, handleSpreadsheetSlotFileUpload, handleStartRandomQuiz, handleSubmitQuiz, isPlacementReady, isQuizActive, manualSlotDate, manualSlotEmail, manualSlotInstructor, manualSlotName, manualSlotTime, marksheet, oneOnOneSlots, performingExceptionallyGood, progRating, qbBanner, qbCorrectIdx, qbDomain, qbOpt0, qbOpt1, qbOpt2, qbOpt3, qbPrompt, qbTrack, questionBank, quizAnswers, quizBanner, remedialTasksText, resolveActiveStudentRoll, resumes, secondsLeft, selectedActivityToLog, selectedSlotIdForEval, setActiveTrackId, setActivityCompletedDate, setActivityProofUrl, setBulkQDomain, setBulkQMode, setBulkQStatus, setBulkQTrack, setBulkSheetUrl, setCommRating, setCoordTargetRoll, setDrawnQuestions, setDriveDocPreview, setDsRating, setEvalSkillsets, setExaminerNotes, setExaminerSlotScope, setIsPlacementReady, setManualSlotDate, setManualSlotEmail, setManualSlotInstructor, setManualSlotName, setManualSlotTime, setPerformingExceptionallyGood, setPreviewSubmission, setProgRating, setQbCorrectIdx, setQbDomain, setQbOpt0, setQbOpt1, setQbOpt2, setQbOpt3, setQbPrompt, setQbTrack, setQuizAnswers, setQuizBanner, setRemedialTasksText, setSelectedActivityToLog, setSelectedSlotIdForEval, setSlotPasteText, setSlotProgressFilter, setSlotUploadAlert, slotPasteText, slotProgressFilter, slotUploadAlert, studentApplyingTrack, studentTargetDomain, toggleModuleComplete, tracks, trainingStages, user }} />
+            <TrainingAndVettingPortal ctx={{ activePoolSize, activeTrack, examinerSlots, setExaminerSlots, registrations, ingestParsedSlotRows, activityAlert, activityCompletedDate, activityProofUrl, activitySubmissions, badges, bulkImporting, bulkQDomain, bulkQMode, bulkQStatus, bulkQTrack, bulkSheetUrl, commRating, computeTrainingAndActivityProgress, coordCsvInputRef, coordFeedback, coordTargetRoll, drawnQuestions, dsRating, evalBanner, evalSkillsets, evaluations, examinerNotes, examinerSlotScope, formatTimer, handleAddQuestionToBank, handleCreateQuestionDirect, handleUpdateQuestionInBank, handleDeleteQuestionFromBank, handleDownloadQuestionBankCsv, handleAddSingleSlot, handleAttemptTrainingStage, handleBatchTrainingCsvUpload, handleCoordinatorReviewActivity, handleCoordinatorUpdateStageScore, handleDownloadSampleQuestionCsv, handleDownloadSampleSlotsCsv, handleDownloadSampleTrainingCsv, handleDownloadFullTrainingReportCsv,
+                handleDownloadExaminerVivaReportCsv,
+                handleDownloadRecruiterDrivesReportCsv,
+                handleDownloadMasterAllDataCsv, trainingStagesByRoll, handleLogActivityPoint, handlePasteSlotRowsSubmit, handleQuestionBankFileUpload, handleQuestionBankSheetUrlImport, handleSaveExaminerEvaluation, handleSimulateOneOnOneSignoff, handleSpreadsheetSlotFileUpload, handleStartRandomQuiz, handleSubmitQuiz, isPlacementReady, isQuizActive, manualSlotDate, manualSlotEmail, manualSlotInstructor, manualSlotName, manualSlotTime, marksheet, oneOnOneSlots, performingExceptionallyGood, progRating, qbBanner, qbCorrectIdx, qbDomain, qbOpt0, qbOpt1, qbOpt2, qbOpt3, qbPrompt, qbTrack, questionBank, quizAnswers, quizBanner, remedialTasksText, resolveActiveStudentRoll, resumes, secondsLeft, selectedActivityToLog, selectedSlotIdForEval, setActiveTrackId, setActivityCompletedDate, setActivityProofUrl, setBulkQDomain, setBulkQMode, setBulkQStatus, setBulkQTrack, setBulkSheetUrl, setCommRating, setCoordTargetRoll, setDrawnQuestions, setDriveDocPreview, setDsRating, setEvalSkillsets, setExaminerNotes, setExaminerSlotScope, setIsPlacementReady, setManualSlotDate, setManualSlotEmail, setManualSlotInstructor, setManualSlotName, setManualSlotTime, setPerformingExceptionallyGood, setPreviewSubmission, setProgRating, setQbCorrectIdx, setQbDomain, setQbOpt0, setQbOpt1, setQbOpt2, setQbOpt3, setQbPrompt, setQbTrack, setQuizAnswers, setQuizBanner, setRemedialTasksText, setSelectedActivityToLog, setSelectedSlotIdForEval, setSlotPasteText, setSlotProgressFilter, setSlotUploadAlert, slotPasteText, slotProgressFilter, slotUploadAlert, studentApplyingTrack, studentTargetDomain, toggleModuleComplete, tracks, trainingStages, user }} />
           </Suspense>
         )}
 

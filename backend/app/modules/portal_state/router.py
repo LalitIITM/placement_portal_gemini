@@ -54,10 +54,6 @@ DEMO_STAGE_OVERRIDES = {
 }
 
 DEFAULT_ACTIVITIES = [
-    {"id": "ACT-201", "student_name": "Aarav Sharma", "student_email": "22f3001234@ds.study.iitm.ac.in", "activity_id": "T1-DBMS-1", "evidence_file_name": "HackerRank_SQL_Basic_Cert.pdf", "evidence_file_type": "PDF", "evidence_file_size": "340 KB", "proof_url": "https://www.hackerrank.com/certificates/sql-basic", "completed_date": "2026-08-12", "review_status": "APPROVED", "reviewer_note": None},
-    {"id": "ACT-202", "student_name": "Aarav Sharma", "student_email": "22f3001234@ds.study.iitm.ac.in", "activity_id": "T1-PDSA-2", "evidence_file_name": "LeetCode_25_Medium_Profile.jpg", "evidence_file_type": "JPG", "evidence_file_size": "512 KB", "proof_url": "https://leetcode.com/u/iitm_bs_student", "completed_date": "2026-09-04", "review_status": "APPROVED", "reviewer_note": None},
-    {"id": "ACT-203", "student_name": "Aarav Sharma", "student_email": "22f3001234@ds.study.iitm.ac.in", "activity_id": "T1-SYS-1", "evidence_file_name": "VMT1_Linux_Shell_Completion.pdf", "evidence_file_type": "PDF", "evidence_file_size": "620 KB", "proof_url": "https://www.hackerrank.com/domains/shell", "completed_date": "2026-09-19", "review_status": "APPROVED", "reviewer_note": None},
-    {"id": "ACT-204", "student_name": "Aarav Sharma", "student_email": "22f3001234@ds.study.iitm.ac.in", "activity_id": "T1-CLD-1", "evidence_file_name": "AWS_Cloud_Foundations_Cert.pdf", "evidence_file_type": "PDF", "evidence_file_size": "480 KB", "proof_url": "https://www.simplilearn.com/cloud-cert", "completed_date": "2026-10-02", "review_status": "APPROVED", "reviewer_note": None},
 ]
 
 
@@ -203,7 +199,7 @@ async def _ensure_student_profile(db: AsyncSession, roll: str) -> StudentProfile
     if prof is None:
         prof = StudentProfileRecord(
             student_roll=normalized_roll,
-            full_name="Aarav Sharma" if normalized_roll in {"21F3001013", "22F3001234"} else normalized_roll,
+            full_name=normalized_roll,
             iitm_email=f"{normalized_roll.lower()}@ds.study.iitm.ac.in",
             cgpa="8.45" if normalized_roll in {"21F3001013", "22F3001234"} else "8.00",
             skills=["Python", "SQL", "FastAPI", "React", "Machine Learning"],
