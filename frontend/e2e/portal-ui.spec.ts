@@ -172,7 +172,7 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
 }
 
 async function signInAsRole(page: Page, roleCase: RoleTestCase) {
-  if (["RECRUITER", "EXAMINER"].includes(roleCase.roleCode)) {
+  if (["STUDENT", "RECRUITER", "EXAMINER"].includes(roleCase.roleCode)) {
     await ensureRoleAccountApprovedViaAdminApi(page, roleCase);
   }
 

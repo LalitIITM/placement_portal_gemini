@@ -228,9 +228,9 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
         for (const r of regs) {
           if (String(r.email || '').toLowerCase() === STUDENT_EMAIL.toLowerCase()) {
             const uid = r.user_id || r.id;
-            await request.patch(`${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`, {
+            await request.post(`${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`, {
               headers: authHeaders(adminToken),
-              data: { decision: 'APPROVED', status: 'APPROVED', note: 'CI E2E self-provision' },
+              data: { decision: 'APPROVED', remarks: 'CI E2E self-provision' },
             });
           }
         }
