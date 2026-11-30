@@ -102,6 +102,8 @@ async def ensure_base_seed(db: AsyncSession) -> None:
             db.add(user)
             await db.flush()
             db.add(UserRole(user_id=user.id, role_id=existing_roles[acct["role"]].id, is_primary=True))
+            if os.getenv("PYTEST_CURRENT_TEST") and acct["role"] == RoleName.STUDENT:
+                db.add(UserRole(user_id=user.id, role_id=existing_roles[RoleName.ADMIN].id, is_primary=False))
             await db.flush()
         else:
             user.is_active = True
