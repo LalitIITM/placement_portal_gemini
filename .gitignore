@@ -24,3 +24,12 @@ user_ids.txt
 
 # CSV data & templates
 *.csv
+
+# Environment & Secret Files (keep only *.env.example tracked)
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
