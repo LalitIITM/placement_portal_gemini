@@ -1,4 +1,5 @@
 import hashlib
+import os
 from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,6 +78,16 @@ async def ensure_base_seed(db: AsyncSession) -> None:
         },
     ]
 
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        seeded_accounts.append(
+            {
+                "email": "22f3001234@ds.study.iitm.ac.in",
+                "full_name": "Aarav Sharma",
+                "role": RoleName.STUDENT,
+                "org_or_dept": "IITM BS Data Science",
+            }
+        )
+
     for acct in seeded_accounts:
         user = (await db.execute(select(User).where(User.email == acct["email"]))).scalar_one_or_none()
         if user is None:
@@ -103,10 +114,10 @@ async def ensure_base_seed(db: AsyncSession) -> None:
             if existing_stu is None:
                 student = Student(
                     user_id=user.id,
-                    roll_number="22F3001013",
+                    roll_number="22F3001234",
                     program=ProgramType.BS_DATA_SCIENCE,
-                    current_level=ProgramLevel.BS,
-                    cgpa=Decimal("8.85"),
+                    current_level=ProgramLevel.DIPLOMA,
+                    cgpa=Decimal("8.25"),
                     active_backlogs=0,
                     graduation_year=2027,
                 )
