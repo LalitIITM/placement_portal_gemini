@@ -70,22 +70,17 @@ async function ensureRoleAccountApprovedViaAdminApi(
   // 1. Register test account if not already registered (idempotent)
   const displayName =
     roleCase.roleCode === "STUDENT"
-      ? "IITM BS Student"
+      ? "CI Test Student (22F3001013)"
       : roleCase.roleCode === "RECRUITER"
         ? "Lalit Recruiter"
         : "Shyam Examiner";
-  const regPayload: Record<string, string> = {
-    email: roleCase.testEmail,
-    password: "123456",
-    full_name: displayName,
-    role: roleCase.roleCode,
-    organization_or_dept: "IITM BS Data Science",
-  };
-  if (roleCase.roleCode === "STUDENT") {
-    regPayload.roll_number = "22F3001013";
-  }
   await page.request.post(`${BACKEND_URL}/api/v1/auth/register`, {
-    data: regPayload,
+    data: {
+      email: roleCase.testEmail,
+      password: "123456",
+      full_name: displayName,
+      role: roleCase.roleCode,
+    },
   });
 
   // 2. Authenticate as seeded Placement Admin to get an Admin JWT
@@ -110,14 +105,6 @@ async function ensureRoleAccountApprovedViaAdminApi(
 
   const headers = { Authorization: `Bearer ${token}` };
 
-  // Fallback: ensure account exists via Admin Users API if /auth/register required extra fields
-  await page.request.post(`${BACKEND_URL}/api/v1/admin/users`, {
-    headers,
-    data: {
-      ...regPayload,
-      approval_status: "APPROVED",
-    },
-  });
 
   // 3. Approve via /api/v1/admin/registrations/{user_id}/decision
   const listRes = await page.request.get(
