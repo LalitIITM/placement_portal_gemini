@@ -252,8 +252,13 @@ async function signInAsRole(page: Page, roleCase: RoleTestCase) {
   }
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page
-    .getByRole("button", { name: /student/i })
+    .getByRole("button", { name: /^sign in$/i })
     .first()
     .waitFor({ state: "visible", timeout: 15000 });
   await attemptLoginClickFlow(page, roleCase);
