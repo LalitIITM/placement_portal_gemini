@@ -210,6 +210,33 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
   test('Step C (Student Lifecycle & Eligibility): Update profile, enforce 3-resume cap, apply & block duplicates', async ({
     request,
   }) => {
+    // Self-provision test student in clean CI environments (keeps production seed clean)
+    await request.post(`${BACKEND_URL}/api/v1/auth/register`, {
+      data: {
+        email: STUDENT_EMAIL,
+        password: PASSWORD,
+        full_name: 'CI Test Student (22F3001013)',
+        role: 'STUDENT',
+      },
+    });
+    const regsRes = await request.get(`${BACKEND_URL}/api/v1/admin/registrations`, {
+      headers: authHeaders(adminToken),
+    });
+    if (regsRes.ok()) {
+      const regs = await regsRes.json();
+      if (Array.isArray(regs)) {
+        for (const r of regs) {
+          if (String(r.email || '').toLowerCase() === STUDENT_EMAIL.toLowerCase()) {
+            const uid = r.user_id || r.id;
+            await request.patch(`${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`, {
+              headers: authHeaders(adminToken),
+              data: { decision: 'APPROVED', status: 'APPROVED', note: 'CI E2E self-provision' },
+            });
+          }
+        }
+      }
+    }
+
     const stuLogin = await apiLogin(request, STUDENT_EMAIL, 'STUDENT');
     expect(stuLogin.ok(), await stuLogin.text()).toBeTruthy();
     studentToken = (await stuLogin.json()).access_token;
