@@ -470,16 +470,18 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await expect(page.locator("body")).toContainText(/Admin Question Bank Governance/i);
 
     const newQuestionBtn = page.getByRole("button", { name: /New Question/i }).first();
-    if (await newQuestionBtn.isVisible().catch(() => false)) {
-      await newQuestionBtn.click();
-      const testPrompt = `E2E CRUD Verification Prompt ${Date.now().toString(36)}`;
+    await expect(newQuestionBtn).toBeVisible();
+    await newQuestionBtn.click();
+    const testPrompt = `E2E CRUD Verification Prompt ${Date.now().toString(36)}`;
+    const updatedPrompt = `${testPrompt} (Updated)`;
+
+    try {
       await page.getByPlaceholder("Enter question prompt...").fill(testPrompt);
       await page.getByPlaceholder("Option A").fill("Alpha Option");
       await page.getByPlaceholder("Option B").fill("Beta Option");
       await page.getByPlaceholder("Option C").fill("Gamma Option");
       await page.getByPlaceholder("Option D").fill("Delta Option");
       await page.getByRole("button", { name: /Save Question/i }).click();
-      await page.waitForTimeout(400);
 
       // Search & verify created question
       const searchBox = page.getByPlaceholder("Search questions or options...").last();
@@ -489,7 +491,6 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       // Update inline (scoped to the created question row)
       const qRow = page.locator("div.rounded-xl").filter({ hasText: testPrompt }).last();
       await qRow.getByRole("button", { name: /^Edit$/i }).click();
-      const updatedPrompt = `${testPrompt} (Updated)`;
       const editCard = page.locator("div.rounded-xl").filter({ hasText: /Editing /i }).last();
       await editCard.locator(`input[value="${testPrompt}"]`).fill(updatedPrompt);
       await editCard.getByRole("button", { name: /Save Changes/i }).click();
@@ -499,8 +500,23 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       // Delete cleanly so test state stays pristine
       const updatedRow = page.locator("div.rounded-xl").filter({ hasText: updatedPrompt }).last();
       await updatedRow.getByRole("button", { name: /^Delete$/i }).click();
-      await page.waitForTimeout(300);
       await expect(page.locator("body")).not.toContainText(updatedPrompt);
+      await page.waitForLoadState("networkidle");
+    } finally {
+      // Guarantee cleanup even if an assertion failed mid-test
+      const searchBox = page.getByPlaceholder("Search questions or options...").last();
+      if (await searchBox.isVisible().catch(() => false)) {
+        await searchBox.fill(testPrompt);
+        const leftoverRow = page.locator("div.rounded-xl").filter({ hasText: testPrompt }).last();
+        if (await leftoverRow.isVisible().catch(() => false)) {
+          const delBtn = leftoverRow.getByRole("button", { name: /^Delete$/i });
+          if (await delBtn.isVisible().catch(() => false)) {
+            await delBtn.click();
+            await page.waitForLoadState("networkidle").catch(() => {});
+          }
+        }
+        await searchBox.fill("");
+      }
     }
   });
 });
