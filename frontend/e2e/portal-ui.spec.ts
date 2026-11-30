@@ -2,7 +2,7 @@ import { test, expect, Page } from "@playwright/test";
 
 const BACKEND_URL = (
   process.env.LIVE_BACKEND_URL ||
-  "https://placement-portal-gemini-hz5y.vercel.app"
+  "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
 interface RoleTestCase {
@@ -67,23 +67,14 @@ async function ensureRoleAccountApprovedViaAdminApi(
 ) {
   if (!roleCase.testEmail) return;
 
-  // 1. Register test account if not already registered (idempotent)
   const displayName =
     roleCase.roleCode === "STUDENT"
       ? "CI Test Student (22F3001013)"
       : roleCase.roleCode === "RECRUITER"
         ? "Lalit Recruiter"
         : "Shyam Examiner";
-  await page.request.post(`${BACKEND_URL}/api/v1/auth/register`, {
-    data: {
-      email: roleCase.testEmail,
-      password: "123456",
-      full_name: displayName,
-      role: roleCase.roleCode,
-    },
-  });
 
-  // 2. Authenticate as seeded Placement Admin to get an Admin JWT
+  // 1. Authenticate as seeded Placement Admin to get an Admin JWT
   const adminEmail =
     process.env.TEST_ADMIN_EMAIL || "placement.admin@iitm.ac.in";
   const adminPassword = process.env.TEST_ADMIN_PASSWORD || "123456";
@@ -97,43 +88,110 @@ async function ensureRoleAccountApprovedViaAdminApi(
       },
     },
   );
+  expect(
+    adminLogin.ok(),
+    `Admin SSO login failed (${adminLogin.status()}): ${await adminLogin.text()}`,
+  ).toBeTruthy();
 
-  if (!adminLogin.ok()) return;
   const adminData = await adminLogin.json();
   const token = adminData.access_token;
-  if (!token) return;
-
+  expect(token, "Admin SSO login did not return access_token").toBeTruthy();
   const headers = { Authorization: `Bearer ${token}` };
 
+  // 2. Check if user already exists; if not, register or create directly as APPROVED via Admin API
+  const checkRes = await page.request.get(
+    `${BACKEND_URL}/api/v1/auth/check-email?email=${encodeURIComponent(roleCase.testEmail)}`,
+  );
+  const checkData = checkRes.ok() ? await checkRes.json() : { exists: false };
 
-  // 3. Approve via /api/v1/admin/registrations/{user_id}/decision
+  if (!checkData.exists) {
+    const regRes = await page.request.post(
+      `${BACKEND_URL}/api/v1/auth/register`,
+      {
+        data: {
+          email: roleCase.testEmail,
+          password: "123456",
+          full_name: displayName,
+          role: roleCase.roleCode,
+        },
+      },
+    );
+
+    if (regRes.status() !== 201 && regRes.status() !== 409) {
+      const createRes = await page.request.post(
+        `${BACKEND_URL}/api/v1/admin/users`,
+        {
+          headers,
+          data: {
+            email: roleCase.testEmail,
+            full_name: displayName,
+            role: roleCase.roleCode,
+            organization_or_dept: "IITM BS Portal",
+            approval_status: "APPROVED",
+            password: "123456",
+          },
+        },
+      );
+      expect(
+        createRes.status(),
+        `Admin user provisioning failed for ${roleCase.testEmail}: ${await createRes.text()}`,
+      ).toBe(201);
+    }
+  }
+
+  // 3. Approve any PENDING/REJECTED record via /api/v1/admin/registrations/{user_id}/decision
   const listRes = await page.request.get(
     `${BACKEND_URL}/api/v1/admin/registrations`,
     { headers },
   );
-  if (listRes.ok()) {
-    const items = await listRes.json();
-    if (Array.isArray(items)) {
-      for (const item of items) {
-        const uid = item.user_id || item.id;
-        if (
-          item.email?.toLowerCase() === roleCase.testEmail.toLowerCase() &&
-          uid
-        ) {
-          await page.request.post(
-            `${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`,
-            {
-              headers,
-              data: {
-                decision: "APPROVED",
-                remarks: "Approved by Playwright E2E suite",
-              },
+  expect(
+    listRes.ok(),
+    `Failed to list registrations (${listRes.status()}): ${await listRes.text()}`,
+  ).toBeTruthy();
+
+  const items = await listRes.json();
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      const uid = item.user_id || item.id;
+      if (
+        item.email?.toLowerCase() === roleCase.testEmail.toLowerCase() &&
+        uid &&
+        item.approval_status !== "APPROVED"
+      ) {
+        const decisionRes = await page.request.post(
+          `${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`,
+          {
+            headers,
+            data: {
+              decision: "APPROVED",
+              remarks: "Approved by Playwright E2E suite",
             },
-          );
-        }
+          },
+        );
+        expect(
+          decisionRes.ok(),
+          `Failed to approve ${roleCase.testEmail}: ${await decisionRes.text()}`,
+        ).toBeTruthy();
       }
     }
   }
+
+  // 4. Verify backend sso-login succeeds before driving browser UI
+  const verifyLogin = await page.request.post(
+    `${BACKEND_URL}/api/v1/auth/sso-login`,
+    {
+      data: {
+        email: roleCase.testEmail,
+        password: "123456",
+        full_name: displayName,
+        role: roleCase.roleCode,
+      },
+    },
+  );
+  expect(
+    verifyLogin.ok(),
+    `Pre-UI sso-login verification failed for ${roleCase.testEmail} (${verifyLogin.status()}): ${await verifyLogin.text()}`,
+  ).toBeTruthy();
 }
 
 async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
@@ -154,10 +212,13 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
 
   // Guarantee email & password inputs are populated even if Fill Test didn't overwrite empty state
   if (roleCase.testEmail) {
-    const emailInput = page.getByRole("textbox").first();
+    const emailInput = page.locator('input[type="email"]').first();
     const passwordInput = page.locator('input[type="password"]').first();
     if (await emailInput.isVisible().catch(() => false)) {
+      await emailInput.click();
+      await emailInput.fill("");
       await emailInput.fill(roleCase.testEmail);
+      await expect(emailInput).toHaveValue(roleCase.testEmail);
     }
     if (await passwordInput.isVisible().catch(() => false)) {
       await passwordInput.fill("123456");
@@ -170,8 +231,18 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
     .last();
 
   if (await submitBtn.isVisible().catch(() => false)) {
-    await submitBtn.click();
-    await page.waitForTimeout(2000);
+    await Promise.all([
+      page
+        .waitForResponse(
+          (res) =>
+            res.url().includes("/api/v1/auth/sso-login") &&
+            res.request().method() === "POST",
+          { timeout: 15000 },
+        )
+        .catch(() => null),
+      submitBtn.click(),
+    ]);
+    await page.waitForTimeout(500);
   }
 }
 

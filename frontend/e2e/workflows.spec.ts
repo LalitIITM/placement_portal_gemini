@@ -1,7 +1,7 @@
 import { test, expect, APIRequestContext } from '@playwright/test';
 
 const BACKEND_URL = (
-  process.env.LIVE_BACKEND_URL || 'http://127.0.0.1:8010'
+  process.env.LIVE_BACKEND_URL || 'http://localhost:8000'
 ).replace(/\/$/, '');
 
 const ADMIN_EMAIL = process.env.TEST_ADMIN_EMAIL || 'placement.admin@iitm.ac.in';
