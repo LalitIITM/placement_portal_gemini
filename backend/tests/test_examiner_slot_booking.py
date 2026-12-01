@@ -9,6 +9,16 @@ async def test_single_student_slot_locking():
     transport = ASGITransport(app=app)
     test_slot_id = "test-lock-slot-001"
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Unauthenticated bootstrap must be rejected with 401
+        unauth_res = await client.get("/api/v1/portal-state/bootstrap?student_roll=21F3001013")
+        assert unauth_res.status_code == 401
+
+        login_res = await client.post(
+            "/api/v1/auth/sso-login",
+            json={"email": "placement.admin@iitm.ac.in", "password": "123456", "role": "ADMIN"},
+        )
+        assert login_res.status_code == 200
+        client.headers.update({"Authorization": f"Bearer {login_res.json()['access_token']}"})
         try:
             # 1. Seed an OPEN slot via sync
             sync_res = await client.get("/api/v1/portal-state/bootstrap?student_roll=21F3001013")
@@ -17,13 +27,13 @@ async def test_single_student_slot_locking():
             snap = payload.get("snapshot") or {}
             existing_slots = list(snap.get("examinerSlots") or [])
 
-            filtered_slots = [s for s in existing_slots if s.get("id") != test_slot_id]
+            filtered_slots = [s for s in existing_slots if s.get("id") != test_slot_id and s.get("instructor") != "Dr. Test Examiner"]
             filtered_slots.append(
                 {
                     "id": test_slot_id,
                     "instructor": "Dr. Test Examiner",
                     "instructorEmail": "examiner@iitm.ac.in",
-                    "date": "2026-12-01",
+                    "date": "2027-06-15",
                     "slotTime": "10:00 AM - 10:30 AM",
                     "domain": "Data Science",
                     "status": "OPEN",

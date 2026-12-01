@@ -17,12 +17,59 @@ async def setup_db():
     yield
 
 
+async def _auth_headers(client: AsyncClient) -> dict[str, str]:
+    res = await client.post(
+        "/api/v1/auth/sso-login",
+        json={"email": "placement.admin@iitm.ac.in", "password": "123456", "role": "ADMIN"},
+    )
+    assert res.status_code == 200
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+@pytest.mark.asyncio
+async def test_portal_state_requires_auth_and_enforces_student_roll_ownership() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        unauth = await client.get("/api/v1/portal-state/bootstrap", params={"student_roll": "21F3001013"})
+        assert unauth.status_code == 401
+
+        admin_headers = await _auth_headers(client)
+        create_stu = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "21f3001013@ds.study.iitm.ac.in",
+                "full_name": "Test Student 21F3001013",
+                "role": "STUDENT",
+                "organization_or_dept": "IITM BS DS",
+                "approval_status": "APPROVED",
+                "password": "123456",
+            },
+        )
+        assert create_stu.status_code in (200, 201, 409)
+
+        stu_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={"email": "21f3001013@ds.study.iitm.ac.in", "password": "123456", "role": "STUDENT"},
+        )
+        assert stu_login.status_code == 200
+        stu_headers = {"Authorization": f"Bearer {stu_login.json()['access_token']}"}
+
+        forbidden_put = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=stu_headers,
+            json={"studentRoll": "23F1009999"},
+        )
+        assert forbidden_put.status_code == 403
+
+
 @pytest.mark.asyncio
 async def test_portal_state_roundtrip_persistence() -> None:
     """Verifies atomic persistence and bootstrap hydration across all normalized portal tables."""
     roll = "23F1009999"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        client.headers.update(await _auth_headers(client))
         boot = await client.get(
             "/api/v1/portal-state/bootstrap",
             params={"student_roll": roll, "scope_student_only": True},
@@ -198,6 +245,7 @@ async def test_brule_09_max_two_training_stage_attempts() -> None:
     roll = "23F1001009"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        client.headers.update(await _auth_headers(client))
         boot = await client.get("/api/v1/portal-state/bootstrap", params={"student_roll": roll})
         stage = dict(boot.json()["trainingStages"][0])
 
@@ -225,6 +273,7 @@ async def test_brule_55_max_three_resume_versions() -> None:
     roll = "23F1001055"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        client.headers.update(await _auth_headers(client))
         resumes = [
             {
                 "id": f"res-{idx}",
@@ -267,6 +316,7 @@ async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
     """BRULE-21: Prevents double-booking an instructor for the same date and slotTime."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        client.headers.update(await _auth_headers(client))
         colliding_slots = [
             {
                 "id": "slot-a",
@@ -309,6 +359,7 @@ async def test_brule_49_placed_student_application_lockout() -> None:
     roll = "23F1001049"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        client.headers.update(await _auth_headers(client))
         # First persist an accepted full-time offer
         accepted_offer_payload = {
             "studentRoll": roll,
