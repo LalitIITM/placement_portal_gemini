@@ -429,7 +429,7 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, coordRole);
     const coordTrainingTab = page
       .locator('aside button, nav button, [role="tab"], button')
-      .filter({ hasText: /training|courses|vetting|question/i })
+      .filter({ hasText: /question banks/i })
       .first();
     if (await coordTrainingTab.isVisible().catch(() => false)) {
       await coordTrainingTab.click();
@@ -460,14 +460,14 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, adminRole);
     const govTab = page
       .locator('aside button, nav button, [role="tab"], button')
-      .filter({ hasText: /governance|admin|command/i })
+      .filter({ hasText: /question banks/i })
       .first();
     if (await govTab.isVisible().catch(() => false)) {
       await govTab.click();
       await page.waitForTimeout(700);
     }
 
-    await expect(page.locator("body")).toContainText(/Admin Question Bank Governance/i);
+    await expect(page.locator("body")).toContainText(/Quiz Question Bank Database/i);
 
     const newQuestionBtn = page.getByRole("button", { name: /New Question/i }).first();
     await expect(newQuestionBtn).toBeVisible();

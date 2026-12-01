@@ -13,6 +13,7 @@ import {
   Award,
   Upload,
   BookOpen,
+  Database,
   Clock,
   GraduationCap,
   Briefcase,
@@ -132,7 +133,7 @@ interface RegistrationRequestRecord {
   examinerProfileDetails?: ExaminerOnboardingDetails;
   recruiterProfileDetails?: RecruiterOnboardingDetails;
 }
-type ActiveTab = "IDENTITY" | "TRAINING" | "RECRUITMENT" | "PLACEMENT" | "GOVERNANCE" | "RECRUITER_COMPANY" | "RECRUITER_DRIVES" | "HELPDESK";
+type ActiveTab = "IDENTITY" | "TRAINING" | "QUESTION_BANKS" | "RECRUITMENT" | "PLACEMENT" | "GOVERNANCE" | "RECRUITER_COMPANY" | "RECRUITER_DRIVES" | "HELPDESK";
 type CategoryOption = "GENERAL" | "GENERAL_EWS" | "OBC" | "OBC_NCL" | "SC_ST";
 type DegreeTypeOption = "STANDALONE" | "DUAL_DEGREE";
 type WorkDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT" | "OTHERS";
@@ -7201,6 +7202,18 @@ export default function App() {
                 Activity Evidence Verification & 3-Level Progress (
                 {activitySubmissions.filter((s) => s.reviewStatus === "PENDING_COORDINATOR").length} Pending)
               </button>
+
+              <button
+                onClick={() => setActiveTab("QUESTION_BANKS")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
+                  activeTab === "QUESTION_BANKS"
+                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                Question Banks ({questionBank.length} Qs • 4 Pools)
+              </button>
             </>
           ) : user.role === "EXAMINER" ? (
             <>
@@ -7314,8 +7327,20 @@ export default function App() {
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
-                Examiner Viva &amp; Coordinator Question Banks (
+                Examiner Viva &amp; 3-Level Operations (
                 {activitySubmissions.filter((s) => s.reviewStatus === "PENDING_COORDINATOR").length} Pending)
+              </button>
+
+              <button
+                onClick={() => setActiveTab("QUESTION_BANKS")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
+                  activeTab === "QUESTION_BANKS"
+                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                Question Banks ({questionBank.length} Qs • 4 Pools)
               </button>
 
               <button
@@ -9438,9 +9463,9 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === "TRAINING" && (
+        {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
           <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Training & Vetting Workspace...</div>}>
-            <TrainingAndVettingPortal ctx={{ activePoolSize, activeTrack, examinerSlots, setExaminerSlots, registrations, ingestParsedSlotRows, activityAlert, activityCompletedDate, activityProofUrl, activitySubmissions, badges, bulkImporting, bulkQDomain, bulkQMode, bulkQStatus, bulkQTrack, bulkSheetUrl, commRating, computeTrainingAndActivityProgress, coordCsvInputRef, coordFeedback, coordTargetRoll, drawnQuestions, dsRating, evalBanner, evalSkillsets, evaluations, examinerNotes, examinerSlotScope, formatTimer, handleAddQuestionToBank, handleCreateQuestionDirect, handleUpdateQuestionInBank, handleDeleteQuestionFromBank, handleDownloadQuestionBankCsv, handleAddSingleSlot, handleAttemptTrainingStage, handleBatchTrainingCsvUpload, handleCoordinatorReviewActivity, handleCoordinatorUpdateStageScore, handleDownloadSampleQuestionCsv, handleDownloadSampleSlotsCsv, handleDownloadSampleTrainingCsv, handleDownloadFullTrainingReportCsv,
+            <TrainingAndVettingPortal ctx={{ questionBanksOnly: activeTab === "QUESTION_BANKS", activePoolSize, activeTrack, examinerSlots, setExaminerSlots, registrations, ingestParsedSlotRows, activityAlert, activityCompletedDate, activityProofUrl, activitySubmissions, badges, bulkImporting, bulkQDomain, bulkQMode, bulkQStatus, bulkQTrack, bulkSheetUrl, commRating, computeTrainingAndActivityProgress, coordCsvInputRef, coordFeedback, coordTargetRoll, drawnQuestions, dsRating, evalBanner, evalSkillsets, evaluations, examinerNotes, examinerSlotScope, formatTimer, handleAddQuestionToBank, handleCreateQuestionDirect, handleUpdateQuestionInBank, handleDeleteQuestionFromBank, handleDownloadQuestionBankCsv, handleAddSingleSlot, handleAttemptTrainingStage, handleBatchTrainingCsvUpload, handleCoordinatorReviewActivity, handleCoordinatorUpdateStageScore, handleDownloadSampleQuestionCsv, handleDownloadSampleSlotsCsv, handleDownloadSampleTrainingCsv, handleDownloadFullTrainingReportCsv,
                 handleDownloadExaminerVivaReportCsv,
                 handleDownloadRecruiterDrivesReportCsv,
                 handleDownloadMasterAllDataCsv, trainingStagesByRoll, handleLogActivityPoint, handlePasteSlotRowsSubmit, handleQuestionBankFileUpload, handleQuestionBankSheetUrlImport, handleSaveExaminerEvaluation, handleSimulateOneOnOneSignoff, handleSpreadsheetSlotFileUpload, handleStartRandomQuiz, handleSubmitQuiz, isPlacementReady, isQuizActive, manualSlotDate, manualSlotEmail, manualSlotInstructor, manualSlotName, manualSlotTime, marksheet, oneOnOneSlots, performingExceptionallyGood, progRating, qbBanner, qbCorrectIdx, qbDomain, qbOpt0, qbOpt1, qbOpt2, qbOpt3, qbPrompt, qbTrack, questionBank, quizAnswers, quizBanner, remedialTasksText, resolveActiveStudentRoll, resumes, secondsLeft, selectedActivityToLog, selectedSlotIdForEval, setActiveTrackId, setActivityCompletedDate, setActivityProofUrl, setBulkQDomain, setBulkQMode, setBulkQStatus, setBulkQTrack, setBulkSheetUrl, setCommRating, setCoordTargetRoll, setDrawnQuestions, setDriveDocPreview, setDsRating, setEvalSkillsets, setExaminerNotes, setExaminerSlotScope, setIsPlacementReady, setManualSlotDate, setManualSlotEmail, setManualSlotInstructor, setManualSlotName, setManualSlotTime, setPerformingExceptionallyGood, setPreviewSubmission, setProgRating, setQbCorrectIdx, setQbDomain, setQbOpt0, setQbOpt1, setQbOpt2, setQbOpt3, setQbPrompt, setQbTrack, setQuizAnswers, setQuizBanner, setRemedialTasksText, setSelectedActivityToLog, setSelectedSlotIdForEval, setSlotPasteText, setSlotProgressFilter, setSlotUploadAlert, slotPasteText, slotProgressFilter, slotUploadAlert, studentApplyingTrack, studentTargetDomain, toggleModuleComplete, tracks, trainingStages, user }} />

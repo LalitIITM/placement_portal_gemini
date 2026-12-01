@@ -311,604 +311,10 @@ export default function TrainingAndVettingPortal({
     });
   };
 
-  return (
-    <>
-          <div className="space-y-8">
-            {user.role === "STUDENT" && (() => {
-              const mySlots = effectiveOneOnOneSlots.filter(
-                (s: any) =>
-                  s.studentEmail.toLowerCase() === user.email.toLowerCase() ||
-                  s.studentName.toLowerCase() === user.name.toLowerCase()
-              );
-              const latestSlot = mySlots[0] || null;
-              return (
-                <div className="bg-slate-900 border border-indigo-500/35 rounded-2xl p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <Calendar className="w-5 h-5 text-indigo-400" />
-                      <div>
-                        <h3 className="text-sm font-bold text-white">
-                          1-on-1 Viva &amp; Mentoring Slot — Schedule &amp; Instructor Feedback
-                        </h3>
-                        <p className="text-xs text-slate-400">
-                          Assigned by the Training Coordinator and evaluated live by your IITM Examiner
-                        </p>
-                      </div>
-                    </div>
-                    {latestSlot && (() => {
-                      const sRoll = String(latestSlot.studentEmail || "").split("@")[0].trim().toUpperCase();
-                      const matchedEval = evaluations.find(
-                        (ev: any) => String(ev.studentRoll || "").trim().toUpperCase() === sRoll
-                      );
-                      const isDone = latestSlot.status === "COMPLETED" || Boolean(matchedEval);
-                      return (
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                            isDone
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                              : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                          }`}
-                        >
-                          {isDone ? "1-on-1 Completed" : "Scheduled"}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  {!latestSlot ? (() => {
-                    const progCheck = computeTrainingAndActivityProgress();
-                    const myEmailLower = user.email.trim().toLowerCase();
-                    const myRequestedPoolSlot = examinerSlots.find(
-                      (s: any) => (s.requestedByEmail || "").toLowerCase() === myEmailLower
-                    );
-                    const takenSlotKeys = new Set(
-                      effectiveOneOnOneSlots
-                        .filter((os: any) => os.status === "SCHEDULED" || os.status === "COMPLETED")
-                        .map(
-                          (os: any) =>
-                            `${String(os.instructor || "").trim().toLowerCase()}::${String(os.date || "").trim()}::${String(os.slotTime || "").trim().toLowerCase()}`
-                        )
-                    );
-                    const openPoolSlots = examinerSlots.filter((s: any) => {
-                      if (s.status !== "OPEN" || Boolean(s.requestedByEmail)) return false;
-                      const k = `${String(s.instructor || "").trim().toLowerCase()}::${String(s.date || "").trim()}::${String(s.slotTime || "").trim().toLowerCase()}`;
-                      return !takenSlotKeys.has(k);
-                    });
-
-                    return (
-                      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
-                        {myRequestedPoolSlot ? (
-                          <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 space-y-1">
-                            <div className="font-semibold text-white">
-                              Preferred Slot Selected — Awaiting Coordinator Allotment
-                            </div>
-                            <div>
-                              Date: <strong className="text-white">{myRequestedPoolSlot.date}</strong> • Time:{" "}
-                              <strong className="text-cyan-300">{myRequestedPoolSlot.slotTime}</strong> • Examiner:{" "}
-                              <strong className="text-indigo-300">{myRequestedPoolSlot.instructor}</strong>
-                            </div>
-                            <div className="text-[11px] text-slate-400">
-                              You may select only 1 slot. Once the Training Coordinator confirms your allotment, it will appear above as Scheduled.
-                            </div>
-                          </div>
-                        ) : !progCheck.eligibleForOneOnOne ? (
-                          <div className="text-slate-400">
-                            Complete Level 1, Level 2, and your required IIC Activity Points to unlock 1-on-1 Viva slot selection.
-                          </div>
-                        ) : openPoolSlots.length === 0 ? (
-                          <div className="text-slate-400">
-                            No open Examiner slots have been published by the Training Coordinator yet. Check back once the Examiner availability sheet is uploaded.
-                          </div>
-                        ) : (
-                          <div className="space-y-2.5">
-                            {studentSlotAlert && (
-                              <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-medium">
-                                {studentSlotAlert}
-                              </div>
-                            )}
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-emerald-300">
-                                Level 3 Unlocked — Pick Your Preferred 1-on-1 Viva Slot (1 Choice Only)
-                              </span>
-                              <span className="text-[11px] text-slate-400">
-                                {openPoolSlots.length} open slot(s) available
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {openPoolSlots.map((slot: any) => (
-                                <div
-                                  key={slot.id}
-                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3"
-                                >
-                                  <div>
-                                    <div className="font-semibold text-white">
-                                      {slot.date} • <span className="text-cyan-300">{slot.slotTime}</span>
-                                    </div>
-                                    <div className="text-[11px] text-slate-400 mt-0.5">
-                                      Examiner: <span className="text-indigo-300 font-medium">{slot.instructor}</span> ({slot.domain})
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    disabled={bookingSlotId !== null}
-                                    onClick={() => handleStudentPickSingleSlot(slot.id)}
-                                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shrink-0"
-                                  >
-                                    {bookingSlotId === slot.id ? "Booking..." : "Pick Slot"}
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })() : (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                          <span className="text-[11px] text-slate-400 block">Scheduled Date</span>
-                          <span className="font-semibold text-white mt-0.5 block">{latestSlot.date}</span>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                          <span className="text-[11px] text-slate-400 block">Slot Time</span>
-                          <span className="font-semibold text-cyan-300 mt-0.5 block">{latestSlot.slotTime}</span>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                          <span className="text-[11px] text-slate-400 block">Assigned Instructor</span>
-                          <span className="font-semibold text-indigo-300 mt-0.5 block">{latestSlot.instructor}</span>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                          <span className="text-[11px] text-slate-400 block">Readiness Sign-Off</span>
-                          <span
-                            className={`font-semibold mt-0.5 block ${
-                              latestSlot.status === "COMPLETED"
-                                ? latestSlot.isPlacementReady
-                                  ? "text-emerald-300"
-                                  : "text-amber-300"
-                                : "text-slate-400"
-                            }`}
-                          >
-                            {latestSlot.status === "COMPLETED"
-                              ? latestSlot.isPlacementReady
-                                ? "Placement Ready ✓"
-                                : "Action Required (Remedial Tasks)"
-                              : (() => { const sRoll = String(latestSlot.studentEmail || "").split("@")[0].trim().toUpperCase(); const ev = evaluations.find((x: any) => String(x.studentRoll || "").trim().toUpperCase() === sRoll); return (latestSlot.status === "COMPLETED" || ev) ? ((ev ? ev.isPlacementReady : latestSlot.isPlacementReady) ? "Placement Ready (Cleared)" : "Remedial Tasks Assigned") : "Awaiting 1-on-1 Completion"; })()}
-                          </span>
-                        </div>
-                      </div>
-
-                      {latestSlot.status === "COMPLETED" && (
-                        <div className="p-4 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-2.5 text-xs">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-semibold text-emerald-300">
-                              Instructor Feedback ({latestSlot.instructor})
-                            </span>
-                            {latestSlot.completedAt && (
-                              <span className="text-[11px] text-slate-400">
-                                Completed: {latestSlot.completedAt}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-slate-200 leading-relaxed">
-                            {latestSlot.instructorFeedback}
-                          </p>
-                          {(latestSlot.programmingRating || latestSlot.dataScienceRating || latestSlot.communicationRating) && (
-                            <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                              {latestSlot.programmingRating && (
-                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
-                                  Programming: <strong>{latestSlot.programmingRating}/5</strong>
-                                </span>
-                              )}
-                              {latestSlot.dataScienceRating && (
-                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
-                                  Data Science: <strong>{latestSlot.dataScienceRating}/5</strong>
-                                </span>
-                              )}
-                              {latestSlot.communicationRating && (
-                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
-                                  Communication: <strong>{latestSlot.communicationRating}/5</strong>
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {latestSlot.remedialTasks && latestSlot.remedialTasks.length > 0 && !latestSlot.isPlacementReady && (
-                            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200">
-                              <span className="font-semibold block mb-1">Recommended Next Steps from Instructor:</span>
-                              <ul className="list-disc list-inside space-y-0.5">
-                                {latestSlot.remedialTasks.map((task: any, idx: any) => (
-                                  <li key={idx}>{task}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            {user.role === "STUDENT" && (() => {
-              const prog = computeTrainingAndActivityProgress();
-              const relevantActivities = ACTIVITY_CATALOG.filter((a) => {
-                if (a.table === "TABLE_1") return true;
-                if (a.table === "TABLE_2") return a.domain === studentTargetDomain;
-                if (a.table === "TABLE_3")
-                  return (studentApplyingTrack === "FULL_TIME" || studentApplyingTrack === "BOTH") && a.domain === studentTargetDomain;
-                return false;
-              });
-
-              return (
-                <div className="space-y-6">
-                  {/* Master Readiness & Eligibility Header */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-base font-bold text-white flex items-center gap-2">
-                          <Award className="w-5 h-5 text-indigo-400" />
-                          3-Level Placement Training & IIC Activity Points Tracker
-                        </h2>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Domain:{" "}
-                          <span className="text-indigo-300 font-semibold">
-                            {studentTargetDomain === "DATA_SCIENCE"
-                              ? "Data Science"
-                              : "Software Development"}
-                          </span>{" "}
-                          • Opted Plan:{" "}
-                          <span className="text-indigo-300 font-semibold">
-                            {studentApplyingTrack === "BOTH"
-                              ? "Combined Internship (25 Pts) + Full-Time (50 Pts) Plan"
-                              : studentApplyingTrack === "INTERNSHIP"
-                              ? "Internship Plan (Min 25 Activity Pts)"
-                              : "Full-Time Placement Plan (Min 50 Activity Pts)"}
-                          </span>
-                        </p>
-                      </div>
-                      <span
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${
-                          prog.overallPlacementReady
-                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                            : prog.eligibleForOneOnOne
-                            ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30"
-                            : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                        }`}
-                      >
-                        {prog.overallPlacementReady
-                          ? "PLACEMENT READY — OPPORTUNITIES UNLOCKED"
-                          : prog.eligibleForOneOnOne
-                          ? "ELIGIBLE FOR 1-ON-1 EXAMINER SESSION"
-                          : `TRAINING & ACTIVITY POINTS IN PROGRESS (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} PTS)`}
-                      </span>
-                    </div>
-
-                    {/* 4-Pillar Gate Overview */}
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-slate-400 block">Level 1 • Soft Skills (80% Cutoff)</span>
-                        <span className={`font-bold mt-1 block ${prog.l1Passed ? "text-emerald-400" : "text-amber-300"}`}>
-                          {prog.l1Obt}/{prog.l1Max} ({prog.l1Pct.toFixed(1)}%) — {prog.l1Passed ? "PASSED" : "BELOW CUTOFF"}
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-slate-400 block">Level 2 • Focus Finder (60% Cutoff)</span>
-                        <span className={`font-bold mt-1 block ${prog.l2Passed ? "text-emerald-400" : "text-amber-300"}`}>
-                          {prog.l2Obt}/{prog.l2Max} ({prog.l2Pct.toFixed(1)}%) — {prog.l2Passed ? "PASSED" : "BELOW CUTOFF"}
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-slate-400 block">Parallel IIC Activity Points</span>
-                        <span className={`font-bold mt-1 block ${prog.meetsTableMinimums ? "text-emerald-400" : "text-amber-300"}`}>
-                          {prog.earnedPointsForTrack} / {prog.requiredTotalPoints} Pts ({prog.meetsTableMinimums ? "QUALIFIED" : "ACTION REQUIRED"})
-                        </span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-slate-400 block">Level 3 • 1-on-1 Examiner Session</span>
-                        <span className={`font-bold mt-1 block ${prog.oneOnOneCleared ? "text-emerald-400" : prog.eligibleForOneOnOne ? "text-indigo-300" : "text-slate-400"}`}>
-                          {prog.oneOnOneCleared
-                            ? "Readiness: Yes (Cleared)"
-                            : prog.eligibleForOneOnOne
-                            ? "Unlocked — Ready for 1-on-1"
-                            : `Locked (Need ${prog.requiredTotalPoints} Pts)`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 3-Level Training Stage-by-Stage Breakdown */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                    {([1, 2, 3] as const).map((lvl) => {
-                      const stages = trainingStages.filter((s: any) => s.level === lvl);
-                      const levelMeta =
-                        lvl === 1
-                          ? { name: "Level 1: Soft Skills Training", cutoff: "Overall 80% • Stage 70%", passed: prog.l1Passed }
-                          : lvl === 2
-                          ? { name: "Level 2: Focus Finder", cutoff: "Overall 60% • Stage 70%", passed: prog.l2Passed }
-                          : { name: "Level 3: Hire Tracking", cutoff: "Overall 60% • Stage 60% + Activity Pts", passed: prog.overallPlacementReady };
-
-                      return (
-                        <div key={lvl} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-                          <div className="space-y-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <h3 className="text-sm font-bold text-white">{levelMeta.name}</h3>
-                                <p className="text-[11px] text-slate-400">{levelMeta.cutoff}</p>
-                              </div>
-                              <span
-                                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
-                                  levelMeta.passed
-                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                                    : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                                }`}
-                              >
-                                {levelMeta.passed ? "CLEARED" : "IN PROGRESS"}
-                              </span>
-                            </div>
-
-                            <div className="space-y-2">
-                              {stages.map((st: any) => {
-                                const stageOk =
-                                  st.evaluationType === "MARKS"
-                                    ? st.obtainedMarks >= st.minRequired
-                                    : st.evaluationType === "AI_MOCK"
-                                    ? st.statusText === "Hire"
-                                    : prog.oneOnOneCleared;
-
-                                return (
-                                  <div key={st.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="font-semibold text-slate-100">
-                                        {st.stageNum}. {st.title}
-                                      </span>
-                                      {st.evaluationType === "MARKS" ? (
-                                        <span className={`font-mono font-bold ${stageOk ? "text-emerald-400" : "text-rose-400"}`}>
-                                          {st.obtainedMarks}/{st.maxMarks} (Min {st.minRequired})
-                                        </span>
-                                      ) : st.evaluationType === "AI_MOCK" ? (
-                                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
-                                          {st.statusText}
-                                        </span>
-                                      ) : (
-                                        <span
-                                          className={`px-2 py-0.5 rounded font-semibold ${
-                                            prog.oneOnOneCleared
-                                              ? "bg-emerald-500/15 text-emerald-300"
-                                              : prog.eligibleForOneOnOne
-                                              ? "bg-indigo-500/20 text-indigo-300"
-                                              : "bg-slate-800 text-slate-400"
-                                          }`}
-                                        >
-                                          {prog.oneOnOneCleared
-                                            ? "Readiness: Yes"
-                                            : prog.eligibleForOneOnOne
-                                            ? "Eligible for 1-on-1"
-                                            : `Locked (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} Pts)`}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="text-[11px] text-slate-400 mt-1">{st.description}</p>
-                                    {st.evaluationType !== "ONE_ON_ONE" && (
-                                      <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                                        <span className="text-slate-400">
-                                          Attempts:{" "}
-                                          <strong className={st.attemptsUsed >= st.maxAttempts ? "text-amber-300" : "text-slate-200"}>
-                                            {st.attemptsUsed} / {st.maxAttempts}
-                                          </strong>
-                                        </span>
-                                        {st.attemptsUsed < st.maxAttempts ? (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleAttemptTrainingStage(st.id)}
-                                            className="px-2 py-0.5 rounded bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 font-semibold"
-                                          >
-                                            Attempt ({st.maxAttempts - st.attemptsUsed} left)
-                                          </button>
-                                        ) : (
-                                          <span className="text-slate-500 font-semibold">Max 2 Attempts Used</span>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {lvl === 3 && !prog.oneOnOneCleared && (
-                            <button
-                              type="button"
-                              onClick={handleSimulateOneOnOneSignoff}
-                              disabled={!prog.eligibleForOneOnOne}
-                              className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition ${
-                                prog.eligibleForOneOnOne
-                                  ? "bg-indigo-600 hover:bg-indigo-500 text-white"
-                                  : "bg-slate-800 text-slate-500 cursor-not-allowed"
-                              }`}
-                            >
-                              {prog.eligibleForOneOnOne
-                                ? "Complete 1-on-1 Examiner Session (Sign Off Readiness)"
-                                : `Earn ${prog.requiredTotalPoints - prog.earnedPointsForTrack} More Activity Pts to Unlock 1-on-1`}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Parallel IIC Activity Points Portal (1-Year Validity) */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-base font-bold text-white">
-                          IIC Placement Activity Points Portal (1-Year Validity)
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Table 1 (Common): <strong className="text-slate-200">{prog.table1Points}/15 pts</strong> (Min 10) •{" "}
-                          Table 2 (Internship {studentTargetDomain === "DATA_SCIENCE" ? "DS" : "Dev"}):{" "}
-                          <strong className="text-slate-200">{prog.table2Points}/25 pts</strong> (Min 15)
-                          {studentApplyingTrack === "FULL_TIME" && (
-                            <>
-                              {" "}
-                              • Table 3 (Placement {studentTargetDomain === "DATA_SCIENCE" ? "DS" : "Dev"}):{" "}
-                              <strong className="text-slate-200">{prog.table3Points}/40 pts</strong> (Min 25)
-                            </>
-                          )}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
-                          Total Earned: {prog.earnedPointsForTrack} / {prog.requiredTotalPoints} Required Pts
-                        </span>
-                      </div>
-                    </div>
-
-                    {activityAlert && (
-                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
-                        {activityAlert}
-                      </div>
-                    )}
-
-                    {/* Submit Google Drive Evidence Link (PDF / JPG) for Training Coordinator Approval */}
-                    <form onSubmit={handleLogActivityPoint} className="space-y-3 bg-slate-950 border border-slate-800 p-4 rounded-xl text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 px-3 py-2 rounded-lg">
-                        <span>
-                          <strong>Google Drive Submission Rule:</strong> Upload your PDF certificate or JPG screenshot to your <code className="text-white">@ds.study.iitm.ac.in</code> Google Drive, set sharing to <strong>&ldquo;Anyone with the link can view&rdquo;</strong>, and paste the Drive link below.
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div className="md:col-span-4">
-                          <label className="block text-slate-400 mb-1">Select IIC Activity (Table 1 / 2 / 3)</label>
-                          <select
-                            value={selectedActivityToLog}
-                            onChange={(e: any) => setSelectedActivityToLog(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
-                          >
-                            {relevantActivities.map((act) => (
-                              <option key={act.id} value={act.id}>
-                                [{act.table.replace("_", " ")} • +{act.points} pts] {act.title}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="md:col-span-4">
-                          <label className="block text-slate-400 mb-1">Google Drive Share Link (PDF / JPG)</label>
-                          <input
-                            type="url"
-                            required
-                            value={activityProofUrl}
-                            onChange={(e: any) => setActivityProofUrl(e.target.value)}
-                            placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
-                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
-                          />
-                        </div>
-                        <div className="md:col-span-2">
-                          <label className="block text-slate-400 mb-1">Completion Date</label>
-                          <input
-                            type="date"
-                            required
-                            value={activityCompletedDate}
-                            onChange={(e: any) => setActivityCompletedDate(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
-                          />
-                        </div>
-                        <div className="md:col-span-2 flex items-end">
-                          <button
-                            type="submit"
-                            className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
-                          >
-                            Submit Drive Link
-                          </button>
-                        </div>
-                      </div>
-                    </form>
-
-                    {/* Activity Checklist & Coordinator Verification Status Table */}
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-                            <th className="py-2 pr-3">Table</th>
-                            <th className="py-2 px-3">Topic & Activity</th>
-                            <th className="py-2 px-3">Points</th>
-                            <th className="py-2 px-3">Submitted PDF / JPG Evidence</th>
-                            <th className="py-2 pl-3">Coordinator Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/70">
-                          {relevantActivities.map((act) => {
-                            const activeStudentRoll = resolveActiveStudentRoll();
-                            const sub = activitySubmissions.find(
-                              (s: any) =>
-                                s.activityId === act.id &&
-                                String(s.studentEmail || "").split("@")[0].trim().toUpperCase() === activeStudentRoll
-                            );
-                            return (
-                              <tr key={act.id}>
-                                <td className="py-2.5 pr-3 font-mono text-[11px] text-indigo-300">
-                                  {act.table.replace("_", " ")}
-                                </td>
-                                <td className="py-2.5 px-3">
-                                  <span className="font-semibold text-slate-100 block">{act.title}</span>
-                                  <span className="text-[11px] text-slate-400">{act.description}</span>
-                                </td>
-                                <td className="py-2.5 px-3 font-bold text-emerald-300">+{act.points} pts</td>
-                                <td className="py-2.5 px-3 text-[11px]">
-                                  {sub ? (
-                                    <div className="space-y-1">
-                                      <span className="text-indigo-300 font-medium block">
-                                        {sub.evidenceFileName}
-                                      </span>
-                                      <div className="flex items-center gap-2">
-                                        {sub.proofUrl && (
-                                          <button
-                                            type="button"
-                                            onClick={() => setPreviewSubmission(sub)}
-                                            className="text-indigo-400 hover:underline font-semibold"
-                                          >
-                                            Preview Drive File
-                                          </button>
-                                        )}
-                                        <span className="text-slate-500">• {sub.completedDate}</span>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <span className="text-slate-500">{act.platformHint}</span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 pl-3">
-                                  {sub ? (
-                                    sub.reviewStatus === "APPROVED" ? (
-                                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">
-                                        Approved (+{act.points} pts)
-                                      </span>
-                                    ) : sub.reviewStatus === "PENDING_COORDINATOR" ? (
-                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
-                                        Awaiting Coordinator
-                                      </span>
-                                    ) : (
-                                      <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold">
-                                        Rejected — Re-upload
-                                      </span>
-                                    )
-                                  ) : (
-                                    <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
-                                      Not Submitted
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-            {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") && (() => {
+  if (ctx.questionBanksOnly && (user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN")) {
+    return (
+      <div className="space-y-6">
+        {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") && ctx.questionBanksOnly && (() => {
               const totalSlots = effectiveOneOnOneSlots.length;
               const completedSlots = effectiveOneOnOneSlots.filter((s: any) => s.status === "COMPLETED").length;
               const pendingSlots = totalSlots - completedSlots;
@@ -2157,12 +1563,614 @@ export default function TrainingAndVettingPortal({
                     onDownloadCsv={handleDownloadQuestionBankCsv}
                     title="Full Question Bank Repository (View, Search, Edit, Delete & Download)"
                     subtitle="Browse every question across all 4 assessment pools, edit options/answers inline, delete outdated items, or download CSV."
-                    showCreateButton={false}
+                    showCreateButton={true}
                   />
                 </div>
               );
             })()}
 
+            
+      </div>
+    );
+  }
+
+  return (
+    <>
+          <div className="space-y-8">
+            {user.role === "STUDENT" && (() => {
+              const mySlots = effectiveOneOnOneSlots.filter(
+                (s: any) =>
+                  s.studentEmail.toLowerCase() === user.email.toLowerCase() ||
+                  s.studentName.toLowerCase() === user.name.toLowerCase()
+              );
+              const latestSlot = mySlots[0] || null;
+              return (
+                <div className="bg-slate-900 border border-indigo-500/35 rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Calendar className="w-5 h-5 text-indigo-400" />
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          1-on-1 Viva &amp; Mentoring Slot — Schedule &amp; Instructor Feedback
+                        </h3>
+                        <p className="text-xs text-slate-400">
+                          Assigned by the Training Coordinator and evaluated live by your IITM Examiner
+                        </p>
+                      </div>
+                    </div>
+                    {latestSlot && (() => {
+                      const sRoll = String(latestSlot.studentEmail || "").split("@")[0].trim().toUpperCase();
+                      const matchedEval = evaluations.find(
+                        (ev: any) => String(ev.studentRoll || "").trim().toUpperCase() === sRoll
+                      );
+                      const isDone = latestSlot.status === "COMPLETED" || Boolean(matchedEval);
+                      return (
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+                            isDone
+                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                              : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                          }`}
+                        >
+                          {isDone ? "1-on-1 Completed" : "Scheduled"}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  {!latestSlot ? (() => {
+                    const progCheck = computeTrainingAndActivityProgress();
+                    const myEmailLower = user.email.trim().toLowerCase();
+                    const myRequestedPoolSlot = examinerSlots.find(
+                      (s: any) => (s.requestedByEmail || "").toLowerCase() === myEmailLower
+                    );
+                    const takenSlotKeys = new Set(
+                      effectiveOneOnOneSlots
+                        .filter((os: any) => os.status === "SCHEDULED" || os.status === "COMPLETED")
+                        .map(
+                          (os: any) =>
+                            `${String(os.instructor || "").trim().toLowerCase()}::${String(os.date || "").trim()}::${String(os.slotTime || "").trim().toLowerCase()}`
+                        )
+                    );
+                    const openPoolSlots = examinerSlots.filter((s: any) => {
+                      if (s.status !== "OPEN" || Boolean(s.requestedByEmail)) return false;
+                      const k = `${String(s.instructor || "").trim().toLowerCase()}::${String(s.date || "").trim()}::${String(s.slotTime || "").trim().toLowerCase()}`;
+                      return !takenSlotKeys.has(k);
+                    });
+
+                    return (
+                      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
+                        {myRequestedPoolSlot ? (
+                          <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 space-y-1">
+                            <div className="font-semibold text-white">
+                              Preferred Slot Selected — Awaiting Coordinator Allotment
+                            </div>
+                            <div>
+                              Date: <strong className="text-white">{myRequestedPoolSlot.date}</strong> • Time:{" "}
+                              <strong className="text-cyan-300">{myRequestedPoolSlot.slotTime}</strong> • Examiner:{" "}
+                              <strong className="text-indigo-300">{myRequestedPoolSlot.instructor}</strong>
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              You may select only 1 slot. Once the Training Coordinator confirms your allotment, it will appear above as Scheduled.
+                            </div>
+                          </div>
+                        ) : !progCheck.eligibleForOneOnOne ? (
+                          <div className="text-slate-400">
+                            Complete Level 1, Level 2, and your required IIC Activity Points to unlock 1-on-1 Viva slot selection.
+                          </div>
+                        ) : openPoolSlots.length === 0 ? (
+                          <div className="text-slate-400">
+                            No open Examiner slots have been published by the Training Coordinator yet. Check back once the Examiner availability sheet is uploaded.
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {studentSlotAlert && (
+                              <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-medium">
+                                {studentSlotAlert}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-emerald-300">
+                                Level 3 Unlocked — Pick Your Preferred 1-on-1 Viva Slot (1 Choice Only)
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {openPoolSlots.length} open slot(s) available
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                              {openPoolSlots.map((slot: any) => (
+                                <div
+                                  key={slot.id}
+                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3"
+                                >
+                                  <div>
+                                    <div className="font-semibold text-white">
+                                      {slot.date} • <span className="text-cyan-300">{slot.slotTime}</span>
+                                    </div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">
+                                      Examiner: <span className="text-indigo-300 font-medium">{slot.instructor}</span> ({slot.domain})
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={bookingSlotId !== null}
+                                    onClick={() => handleStudentPickSingleSlot(slot.id)}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shrink-0"
+                                  >
+                                    {bookingSlotId === slot.id ? "Booking..." : "Pick Slot"}
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })() : (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                          <span className="text-[11px] text-slate-400 block">Scheduled Date</span>
+                          <span className="font-semibold text-white mt-0.5 block">{latestSlot.date}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                          <span className="text-[11px] text-slate-400 block">Slot Time</span>
+                          <span className="font-semibold text-cyan-300 mt-0.5 block">{latestSlot.slotTime}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                          <span className="text-[11px] text-slate-400 block">Assigned Instructor</span>
+                          <span className="font-semibold text-indigo-300 mt-0.5 block">{latestSlot.instructor}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                          <span className="text-[11px] text-slate-400 block">Readiness Sign-Off</span>
+                          <span
+                            className={`font-semibold mt-0.5 block ${
+                              latestSlot.status === "COMPLETED"
+                                ? latestSlot.isPlacementReady
+                                  ? "text-emerald-300"
+                                  : "text-amber-300"
+                                : "text-slate-400"
+                            }`}
+                          >
+                            {latestSlot.status === "COMPLETED"
+                              ? latestSlot.isPlacementReady
+                                ? "Placement Ready ✓"
+                                : "Action Required (Remedial Tasks)"
+                              : (() => { const sRoll = String(latestSlot.studentEmail || "").split("@")[0].trim().toUpperCase(); const ev = evaluations.find((x: any) => String(x.studentRoll || "").trim().toUpperCase() === sRoll); return (latestSlot.status === "COMPLETED" || ev) ? ((ev ? ev.isPlacementReady : latestSlot.isPlacementReady) ? "Placement Ready (Cleared)" : "Remedial Tasks Assigned") : "Awaiting 1-on-1 Completion"; })()}
+                          </span>
+                        </div>
+                      </div>
+
+                      {latestSlot.status === "COMPLETED" && (
+                        <div className="p-4 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-emerald-300">
+                              Instructor Feedback ({latestSlot.instructor})
+                            </span>
+                            {latestSlot.completedAt && (
+                              <span className="text-[11px] text-slate-400">
+                                Completed: {latestSlot.completedAt}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-200 leading-relaxed">
+                            {latestSlot.instructorFeedback}
+                          </p>
+                          {(latestSlot.programmingRating || latestSlot.dataScienceRating || latestSlot.communicationRating) && (
+                            <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                              {latestSlot.programmingRating && (
+                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
+                                  Programming: <strong>{latestSlot.programmingRating}/5</strong>
+                                </span>
+                              )}
+                              {latestSlot.dataScienceRating && (
+                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
+                                  Data Science: <strong>{latestSlot.dataScienceRating}/5</strong>
+                                </span>
+                              )}
+                              {latestSlot.communicationRating && (
+                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
+                                  Communication: <strong>{latestSlot.communicationRating}/5</strong>
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {latestSlot.remedialTasks && latestSlot.remedialTasks.length > 0 && !latestSlot.isPlacementReady && (
+                            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200">
+                              <span className="font-semibold block mb-1">Recommended Next Steps from Instructor:</span>
+                              <ul className="list-disc list-inside space-y-0.5">
+                                {latestSlot.remedialTasks.map((task: any, idx: any) => (
+                                  <li key={idx}>{task}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {user.role === "STUDENT" && (() => {
+              const prog = computeTrainingAndActivityProgress();
+              const relevantActivities = ACTIVITY_CATALOG.filter((a) => {
+                if (a.table === "TABLE_1") return true;
+                if (a.table === "TABLE_2") return a.domain === studentTargetDomain;
+                if (a.table === "TABLE_3")
+                  return (studentApplyingTrack === "FULL_TIME" || studentApplyingTrack === "BOTH") && a.domain === studentTargetDomain;
+                return false;
+              });
+
+              return (
+                <div className="space-y-6">
+                  {/* Master Readiness & Eligibility Header */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-bold text-white flex items-center gap-2">
+                          <Award className="w-5 h-5 text-indigo-400" />
+                          3-Level Placement Training & IIC Activity Points Tracker
+                        </h2>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Domain:{" "}
+                          <span className="text-indigo-300 font-semibold">
+                            {studentTargetDomain === "DATA_SCIENCE"
+                              ? "Data Science"
+                              : "Software Development"}
+                          </span>{" "}
+                          • Opted Plan:{" "}
+                          <span className="text-indigo-300 font-semibold">
+                            {studentApplyingTrack === "BOTH"
+                              ? "Combined Internship (25 Pts) + Full-Time (50 Pts) Plan"
+                              : studentApplyingTrack === "INTERNSHIP"
+                              ? "Internship Plan (Min 25 Activity Pts)"
+                              : "Full-Time Placement Plan (Min 50 Activity Pts)"}
+                          </span>
+                        </p>
+                      </div>
+                      <span
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${
+                          prog.overallPlacementReady
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                            : prog.eligibleForOneOnOne
+                            ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30"
+                            : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                        }`}
+                      >
+                        {prog.overallPlacementReady
+                          ? "PLACEMENT READY — OPPORTUNITIES UNLOCKED"
+                          : prog.eligibleForOneOnOne
+                          ? "ELIGIBLE FOR 1-ON-1 EXAMINER SESSION"
+                          : `TRAINING & ACTIVITY POINTS IN PROGRESS (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} PTS)`}
+                      </span>
+                    </div>
+
+                    {/* 4-Pillar Gate Overview */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span className="text-slate-400 block">Level 1 • Soft Skills (80% Cutoff)</span>
+                        <span className={`font-bold mt-1 block ${prog.l1Passed ? "text-emerald-400" : "text-amber-300"}`}>
+                          {prog.l1Obt}/{prog.l1Max} ({prog.l1Pct.toFixed(1)}%) — {prog.l1Passed ? "PASSED" : "BELOW CUTOFF"}
+                        </span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span className="text-slate-400 block">Level 2 • Focus Finder (60% Cutoff)</span>
+                        <span className={`font-bold mt-1 block ${prog.l2Passed ? "text-emerald-400" : "text-amber-300"}`}>
+                          {prog.l2Obt}/{prog.l2Max} ({prog.l2Pct.toFixed(1)}%) — {prog.l2Passed ? "PASSED" : "BELOW CUTOFF"}
+                        </span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span className="text-slate-400 block">Parallel IIC Activity Points</span>
+                        <span className={`font-bold mt-1 block ${prog.meetsTableMinimums ? "text-emerald-400" : "text-amber-300"}`}>
+                          {prog.earnedPointsForTrack} / {prog.requiredTotalPoints} Pts ({prog.meetsTableMinimums ? "QUALIFIED" : "ACTION REQUIRED"})
+                        </span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span className="text-slate-400 block">Level 3 • 1-on-1 Examiner Session</span>
+                        <span className={`font-bold mt-1 block ${prog.oneOnOneCleared ? "text-emerald-400" : prog.eligibleForOneOnOne ? "text-indigo-300" : "text-slate-400"}`}>
+                          {prog.oneOnOneCleared
+                            ? "Readiness: Yes (Cleared)"
+                            : prog.eligibleForOneOnOne
+                            ? "Unlocked — Ready for 1-on-1"
+                            : `Locked (Need ${prog.requiredTotalPoints} Pts)`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3-Level Training Stage-by-Stage Breakdown */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    {([1, 2, 3] as const).map((lvl) => {
+                      const stages = trainingStages.filter((s: any) => s.level === lvl);
+                      const levelMeta =
+                        lvl === 1
+                          ? { name: "Level 1: Soft Skills Training", cutoff: "Overall 80% • Stage 70%", passed: prog.l1Passed }
+                          : lvl === 2
+                          ? { name: "Level 2: Focus Finder", cutoff: "Overall 60% • Stage 70%", passed: prog.l2Passed }
+                          : { name: "Level 3: Hire Tracking", cutoff: "Overall 60% • Stage 60% + Activity Pts", passed: prog.overallPlacementReady };
+
+                      return (
+                        <div key={lvl} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <h3 className="text-sm font-bold text-white">{levelMeta.name}</h3>
+                                <p className="text-[11px] text-slate-400">{levelMeta.cutoff}</p>
+                              </div>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
+                                  levelMeta.passed
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                                }`}
+                              >
+                                {levelMeta.passed ? "CLEARED" : "IN PROGRESS"}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              {stages.map((st: any) => {
+                                const stageOk =
+                                  st.evaluationType === "MARKS"
+                                    ? st.obtainedMarks >= st.minRequired
+                                    : st.evaluationType === "AI_MOCK"
+                                    ? st.statusText === "Hire"
+                                    : prog.oneOnOneCleared;
+
+                                return (
+                                  <div key={st.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-semibold text-slate-100">
+                                        {st.stageNum}. {st.title}
+                                      </span>
+                                      {st.evaluationType === "MARKS" ? (
+                                        <span className={`font-mono font-bold ${stageOk ? "text-emerald-400" : "text-rose-400"}`}>
+                                          {st.obtainedMarks}/{st.maxMarks} (Min {st.minRequired})
+                                        </span>
+                                      ) : st.evaluationType === "AI_MOCK" ? (
+                                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
+                                          {st.statusText}
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={`px-2 py-0.5 rounded font-semibold ${
+                                            prog.oneOnOneCleared
+                                              ? "bg-emerald-500/15 text-emerald-300"
+                                              : prog.eligibleForOneOnOne
+                                              ? "bg-indigo-500/20 text-indigo-300"
+                                              : "bg-slate-800 text-slate-400"
+                                          }`}
+                                        >
+                                          {prog.oneOnOneCleared
+                                            ? "Readiness: Yes"
+                                            : prog.eligibleForOneOnOne
+                                            ? "Eligible for 1-on-1"
+                                            : `Locked (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} Pts)`}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-400 mt-1">{st.description}</p>
+                                    {st.evaluationType !== "ONE_ON_ONE" && (
+                                      <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+                                        <span className="text-slate-400">
+                                          Attempts:{" "}
+                                          <strong className={st.attemptsUsed >= st.maxAttempts ? "text-amber-300" : "text-slate-200"}>
+                                            {st.attemptsUsed} / {st.maxAttempts}
+                                          </strong>
+                                        </span>
+                                        {st.attemptsUsed < st.maxAttempts ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleAttemptTrainingStage(st.id)}
+                                            className="px-2 py-0.5 rounded bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 font-semibold"
+                                          >
+                                            Attempt ({st.maxAttempts - st.attemptsUsed} left)
+                                          </button>
+                                        ) : (
+                                          <span className="text-slate-500 font-semibold">Max 2 Attempts Used</span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {lvl === 3 && !prog.oneOnOneCleared && (
+                            <button
+                              type="button"
+                              onClick={handleSimulateOneOnOneSignoff}
+                              disabled={!prog.eligibleForOneOnOne}
+                              className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition ${
+                                prog.eligibleForOneOnOne
+                                  ? "bg-indigo-600 hover:bg-indigo-500 text-white"
+                                  : "bg-slate-800 text-slate-500 cursor-not-allowed"
+                              }`}
+                            >
+                              {prog.eligibleForOneOnOne
+                                ? "Complete 1-on-1 Examiner Session (Sign Off Readiness)"
+                                : `Earn ${prog.requiredTotalPoints - prog.earnedPointsForTrack} More Activity Pts to Unlock 1-on-1`}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Parallel IIC Activity Points Portal (1-Year Validity) */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-bold text-white">
+                          IIC Placement Activity Points Portal (1-Year Validity)
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Table 1 (Common): <strong className="text-slate-200">{prog.table1Points}/15 pts</strong> (Min 10) •{" "}
+                          Table 2 (Internship {studentTargetDomain === "DATA_SCIENCE" ? "DS" : "Dev"}):{" "}
+                          <strong className="text-slate-200">{prog.table2Points}/25 pts</strong> (Min 15)
+                          {studentApplyingTrack === "FULL_TIME" && (
+                            <>
+                              {" "}
+                              • Table 3 (Placement {studentTargetDomain === "DATA_SCIENCE" ? "DS" : "Dev"}):{" "}
+                              <strong className="text-slate-200">{prog.table3Points}/40 pts</strong> (Min 25)
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
+                          Total Earned: {prog.earnedPointsForTrack} / {prog.requiredTotalPoints} Required Pts
+                        </span>
+                      </div>
+                    </div>
+
+                    {activityAlert && (
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                        {activityAlert}
+                      </div>
+                    )}
+
+                    {/* Submit Google Drive Evidence Link (PDF / JPG) for Training Coordinator Approval */}
+                    <form onSubmit={handleLogActivityPoint} className="space-y-3 bg-slate-950 border border-slate-800 p-4 rounded-xl text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 px-3 py-2 rounded-lg">
+                        <span>
+                          <strong>Google Drive Submission Rule:</strong> Upload your PDF certificate or JPG screenshot to your <code className="text-white">@ds.study.iitm.ac.in</code> Google Drive, set sharing to <strong>&ldquo;Anyone with the link can view&rdquo;</strong>, and paste the Drive link below.
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div className="md:col-span-4">
+                          <label className="block text-slate-400 mb-1">Select IIC Activity (Table 1 / 2 / 3)</label>
+                          <select
+                            value={selectedActivityToLog}
+                            onChange={(e: any) => setSelectedActivityToLog(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                          >
+                            {relevantActivities.map((act) => (
+                              <option key={act.id} value={act.id}>
+                                [{act.table.replace("_", " ")} • +{act.points} pts] {act.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="md:col-span-4">
+                          <label className="block text-slate-400 mb-1">Google Drive Share Link (PDF / JPG)</label>
+                          <input
+                            type="url"
+                            required
+                            value={activityProofUrl}
+                            onChange={(e: any) => setActivityProofUrl(e.target.value)}
+                            placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block text-slate-400 mb-1">Completion Date</label>
+                          <input
+                            type="date"
+                            required
+                            value={activityCompletedDate}
+                            onChange={(e: any) => setActivityCompletedDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                          />
+                        </div>
+                        <div className="md:col-span-2 flex items-end">
+                          <button
+                            type="submit"
+                            className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                          >
+                            Submit Drive Link
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+
+                    {/* Activity Checklist & Coordinator Verification Status Table */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                            <th className="py-2 pr-3">Table</th>
+                            <th className="py-2 px-3">Topic & Activity</th>
+                            <th className="py-2 px-3">Points</th>
+                            <th className="py-2 px-3">Submitted PDF / JPG Evidence</th>
+                            <th className="py-2 pl-3">Coordinator Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {relevantActivities.map((act) => {
+                            const activeStudentRoll = resolveActiveStudentRoll();
+                            const sub = activitySubmissions.find(
+                              (s: any) =>
+                                s.activityId === act.id &&
+                                String(s.studentEmail || "").split("@")[0].trim().toUpperCase() === activeStudentRoll
+                            );
+                            return (
+                              <tr key={act.id}>
+                                <td className="py-2.5 pr-3 font-mono text-[11px] text-indigo-300">
+                                  {act.table.replace("_", " ")}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <span className="font-semibold text-slate-100 block">{act.title}</span>
+                                  <span className="text-[11px] text-slate-400">{act.description}</span>
+                                </td>
+                                <td className="py-2.5 px-3 font-bold text-emerald-300">+{act.points} pts</td>
+                                <td className="py-2.5 px-3 text-[11px]">
+                                  {sub ? (
+                                    <div className="space-y-1">
+                                      <span className="text-indigo-300 font-medium block">
+                                        {sub.evidenceFileName}
+                                      </span>
+                                      <div className="flex items-center gap-2">
+                                        {sub.proofUrl && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setPreviewSubmission(sub)}
+                                            className="text-indigo-400 hover:underline font-semibold"
+                                          >
+                                            Preview Drive File
+                                          </button>
+                                        )}
+                                        <span className="text-slate-500">• {sub.completedDate}</span>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-500">{act.platformHint}</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 pl-3">
+                                  {sub ? (
+                                    sub.reviewStatus === "APPROVED" ? (
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">
+                                        Approved (+{act.points} pts)
+                                      </span>
+                                    ) : sub.reviewStatus === "PENDING_COORDINATOR" ? (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
+                                        Awaiting Coordinator
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold">
+                                        Rejected — Re-upload
+                                      </span>
+                                    )
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
+                                      Not Submitted
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             {user.role === "STUDENT" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Domain & Track Selector + Question Bank Builder + Verified Badges */}
