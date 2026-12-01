@@ -215,11 +215,13 @@ async def _ensure_student_profile(db: AsyncSession, roll: str) -> StudentProfile
 async def get_portal_sync_alias(
     student_roll: str = "21F3001013",
     scope_student_only: bool = False,
+    principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> PortalSyncPayload:
     return await get_portal_bootstrap_state(
         student_roll=student_roll,
         scope_student_only=scope_student_only,
+        principal=principal,
         db=db,
     )
 
@@ -228,10 +230,16 @@ async def get_portal_sync_alias(
 async def get_portal_bootstrap_state(
     student_roll: str = "21F3001013",
     scope_student_only: bool = False,
+    principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> PortalSyncPayload:
     """Hydrates roll-isolated stages, activities, profile, resumes, slots, evaluations, applications, offers, and helpdesk tickets from normalized PostgreSQL tables."""
     normalized_roll = student_roll.strip().upper() or "21F3001013"
+    if principal.active_role == RoleName.STUDENT:
+        own_roll = principal.user.email.split("@")[0].strip().upper()
+        if own_roll:
+            normalized_roll = own_roll
+        scope_student_only = True
     stage_rows = await _ensure_roll_stages(db, normalized_roll)
     act_rows = await _ensure_activities(db, roll=normalized_roll if scope_student_only else None)
     profile_row = await _ensure_student_profile(db, normalized_roll)
@@ -504,10 +512,18 @@ async def get_portal_bootstrap_state(
 @router.put("/sync", response_model=dict[str, str])
 async def sync_portal_state(
     payload: PortalSyncPayload,
+    principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     """Atomically persists stages, activities, profile, resumes, slots, evaluations, applications, interviews, offers, and helpdesk tickets into normalized PostgreSQL tables."""
     normalized_roll = payload.studentRoll.strip().upper() or "21F3001013"
+    if principal.active_role == RoleName.STUDENT:
+        own_roll = principal.user.email.split("@")[0].strip().upper()
+        if own_roll and normalized_roll != own_roll:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Students may only synchronize their own roll-scoped state.",
+            )
 
     # 1. Training stages (BRULE-09: max 2 attempts)
     if payload.trainingStages:
