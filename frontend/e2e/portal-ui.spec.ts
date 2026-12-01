@@ -222,6 +222,7 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
     }
     if (await passwordInput.isVisible().catch(() => false)) {
       await passwordInput.fill("123456");
+      await expect(passwordInput).toHaveValue("123456");
     }
   }
 

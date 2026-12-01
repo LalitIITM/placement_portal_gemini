@@ -21,6 +21,8 @@ from app.modules.portal_state.models import (
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
+from app.modules.iam.models import RoleName
+from app.modules.iam.security import CurrentPrincipal, get_current_principal
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/portal-state", tags=["Portal Persistence"])

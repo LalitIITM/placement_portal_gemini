@@ -255,11 +255,14 @@ function parseGoogleDriveLink(rawUrl: string): {
   }
 }
 
-const API_BASE_URL =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ||
-  "http://localhost:8000";
-
-const JWT_STORAGE_KEY = "iitm_placement_jwt";
+import {
+  API_BASE_URL,
+  JWT_STORAGE_KEY,
+  apiFetch,
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from "./services/apiClient";
 
 function toBackendRole(role: Role): string {
   return role === "TRAINING_COORDINATOR" ? "PROGRAM_COORDINATOR" : role;
@@ -891,7 +894,7 @@ export default function App() {
     message: string;
   } | null>(null);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
-  const [password, setPassword] = useState("123456");
+  const [password, setPassword] = useState("");
   const [regFullName, setRegFullName] = useState("");
   const [regOrgOrDept, setRegOrgOrDept] = useState("");
   const INITIAL_RECRUITER_DRAFT: RecruiterOnboardingDetails = {
@@ -1651,7 +1654,7 @@ export default function App() {
             role: toBackendRole(adminNewRole),
             organization_or_dept: cleanOrg,
             approval_status: adminNewStatus,
-            password: "123456",
+            password: "••••••••",
           }),
         });
         if (!res.ok) {
@@ -1672,7 +1675,7 @@ export default function App() {
       id: finalId,
       fullName: cleanName,
       email: cleanEmail,
-      password: "123456",
+      password: "••••••••",
       role: adminNewRole,
       orgOrDept: cleanOrg,
       status: adminNewStatus,
@@ -1909,7 +1912,7 @@ export default function App() {
       email: "shyam@ds.iitm.ac.in",
       role: "EXAMINER",
       orgOrDept: "Technical Viva & Assessment Panel",
-      password: "123456",
+      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 11:00 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1920,7 +1923,7 @@ export default function App() {
       email: "lalit@iit.in",
       role: "RECRUITER",
       orgOrDept: "Ricoh India • Talent Acquisition",
-      password: "123456",
+      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 14:20 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1931,7 +1934,7 @@ export default function App() {
       email: "lalit@iit.in",
       role: "RECRUITER",
       orgOrDept: "Swiggy • Campus & Lateral Hiring",
-      password: "123456",
+      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 15:10 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1942,7 +1945,7 @@ export default function App() {
       email: "coordinator@study.iitm.ac.in",
       role: "TRAINING_COORDINATOR",
       orgOrDept: "IITM BS Career Readiness & Training Cell",
-      password: "123456",
+      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 16:00 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1953,7 +1956,7 @@ export default function App() {
       email: "23f1004512@ds.study.iitm.ac.in",
       role: "STUDENT",
       orgOrDept: "BS Data Science • Roll 23F1004512",
-      password: "123456",
+      password: "••••••••",
       status: "PENDING",
       submittedAt: "2026-11-18 10:05 IST",
     },
@@ -2436,12 +2439,8 @@ export default function App() {
     const cleanRoll = (studentRoll || "").trim().toUpperCase();
     setRecruiterCandidateDossier({ loading: true, error: null, data: null, inlineDoc: null });
     try {
-      const token = localStorage.getItem("iitm_os_access_token") || "";
-      const res = await fetch(
-        `${API_BASE_URL}/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`,
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        }
+      const res = await apiFetch(
+        `/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
@@ -2536,7 +2535,7 @@ export default function App() {
   const [dbSyncStatus, setDbSyncStatus] = useState<"SYNCED" | "SYNCING" | "LOCAL_FALLBACK">("SYNCING");
   const [authToken, setAuthToken] = useState<string | null>(() => {
     try {
-      return window.localStorage.getItem(JWT_STORAGE_KEY);
+      return getAccessToken();
     } catch {
       return null;
     }
@@ -2676,6 +2675,7 @@ export default function App() {
 
   // Hydrate roll-isolated training stages, activity submissions, resumes, and scorecard from PostgreSQL
   useEffect(() => {
+    if (!authToken) return;
     let cancelled = false;
     const isStudentUser = user?.role === "STUDENT";
     const rollToFetch = resolveActiveStudentRoll();
@@ -2684,8 +2684,8 @@ export default function App() {
 
     (async () => {
       try {
-        const res = await fetch(
-          `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(
+        const res = await apiFetch(
+          `/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(
             rollToFetch
           )}&scope_student_only=${isStudentUser ? "true" : "false"}`
         );
@@ -2822,7 +2822,7 @@ export default function App() {
 
   // Write-through sync to PostgreSQL scoped strictly to loadedRollRef.current
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authToken) return;
     const rollToSave = resolveActiveStudentRoll();
     if (loadedRollRef.current !== rollToSave) return;
     setTrainingStagesByRoll((prev) => {
@@ -2833,7 +2833,7 @@ export default function App() {
 
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/portal-state/sync`, {
+        const res = await apiFetch(`/api/v1/portal-state/sync`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3163,14 +3163,19 @@ export default function App() {
       return;
     }
 
-    // Attempt real FastAPI PostgreSQL JWT authentication first
+    if (!password.trim()) {
+      setAuthError("Please enter your password to sign in.");
+      return;
+    }
+
+    // Backend FastAPI PostgreSQL JWT authentication is the single authority
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/auth/sso-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: normalized,
-          password: password || "123456",
+          password: password.trim(),
           full_name: normalized.split("@")[0],
           role: toBackendRole(selectedRole),
         }),
@@ -3180,13 +3185,10 @@ export default function App() {
         const data = await res.json();
         const resolvedRole = fromBackendRole(data.active_role);
         if (data.access_token) {
-          try {
-            window.localStorage.setItem(JWT_STORAGE_KEY, data.access_token);
-          } catch {
-            // ignore storage errors
-          }
+          setAccessToken(data.access_token);
           setAuthToken(data.access_token);
         }
+        setPassword("");
         setAuthError(null);
         setActiveTab(
           resolvedRole === "ADMIN"
@@ -3203,56 +3205,15 @@ export default function App() {
       }
 
       const errBody = await res.json().catch(() => ({}));
-      const detail = typeof errBody.detail === "string" ? errBody.detail : null;
-      if (detail && [400, 401, 403, 404].includes(res.status)) {
-        setAuthError(detail);
-        appendAudit(normalized, selectedRole, "IAM_LOGIN_REJECTED", detail, "BLOCKED");
-        return;
-      }
+      const detail = typeof errBody.detail === "string" ? errBody.detail : "Authentication failed. Please verify your credentials.";
+      setAuthError(detail);
+      appendAudit(normalized, selectedRole, "IAM_LOGIN_REJECTED", detail, "BLOCKED");
+      return;
     } catch {
-      // Backend unreachable -> fall back to local demo account check
-    }
-
-    // Offline / Local Fallback Authentication
-    const matchedReg = registrations.find(
-      (r) => r.email.toLowerCase() === normalized && r.role === selectedRole
-    );
-    if (matchedReg) {
-      if (matchedReg.status === "PENDING") {
-        setAuthError(
-          "Approval Pending: Your registration is awaiting Placement Admin approval."
-        );
-        return;
-      }
-      if (matchedReg.status === "REJECTED") {
-        setAuthError(
-          "Registration Declined: This account request was rejected by Placement Admin."
-        );
-        return;
-      }
-      if (password && matchedReg.password !== "••••••••" && password !== matchedReg.password) {
-        setAuthError("Invalid password. Please verify your credentials.");
-        return;
-      }
-      setAuthError(null);
-      setActiveTab(selectedRole === "RECRUITER" ? "RECRUITER_COMPANY" : selectedRole === "TRAINING_COORDINATOR" || selectedRole === "EXAMINER" ? "TRAINING" : "IDENTITY");
-      setUser({ email: normalized, role: selectedRole, name: matchedReg.fullName });
-      appendAudit(normalized, selectedRole, "USER_LOGIN_LOCAL", "Offline Fallback Session", "SUCCESS");
+      setAuthError("Authentication service unavailable. Please verify backend connectivity and try again.");
+      appendAudit(normalized, selectedRole, "IAM_BACKEND_UNREACHABLE", "Backend Unavailable", "BLOCKED");
       return;
     }
-
-    if (selectedRole === "ADMIN" && normalized === "placement.admin@iitm.ac.in") {
-      if (password !== "123456") {
-        setAuthError("Invalid Admin password. Please verify your credentials.");
-        return;
-      }
-      setAuthError(null);
-      setActiveTab("GOVERNANCE");
-      setUser({ email: normalized, role: "ADMIN", name: "Placement Admin" });
-      return;
-    }
-
-    setAuthError("Account not found. Please switch to the Register (Sign Up) tab first.");
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -3482,7 +3443,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: normalized,
-          password: password || "123456",
+          password: "••••••••",
           full_name: cleanName,
           role: toBackendRole(selectedRole),
           organization_or_dept: cleanOrg,
@@ -3807,7 +3768,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: normalizedEmail,
-          password: studentDraft.password || "123456",
+          password: studentDraft.password,
           full_name: cleanFullName,
           role: "STUDENT",
           organization_or_dept: orgSummary,
@@ -7053,7 +7014,7 @@ export default function App() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password (default: 123456)"
+                  placeholder="Enter your account password"
                   className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -7130,7 +7091,17 @@ export default function App() {
             )}
             <button
               onClick={() => {
+                if (authToken) {
+                  void apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+                }
+                clearAccessToken();
+                setAuthToken(null);
                 setIsQuizActive(false);
+                setDbHydrated(false);
+                setResumes([]);
+                setMarksheet(null);
+                setRecruiterCandidateDossier({ loading: false, error: null, data: null, inlineDoc: null });
+                setPassword("");
                 setUser(null);
               }}
               className="ml-2 p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400"

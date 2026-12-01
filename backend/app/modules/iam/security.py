@@ -86,6 +86,14 @@ async def touch_sliding_session(session_id: str) -> bool:
         return True
 
 
+async def revoke_sliding_session(session_id: str) -> None:
+    try:
+        redis = get_redis()
+        await redis.delete(f"session:{session_id}")
+    except Exception:
+        pass
+
+
 class CurrentPrincipal:
     def __init__(self, user: User, active_role: RoleName, all_roles: list[RoleName], session_id: str):
         self.user = user

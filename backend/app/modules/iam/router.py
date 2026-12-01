@@ -16,6 +16,7 @@ from app.modules.iam.security import (
     create_session_token,
     get_current_principal,
     register_sliding_session,
+    revoke_sliding_session,
     require_roles,
     validate_email_for_role,
 )
@@ -657,6 +658,26 @@ async def switch_role(
         active_role=payload.target_role,
         available_roles=principal.all_roles,
     )
+
+
+@router.post("/auth/logout")
+async def logout_session(
+    request: Request,
+    principal: CurrentPrincipal = Depends(get_current_principal),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    await revoke_sliding_session(principal.session_id)
+    await record_audit_event(
+        db,
+        actor_id=principal.user.id,
+        actor_role=principal.active_role.value,
+        action="USER_LOGOUT",
+        entity_type="User",
+        entity_id=str(principal.user.id),
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    return {"status": "logged_out"}
 
 
 @router.get("/auth/me", response_model=AuthResponse)
