@@ -1,3 +1,4 @@
+import { buildCsvContent, normalizeStudentRoll, parseGoogleDriveLink } from "./utils/validation";
 import * as XLSX from "xlsx";
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -223,37 +224,7 @@ export const ACTIVITY_CATALOG: ActivityCatalogItem[] = [
   { id: "T32-AWS-1", table: "TABLE_3", domain: "DATA_SCIENCE", topic: "AWS / GenAI Cert", title: "AWS Academy Data Engineering / ML / NLP / GenAI Foundations", description: "Complete AWS Academy Data Engineering, ML Foundations, NLP, or GenAI Foundations", points: 10, platformHint: "AWS Credly / Certificate URL" },
 ];
 
-function parseGoogleDriveLink(rawUrl: string): {
-  isValid: boolean;
-  fileId: string | null;
-  previewUrl: string;
-  viewUrl: string;
-} {
-  const trimmed = rawUrl.trim();
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.toLowerCase();
-    if (!host.includes("drive.google.com") && !host.includes("docs.google.com")) {
-      return { isValid: false, fileId: null, previewUrl: trimmed, viewUrl: trimmed };
-    }
-    // Match /file/d/<ID>/... or ?id=<ID>
-    const pathMatch = parsed.pathname.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
-    const queryId = parsed.searchParams.get("id");
-    const fileId = pathMatch?.[1] || queryId || null;
 
-    if (fileId) {
-      return {
-        isValid: true,
-        fileId,
-        previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
-        viewUrl: `https://drive.google.com/file/d/${fileId}/view`,
-      };
-    }
-    return { isValid: true, fileId: null, previewUrl: trimmed, viewUrl: trimmed };
-  } catch {
-    return { isValid: false, fileId: null, previewUrl: trimmed, viewUrl: trimmed };
-  }
-}
 
 import {
   API_BASE_URL,
@@ -361,6 +332,8 @@ interface SkillBadgeItem {
   skillName: string;
   scorePct: number;
   issuedAt: string;
+  studentRoll?: string;
+  studentEmail?: string;
 }
 
 interface TrainingTrack {
@@ -989,13 +962,6 @@ export default function App() {
         ? registrations
         : registrations.filter((r) => r.role === roleFilter);
 
-    const escapeCsv = (val: unknown) => {
-      const s = String(val ?? "");
-      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
 
     const headers = [
       "Reg_ID",
@@ -1030,12 +996,10 @@ export default function App() {
         r.submittedAt || "2026-01-15",
         r.reviewedBy || "placement.admin@iitm.ac.in",
         extraMeta,
-      ]
-        .map(escapeCsv)
-        .join(",");
+      ];
     });
 
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const csvContent = buildCsvContent(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1061,13 +1025,6 @@ export default function App() {
   };
 
   const handleDownloadFullTrainingReportCsv = () => {
-    const escapeCsv = (val: unknown) => {
-      const s = String(val ?? "");
-      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
 
     const studentMap = new Map<string, { roll: string; fullName: string; email: string; status: string }>();
     registrations
@@ -1166,7 +1123,10 @@ export default function App() {
         return acc + (cat?.points || 0);
       }, 0);
 
-      const studentBadges = badges;
+      const studentBadges = badges.filter((b) => {
+        const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
+        return !bRoll || bRoll === st.roll;
+      });
 
       const ev = evaluations.find(
         (e) => String(e.studentRoll || "").trim().toUpperCase() === st.roll
@@ -1206,12 +1166,10 @@ export default function App() {
         ev ? `${ev.communicationRating}/5` : "-",
         ev ? (ev.isPlacementReady ? "PLACEMENT_READY" : "REMEDIAL_ASSIGNED") : "PENDING_VIVA",
         ev?.notes || "",
-      ]
-        .map(escapeCsv)
-        .join(",");
+      ];
     });
 
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const csvContent = buildCsvContent(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -3044,7 +3002,11 @@ export default function App() {
       );
 
       if (passed) {
-        const alreadyHasBadge = badges.some((b) => b.courseCode === activeTrack.code);
+        const activeStudentRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
+        const alreadyHasBadge = badges.some((b) => {
+          const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
+          return b.courseCode === activeTrack.code && (!bRoll || bRoll === activeStudentRoll);
+        });
         if (!alreadyHasBadge) {
           const hash = Math.random().toString(36).substring(2, 10).toUpperCase();
           const code = `BADGE-IITM-${activeTrack.code.replace(/-/g, "")}-${hash}`;
@@ -3054,6 +3016,8 @@ export default function App() {
             skillName: activeTrack.skillTag,
             scorePct,
             issuedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
+            studentRoll: activeStudentRoll,
+            studentEmail: user.email,
           };
           setBadges((prev) => [newBadge, ...prev]);
           appendAudit(
@@ -4490,16 +4454,16 @@ export default function App() {
       evaluatedAt: completedStamp,
     };
 
-    setEvaluations((prev) => {
-      const withoutSameRoll = prev.filter(
+    const nextEvaluations = [
+      record,
+      ...evaluations.filter(
         (ev) => String(ev.studentRoll || "").trim().toUpperCase() !== cleanRoll
-      );
-      const next = [record, ...withoutSameRoll];
-      try {
-        localStorage.setItem("iitm_os_examiner_evaluations_v1", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+      ),
+    ];
+    setEvaluations(nextEvaluations);
+    try {
+      localStorage.setItem("iitm_os_examiner_evaluations_v1", JSON.stringify(nextEvaluations));
+    } catch {}
 
     if (activeSlot) {
       setOneOnOneSlots((prev) =>
@@ -5317,26 +5281,30 @@ export default function App() {
     setTrainingStages((prev) =>
       prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s))
     );
-    setEvaluations((prev) =>
-      prev.length
-        ? [{ ...prev[0], isPlacementReady: true }, ...prev.slice(1)]
-        : [
-            {
-              id: `EVAL-${Date.now()}`,
-              studentRoll: "22F3001234",
-              examinerEmail: "examiner@iitm.ac.in",
-              skillsets: ["Core Domain", "Problem Solving"],
-              programmingRating: 4,
-              dataScienceRating: 4,
-              communicationRating: 4,
-              isPlacementReady: true,
-              performingExceptionallyGood: false,
-              remedialTasks: [],
-              notes: "Cleared 1-on-1 Examiner Readiness Viva.",
-              evaluatedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }),
-            },
-          ]
-    );
+    const targetRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email) || "22F3001234";
+    setEvaluations((prev) => {
+      const idx = prev.findIndex((e) => normalizeStudentRoll(e.studentRoll) === targetRoll);
+      if (idx >= 0) {
+        return prev.map((e, i) => (i === idx ? { ...e, isPlacementReady: true } : e));
+      }
+      return [
+        {
+          id: `EVAL-${Date.now()}`,
+          studentRoll: targetRoll,
+          examinerEmail: user?.email || "examiner@iitm.ac.in",
+          skillsets: ["Core Domain", "Problem Solving"],
+          programmingRating: 4,
+          dataScienceRating: 4,
+          communicationRating: 4,
+          isPlacementReady: true,
+          performingExceptionallyGood: false,
+          remedialTasks: [],
+          notes: "Cleared 1-on-1 Examiner Readiness Viva.",
+          evaluatedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }),
+        },
+        ...prev,
+      ];
+    });
     appendAudit(
       "examiner@iitm.ac.in",
       "EXAMINER",
@@ -5346,12 +5314,28 @@ export default function App() {
     );
   };
 
+  const getActiveStudentBadges = (): SkillBadgeItem[] => {
+    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email);
+    if (!activeRoll) return badges;
+    return badges.filter((b) => {
+      const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
+      return !bRoll || bRoll === activeRoll;
+    });
+  };
+
+  const getActiveStudentEvaluation = (): ExaminerEvaluationRecord | undefined => {
+    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email);
+    if (!activeRoll) return undefined;
+    return evaluations.find((ev) => normalizeStudentRoll(ev.studentRoll) === activeRoll);
+  };
+
   const evaluateEligibilityForDrive = (job: JobDriveItem): { eligible: boolean; reasons: string[] } => {
     const reasons: string[] = [];
     const parsedCgpa = parseFloat(cgpaInput) || 0;
-    const latestEval = evaluations[0];
+    const latestEval = getActiveStudentEvaluation();
     const examinerReady = Boolean(latestEval && latestEval.isPlacementReady);
-    const earnedSkillNames = new Set(badges.map((b) => b.skillName));
+    const studentBadges = getActiveStudentBadges();
+    const earnedSkillNames = new Set(studentBadges.map((b) => b.skillName));
 
     if (isPlaced && job.roleType === "FULL_TIME") {
       reasons.push("BRULE-21: Student already holds an accepted full-time placement offer.");
@@ -5372,8 +5356,8 @@ export default function App() {
       (t) => t.domain === job.domain && t.track === job.roleType
     );
     const passedTrackQuiz = trackDomainObj
-      ? badges.some((b) => b.courseCode === trackDomainObj.code && b.scorePct >= 75)
-      : badges.some((b) => b.scorePct >= 75);
+      ? studentBadges.some((b) => b.courseCode === trackDomainObj.code && b.scorePct >= 75)
+      : studentBadges.some((b) => b.scorePct >= 75);
     if (!passedTrackQuiz) {
       reasons.push(
         `BRULE-25: Mandatory proctored 15-question ${job.domain.replace("_", " ")} (${job.roleType}) quiz (>= 75%) not yet passed.`
@@ -5392,7 +5376,11 @@ export default function App() {
 
   const handleApplyToDrive = (job: JobDriveItem) => {
     if (!user) return;
-    if (applications.some((a) => a.jobId === job.id)) {
+    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
+    const alreadyAppliedForStudent = applications.some(
+      (a) => a.jobId === job.id && normalizeStudentRoll(a.studentRoll) === activeRoll
+    );
+    if (alreadyAppliedForStudent) {
       setJobAlert({ type: "ERR", text: `You have already applied to ${job.companyName} (${job.jobCode}).` });
       return;
     }
@@ -5427,7 +5415,7 @@ export default function App() {
       companyName: job.companyName,
       jobTitle: job.title,
       roleType: job.roleType,
-      studentRoll: user.name,
+      studentRoll: activeRoll,
       studentName: fullName,
       studentCgpa: (parseFloat(cgpaInput) || 0).toFixed(2),
       resumeTitle: chosenResume.title,
@@ -7677,16 +7665,16 @@ export default function App() {
                   <span className="text-slate-500 block">Examiner Readiness</span>
                   <span
                     className={`font-semibold ${
-                      evaluations[0]?.isPlacementReady ? "text-emerald-400" : "text-amber-400"
+                      getActiveStudentEvaluation()?.isPlacementReady ? "text-emerald-400" : "text-amber-400"
                     }`}
                   >
-                    {evaluations[0]?.isPlacementReady ? "READY (Verified)" : "Pending Viva Sign-off"}
+                    {getActiveStudentEvaluation()?.isPlacementReady ? "READY (Verified)" : "Pending Viva Sign-off"}
                   </span>
                 </div>
                 <div className="h-7 w-px bg-slate-800" />
                 <div>
                   <span className="text-slate-500 block">Verified Quiz Badges</span>
-                  <span className="font-semibold text-emerald-300">{badges.length} Earned</span>
+                  <span className="font-semibold text-emerald-300">{getActiveStudentBadges().length} Earned</span>
                 </div>
               </div>
 
@@ -8111,7 +8099,10 @@ export default function App() {
 
               const renderOpportunityCard = (job: JobDriveItem) => {
                 const elig = evaluateEligibilityForDrive(job);
-                const existingApp = applications.find((a) => a.jobId === job.id);
+                const activeRollForCard = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
+                const existingApp = applications.find(
+                  (a) => a.jobId === job.id && normalizeStudentRoll(a.studentRoll) === activeRollForCard
+                );
 
                 return (
                   <div
@@ -8496,10 +8487,11 @@ export default function App() {
 
             {/* Student "My Applications" Live Tracker OR Recruiter/Admin ATS Pipeline */}
             {user.role === "STUDENT" ? (() => {
+              const activeStudentRollForApps = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
               const myApps = applications.filter(
                 (a) =>
-                  a.studentRoll.toLowerCase() === user.name.toLowerCase() ||
-                  a.studentName.toLowerCase() === fullName.toLowerCase()
+                  normalizeStudentRoll(a.studentRoll) === activeStudentRollForApps ||
+                  a.studentRoll.toLowerCase() === user.name.toLowerCase()
               );
               const shortlistedCount = myApps.filter((a) => a.status === "SHORTLISTED").length;
               const interviewCount = myApps.filter(

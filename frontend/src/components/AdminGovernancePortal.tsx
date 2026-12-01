@@ -1,3 +1,4 @@
+import { toGoogleDriveEmbedUrl } from "../utils/validation";
 import { useState } from "react";
 import {
   Activity,
@@ -72,13 +73,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
   } = ctx;
 
           const [inlinePreviewDoc, setInlinePreviewDoc] = useState<{ title: string; url: string } | null>(null);
-  const toEmbedUrl = (rawUrl: string) => {
-    const m = rawUrl.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
-    if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
-    const mOpen = rawUrl.match(/drive\.google\.com\/open\?id=([^&#]+)/i);
-    if (mOpen && mOpen[1]) return `https://drive.google.com/file/d/${mOpen[1]}/preview`;
-    return rawUrl;
-  };
+  const toEmbedUrl = (rawUrl: string) => toGoogleDriveEmbedUrl(rawUrl);
 
   const [studentDossierModal, setStudentDossierModal] = useState<{
     loading: boolean;
