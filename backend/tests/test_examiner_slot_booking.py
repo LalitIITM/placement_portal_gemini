@@ -2,6 +2,18 @@ from datetime import datetime, timezone
 import pytest
 from httpx import ASGITransport, AsyncClient
 from app.main import app
+from app.modules.iam.seed import ensure_base_seed
+from app.shared.database import AsyncSessionLocal, Base, engine
+
+
+@pytest.fixture(autouse=True)
+async def setup_db():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal() as session:
+        await ensure_base_seed(session)
+        await session.commit()
+    yield
 
 
 @pytest.mark.asyncio
