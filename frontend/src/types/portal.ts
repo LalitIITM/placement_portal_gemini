@@ -110,7 +110,7 @@ export interface RegistrationRequestRecord {
   recruiterProfileDetails?: RecruiterOnboardingDetails;
 }
 
-export type ActiveTab = "IDENTITY" | "TRAINING" | "RECRUITMENT" | "PLACEMENT" | "GOVERNANCE" | "RECRUITER_COMPANY" | "RECRUITER_DRIVES";
+export type ActiveTab = "IDENTITY" | "TRAINING" | "QUESTION_BANKS" | "RECRUITMENT" | "PLACEMENT" | "GOVERNANCE" | "RECRUITER_COMPANY" | "RECRUITER_DRIVES" | "HELPDESK";
 
 export type CategoryOption = "GENERAL" | "GENERAL_EWS" | "OBC" | "OBC_NCL" | "SC_ST";
 
@@ -227,6 +227,8 @@ export interface SkillBadgeItem {
   skillName: string;
   scorePct: number;
   issuedAt: string;
+  studentRoll?: string;
+  studentEmail?: string;
 }
 
 export interface TrainingTrack {
@@ -394,4 +396,23 @@ export interface StudentProfileSyncDTO {
   experiences: Array<Record<string, unknown>>;
   isSuspended: boolean;
   noShowCount: number;
+}
+
+export function toBackendRole(role: Role): string {
+  return role === "TRAINING_COORDINATOR" ? "PROGRAM_COORDINATOR" : role;
+}
+
+export function fromBackendRole(role: string): Role {
+  if (role === "PROGRAM_COORDINATOR") return "TRAINING_COORDINATOR";
+  if (role === "SUPER_ADMIN") return "ADMIN";
+  if (
+    role === "STUDENT" ||
+    role === "RECRUITER" ||
+    role === "EXAMINER" ||
+    role === "TRAINING_COORDINATOR" ||
+    role === "ADMIN"
+  ) {
+    return role;
+  }
+  return "STUDENT";
 }
