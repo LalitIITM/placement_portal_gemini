@@ -7,7 +7,7 @@ import type {
   OfferLetterRecord,
   TrainingStageScore,
   TrainingTrack,
-} from "../types/portal";
+} from "../types/portal.js";
 
 export const ACTIVITY_CATALOG: ActivityCatalogItem[] = [
   // Table 1: Common Mandatory (Total 15 pts, Min 10 pts)

@@ -89,6 +89,9 @@ jobs:
       - name: TypeScript Check
         run: ./node_modules/.bin/tsc --noEmit
 
+      - name: Run Frontend Unit Tests
+        run: npm run test:unit
+
       - name: Production Build
         run: npm run build
 

@@ -5,7 +5,7 @@ import type {
   SkillBadgeItem,
   StudentTrackOption,
   TrainingTrack,
-} from "../types/portal";
+} from "../types/portal.js";
 
 export interface EligibilityContext {
   cgpa: number;
@@ -76,7 +76,7 @@ export function evaluateDriveEligibility(
     );
   }
 
-  const missingBadges = job.requiredSkillTags.filter((tag) => !earnedSkillNames.has(tag));
+  const missingBadges = job.requiredSkillTags.filter((tag: string) => !earnedSkillNames.has(tag));
   if (missingBadges.length > 0) {
     reasons.push(`BRULE-25: Missing verified quiz badge: ${missingBadges.join(", ")}.`);
   }

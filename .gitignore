@@ -33,3 +33,4 @@ user_ids.txt
 *.key
 *.p12
 *.pfx
+.tmp-unit-tests/
