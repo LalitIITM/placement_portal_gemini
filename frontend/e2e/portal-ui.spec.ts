@@ -476,11 +476,12 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     const updatedPrompt = `${testPrompt} (Updated)`;
 
     try {
-      await page.getByPlaceholder("Enter question prompt...").fill(testPrompt);
-      await page.getByPlaceholder("Option A").fill("Alpha Option");
-      await page.getByPlaceholder("Option B").fill("Beta Option");
-      await page.getByPlaceholder("Option C").fill("Gamma Option");
-      await page.getByPlaceholder("Option D").fill("Delta Option");
+      const createForm = page.locator("form").filter({ hasText: /Add New Question to Bank/i }).first();
+      await createForm.getByPlaceholder("Enter question prompt...").fill(testPrompt);
+      await createForm.getByPlaceholder("Option A").fill("Alpha Option");
+      await createForm.getByPlaceholder("Option B").fill("Beta Option");
+      await createForm.getByPlaceholder("Option C").fill("Gamma Option");
+      await createForm.getByPlaceholder("Option D").fill("Delta Option");
       await page.getByRole("button", { name: /Save Question/i }).click();
 
       // Search & verify created question
