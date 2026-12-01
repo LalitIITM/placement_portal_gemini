@@ -10,16 +10,16 @@ from sqlalchemy.orm import selectinload
 
 from app.modules.audit.service import list_audit_logs, record_audit_event
 from app.modules.iam.models import Role, RoleName, User, UserRole
-from app.modules.iam.seed import hash_password
 from app.modules.iam.security import (
     CurrentPrincipal,
     create_session_token,
     get_current_principal,
     register_sliding_session,
-    revoke_sliding_session,
     require_roles,
+    revoke_sliding_session,
     validate_email_for_role,
 )
+from app.modules.iam.seed import hash_password, verify_password
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["IAM & Audit"])
@@ -29,7 +29,7 @@ SELF_REGISTERABLE_ROLES = {RoleName.STUDENT, RoleName.RECRUITER, RoleName.EXAMIN
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: Optional[str] = None
+    password: str
     full_name: str = "IITM Candidate"
     role: RoleName = RoleName.STUDENT
 
@@ -135,7 +135,9 @@ async def register_account(
     validate_email_for_role(payload.email, payload.role)
     normalized_email = payload.email.strip().lower()
 
-    existing = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
+    existing = (
+        await db.execute(select(User).where(func.lower(User.email) == normalized_email))
+    ).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -286,7 +288,9 @@ async def admin_create_user(
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
     normalized_email = payload.email.strip().lower()
-    existing = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
+    existing = (
+        await db.execute(select(User).where(func.lower(User.email) == normalized_email))
+    ).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=409, detail=f"User with email '{normalized_email}' already exists.")
 
@@ -374,9 +378,13 @@ async def admin_update_user(
     if payload.email is not None:
         normalized_email = payload.email.strip().lower()
         if normalized_email != user.email:
-            dup = (await db.execute(select(User).where(func.lower(User.email) == normalized_email))).scalar_one_or_none()
+            dup = (
+                await db.execute(select(User).where(func.lower(User.email) == normalized_email))
+            ).scalar_one_or_none()
             if dup is not None:
-                raise HTTPException(status_code=409, detail=f"Email '{normalized_email}' is already registered.")
+                raise HTTPException(
+                    status_code=409, detail=f"Email '{normalized_email}' is already registered."
+                )
             user.email = normalized_email
 
     if payload.full_name is not None:
@@ -472,11 +480,14 @@ async def admin_delete_user(
         "roles": [r.value for r in role_names],
     }
     from sqlalchemy import text as sa_text
+
     # Delete any child records referencing students.id first
     student_ids = []
     try:
         async with db.begin_nested():
-            s_rows = (await db.execute(sa_text("SELECT id FROM students WHERE user_id = :uid"), {"uid": user_id})).fetchall()
+            s_rows = (
+                await db.execute(sa_text("SELECT id FROM students WHERE user_id = :uid"), {"uid": user_id})
+            ).fetchall()
             student_ids = [r[0] for r in s_rows]
     except Exception:
         pass
@@ -550,33 +561,25 @@ async def sso_login(
     user = (await db.execute(stmt)).scalar_one_or_none()
 
     if user is None:
-        if payload.role != RoleName.ADMIN:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Account not found. Please switch to the Register (Sign Up) tab first.",
-            )
-        role_obj = (await db.execute(select(Role).where(Role.name == payload.role))).scalar_one_or_none()
-        if role_obj is None:
-            raise HTTPException(status_code=500, detail="System roles not initialized")
-
-        user = User(
-            email=payload.email.lower(),
-            full_name=payload.full_name,
-            is_active=True,
-            approval_status="APPROVED",
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
         )
-        db.add(user)
-        await db.flush()
-        db.add(UserRole(user_id=user.id, role_id=role_obj.id, is_primary=True))
-        await db.flush()
-        user = (await db.execute(stmt)).scalar_one()
 
-    if payload.password is not None and user.password_hash:
-        if hash_password(payload.password) != user.password_hash:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid password. Please verify your credentials.",
-            )
+    is_valid, needs_rehash = verify_password(
+        payload.password,
+        user.password_hash,
+    )
+
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if needs_rehash:
+        user.password_hash = hash_password(payload.password)
+        await db.flush()
 
     if user.approval_status == "PENDING" or not user.is_active:
         raise HTTPException(

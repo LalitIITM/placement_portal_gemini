@@ -1,7 +1,11 @@
+import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+
+EXAMINER_EMAIL = f"examiner.{uuid.uuid4().hex[:10]}@study.iitm.ac.in"
 
 
 @pytest.mark.asyncio
@@ -19,9 +23,10 @@ async def test_examiner_signup_and_admin_approval_workflow():
         reg_res = await client.post(
             "/api/v1/auth/register",
             json={
-                "email": "examiner.panel@study.iitm.ac.in",
+                "email": EXAMINER_EMAIL,
                 "full_name": "Dr. Karthik Narayanan",
                 "role": "EXAMINER",
+                "password": "ExaminerPass_123!",
                 "organization_or_dept": "AI & Data Science Viva Panel",
             },
         )
@@ -34,8 +39,9 @@ async def test_examiner_signup_and_admin_approval_workflow():
         blocked_login = await client.post(
             "/api/v1/auth/sso-login",
             json={
-                "email": "examiner.panel@study.iitm.ac.in",
+                "email": EXAMINER_EMAIL,
                 "full_name": "Dr. Karthik Narayanan",
+                "password": "ExaminerPass_123!",
                 "role": "EXAMINER",
             },
         )
@@ -44,7 +50,12 @@ async def test_examiner_signup_and_admin_approval_workflow():
         # 4. Admin approves Examiner registration
         admin_login = await client.post(
             "/api/v1/auth/sso-login",
-            json={"email": "placement.admin@iitm.ac.in", "full_name": "Placement Admin", "role": "ADMIN"},
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "full_name": "Placement Admin",
+                "role": "ADMIN",
+            },
         )
         assert admin_login.status_code == 200
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
@@ -61,8 +72,9 @@ async def test_examiner_signup_and_admin_approval_workflow():
         ok_login = await client.post(
             "/api/v1/auth/sso-login",
             json={
-                "email": "examiner.panel@study.iitm.ac.in",
+                "email": EXAMINER_EMAIL,
                 "full_name": "Dr. Karthik Narayanan",
+                "password": "ExaminerPass_123!",
                 "role": "EXAMINER",
             },
         )

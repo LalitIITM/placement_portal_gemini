@@ -27,14 +27,24 @@ async def test_domain_validation_and_rbac():
         # 1. Personal gmail blocked for student login
         bad_student = await client.post(
             "/api/v1/auth/sso-login",
-            json={"email": "random@gmail.com", "full_name": "Test", "role": "STUDENT"},
+            json={
+                "email": "random@gmail.com",
+                "full_name": "Test",
+                "password": "IrrelevantPass_123!",
+                "role": "STUDENT",
+            },
         )
         assert bad_student.status_code == 403
 
         # 2. Personal gmail blocked for recruiter login
         bad_recruiter = await client.post(
             "/api/v1/auth/sso-login",
-            json={"email": "hr@gmail.com", "full_name": "HR", "role": "RECRUITER"},
+            json={
+                "email": "hr@gmail.com",
+                "full_name": "HR",
+                "password": "IrrelevantPass_123!",
+                "role": "RECRUITER",
+            },
         )
         assert bad_recruiter.status_code == 403
 
@@ -43,6 +53,7 @@ async def test_domain_validation_and_rbac():
             "/api/v1/auth/sso-login",
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
+                "password": "123456",
                 "full_name": "Aarav Sharma",
                 "role": "STUDENT",
             },
@@ -83,6 +94,7 @@ async def test_max_three_active_resumes_brule_55():
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
                 "full_name": "Aarav Sharma",
+                "password": "123456",
                 "role": "STUDENT",
             },
         )
@@ -118,7 +130,9 @@ async def test_max_three_active_resumes_brule_55():
         # Archive 1 resume -> 4th upload now succeeds
         fourth.json()
         ws = (await client.get("/api/v1/students/me", headers=headers)).json()
-        del_res = await client.delete(f"/api/v1/students/me/resumes/{ws['resumes'][0]['id']}", headers=headers)
+        del_res = await client.delete(
+            f"/api/v1/students/me/resumes/{ws['resumes'][0]['id']}", headers=headers
+        )
         assert del_res.status_code == 200
 
         retry = await client.post(

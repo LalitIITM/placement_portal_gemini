@@ -1,9 +1,18 @@
 import hashlib
+import hmac
 import os
+import re
 from decimal import Decimal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import (
+    InvalidHashError,
+    VerificationError,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.modules.audit.models import ConfigurationSetting
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.student.models import ProgramLevel, ProgramType, Student, StudentProfile
@@ -19,8 +28,44 @@ ROLE_DESCRIPTIONS = {
 }
 
 
+_password_hasher = PasswordHasher()
+
+
 def hash_password(raw_password: str) -> str:
-    return hashlib.sha256(f"iitm_career_os::{raw_password}".encode("utf-8")).hexdigest()
+    """Create a secure Argon2id password hash."""
+    return _password_hasher.hash(raw_password)
+
+
+def verify_password(raw_password: str, stored_hash: str) -> tuple[bool, bool]:
+    """
+    Verify a password against an Argon2id or legacy SHA-256 hash.
+
+    Returns:
+        (is_valid, needs_rehash)
+    """
+    if not stored_hash:
+        return False, False
+
+    # Legacy SHA-256 hash: migrate after successful verification.
+    if re.fullmatch(r"[0-9a-fA-F]{64}", stored_hash):
+        legacy_hash = hashlib.sha256(f"iitm_career_os::{raw_password}".encode("utf-8")).hexdigest()
+
+        if hmac.compare_digest(legacy_hash, stored_hash):
+            return True, True
+
+        return False, False
+
+    # Modern Argon2id verification.
+    try:
+        is_valid = _password_hasher.verify(stored_hash, raw_password)
+
+        if is_valid:
+            return True, _password_hasher.check_needs_rehash(stored_hash)
+
+    except (VerificationError, InvalidHashError):
+        pass
+
+    return False, False
 
 
 async def ensure_base_seed(db: AsyncSession) -> None:
@@ -41,6 +86,11 @@ async def ensure_base_seed(db: AsyncSession) -> None:
     for key, val, desc in defaults:
         if await db.get(ConfigurationSetting, key) is None:
             db.add(ConfigurationSetting(key=key, value_json=val, description=desc))
+
+    # Demo accounts with shared default credentials are permitted only
+    # in development and test environments.
+    if settings.ENVIRONMENT.strip().lower() not in {"development", "test"}:
+        return
 
     default_pw_hash = hash_password("123456")
 
@@ -112,7 +162,9 @@ async def ensure_base_seed(db: AsyncSession) -> None:
                 user.password_hash = default_pw_hash
 
         if acct["role"] == RoleName.STUDENT:
-            existing_stu = (await db.execute(select(Student).where(Student.user_id == user.id))).scalar_one_or_none()
+            existing_stu = (
+                await db.execute(select(Student).where(Student.user_id == user.id))
+            ).scalar_one_or_none()
             if existing_stu is None:
                 student = Student(
                     user_id=user.id,

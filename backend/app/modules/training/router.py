@@ -178,7 +178,7 @@ class BadgeVerificationOut(BaseModel):
 async def list_question_bank(
     domain: Optional[QuizDomain] = Query(None),
     track: Optional[QuizTrack] = Query(None),
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN, RoleName.RECRUITER)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> list[QuestionBankOut]:
     stmt = select(QuizQuestionBank).where(QuizQuestionBank.is_active.is_(True))
@@ -294,24 +294,20 @@ async def list_training_courses(
 ) -> list[CourseOut]:
     student = await _get_or_create_student(db, principal)
     courses = (
-        await db.execute(select(Course).options(selectinload(Course.modules)).order_by(Course.code))
-    ).scalars().all()
+        (await db.execute(select(Course).options(selectinload(Course.modules)).order_by(Course.code)))
+        .scalars()
+        .all()
+    )
 
     completed_ids = set(
-        (
-            await db.execute(
-                select(ModuleProgress.module_id).where(ModuleProgress.student_id == student.id)
-            )
-        )
+        (await db.execute(select(ModuleProgress.module_id).where(ModuleProgress.student_id == student.id)))
         .scalars()
         .all()
     )
     attempts = (
-        await db.execute(select(QuizAttempt).where(QuizAttempt.student_id == student.id))
-    ).scalars().all()
-    badges = (
-        await db.execute(select(SkillBadge).where(SkillBadge.student_id == student.id))
-    ).scalars().all()
+        (await db.execute(select(QuizAttempt).where(QuizAttempt.student_id == student.id))).scalars().all()
+    )
+    badges = (await db.execute(select(SkillBadge).where(SkillBadge.student_id == student.id))).scalars().all()
 
     badge_by_course = {b.course_id: b for b in badges}
     results: list[CourseOut] = []
@@ -385,9 +381,7 @@ async def complete_course_module(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     student = await _get_or_create_student(db, principal)
-    module = (
-        await db.execute(select(CourseModule).where(CourseModule.id == module_id))
-    ).scalar_one_or_none()
+    module = (await db.execute(select(CourseModule).where(CourseModule.id == module_id))).scalar_one_or_none()
     if module is None:
         raise HTTPException(status_code=404, detail="Course module not found")
 
@@ -426,20 +420,22 @@ async def start_random_quiz_session(
 ) -> QuizSessionStartOut:
     """Draws 15 random questions from the course's (domain, track) question bank & arms 30m timer."""
     student = await _get_or_create_student(db, principal)
-    course = (
-        await db.execute(select(Course).where(Course.id == course_id))
-    ).scalar_one_or_none()
+    course = (await db.execute(select(Course).where(Course.id == course_id))).scalar_one_or_none()
     if course is None:
         raise HTTPException(status_code=404, detail="Training course not found")
 
     prior_attempts = (
-        await db.execute(
-            select(QuizAttempt).where(
-                QuizAttempt.student_id == student.id,
-                QuizAttempt.course_id == course.id,
+        (
+            await db.execute(
+                select(QuizAttempt).where(
+                    QuizAttempt.student_id == student.id,
+                    QuizAttempt.course_id == course.id,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     if len(prior_attempts) >= MAX_QUIZ_ATTEMPTS:
         await record_audit_event(
@@ -458,14 +454,18 @@ async def start_random_quiz_session(
         )
 
     pool = (
-        await db.execute(
-            select(QuizQuestionBank).where(
-                QuizQuestionBank.domain == course.domain,
-                QuizQuestionBank.track == course.track,
-                QuizQuestionBank.is_active.is_(True),
+        (
+            await db.execute(
+                select(QuizQuestionBank).where(
+                    QuizQuestionBank.domain == course.domain,
+                    QuizQuestionBank.track == course.track,
+                    QuizQuestionBank.is_active.is_(True),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     draw_count = min(course.questions_per_quiz, len(pool))
     if draw_count == 0:
@@ -509,9 +509,7 @@ async def start_random_quiz_session(
         attempt_number=attempt_number,
         attempts_remaining_after=MAX_QUIZ_ATTEMPTS - attempt_number,
         time_limit_seconds=course.time_limit_seconds,
-        questions=[
-            QuestionPublicOut(id=str(q.id), prompt=q.prompt, options=q.options_json) for q in drawn
-        ],
+        questions=[QuestionPublicOut(id=str(q.id), prompt=q.prompt, options=q.options_json) for q in drawn],
     )
 
 
@@ -538,18 +536,28 @@ async def submit_random_quiz_session(
     if attempt.termination_reason != "IN_PROGRESS":
         raise HTTPException(status_code=409, detail="This quiz session has already been finalized.")
 
-    course = (
-        await db.execute(select(Course).where(Course.id == attempt.course_id))
-    ).scalar_one()
+    course = (await db.execute(select(Course).where(Course.id == attempt.course_id))).scalar_one()
 
     effective_reason = payload.termination_reason
-    if effective_reason == "NORMAL" and payload.elapsed_seconds > MAX_QUIZ_DURATION_SECONDS:
+
+    started_at = attempt.started_at
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=timezone.utc)
+
+    server_elapsed_seconds = max(
+        0,
+        int((datetime.now(timezone.utc) - started_at).total_seconds()),
+    )
+
+    if effective_reason == "NORMAL" and server_elapsed_seconds > MAX_QUIZ_DURATION_SECONDS:
         effective_reason = "TIMEOUT"
 
     drawn_uuids = [uuid.UUID(qid) for qid in attempt.drawn_question_ids]
     q_rows = (
-        await db.execute(select(QuizQuestionBank).where(QuizQuestionBank.id.in_(drawn_uuids)))
-    ).scalars().all()
+        (await db.execute(select(QuizQuestionBank).where(QuizQuestionBank.id.in_(drawn_uuids))))
+        .scalars()
+        .all()
+    )
     q_map = {str(q.id): q for q in q_rows}
     total_questions = len(attempt.drawn_question_ids)
 
@@ -569,7 +577,7 @@ async def submit_random_quiz_session(
     attempt.score_pct = score_pct
     attempt.passed = passed
     attempt.termination_reason = effective_reason
-    attempt.elapsed_seconds = payload.elapsed_seconds
+    attempt.elapsed_seconds = server_elapsed_seconds
     attempt.submitted_at = datetime.now(timezone.utc)
     await db.flush()
 
@@ -584,9 +592,9 @@ async def submit_random_quiz_session(
     ).scalar_one_or_none()
 
     if passed and existing_badge is None:
-        digest = hashlib.sha256(
-            f"{student.id}:{course.id}:{attempt.id}".encode("utf-8")
-        ).hexdigest()[:10].upper()
+        digest = (
+            hashlib.sha256(f"{student.id}:{course.id}:{attempt.id}".encode("utf-8")).hexdigest()[:10].upper()
+        )
         verification_code = f"BADGE-IITM-{course.code.replace('-', '')}-{digest}"
         existing_badge = SkillBadge(
             student_id=student.id,
@@ -689,14 +697,12 @@ async def submit_random_quiz_session(
 async def submit_examiner_evaluation(
     payload: ExaminerEvaluationIn,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN, RoleName.RECRUITER)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> ExaminerEvaluationOut:
     """Final stage interview evaluation by examiner with 1-5 skill ratings & remedial tasks."""
     roll = payload.student_roll_number.strip().upper()
-    student = (
-        await db.execute(select(Student).where(Student.roll_number == roll))
-    ).scalar_one_or_none()
+    student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one_or_none()
     if student is None:
         raise HTTPException(status_code=404, detail=f"Student roll number '{roll}' not found")
 
@@ -758,12 +764,16 @@ async def get_my_examiner_evaluations(
 ) -> list[ExaminerEvaluationOut]:
     student = await _get_or_create_student(db, principal)
     rows = (
-        await db.execute(
-            select(ExaminerEvaluation)
-            .where(ExaminerEvaluation.student_id == student.id)
-            .order_by(ExaminerEvaluation.evaluated_at.desc())
+        (
+            await db.execute(
+                select(ExaminerEvaluation)
+                .where(ExaminerEvaluation.student_id == student.id)
+                .order_by(ExaminerEvaluation.evaluated_at.desc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [
         ExaminerEvaluationOut(
             id=str(e.id),

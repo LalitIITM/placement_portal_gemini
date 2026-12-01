@@ -1,4 +1,5 @@
 import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -30,6 +31,7 @@ async def test_full_student_registration_marksheet_and_social_handles():
             "/api/v1/auth/sso-login",
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
+                "password": "123456",
                 "full_name": "Aarav Sharma",
                 "role": "STUDENT",
             },
@@ -40,6 +42,7 @@ async def test_full_student_registration_marksheet_and_social_handles():
             "/api/v1/students/me/registration",
             json={
                 "full_name": "Aarav Sharma",
+                "password": "123456",
                 "cgpa": "9.14",
                 "gender": "MALE",
                 "mobile_number": "+919876543210",
@@ -69,6 +72,7 @@ async def test_question_bank_random_15_draw_and_auto_evaluation():
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
                 "full_name": "Aarav Sharma",
+                "password": "123456",
                 "role": "STUDENT",
             },
         )
@@ -122,8 +126,10 @@ async def test_question_bank_random_15_draw_and_auto_evaluation():
         drawn_ids = [uuid.UUID(q["id"]) for q in session_data["questions"]]
         async with AsyncSessionLocal() as db:
             q_rows = (
-                await db.execute(select(QuizQuestionBank).where(QuizQuestionBank.id.in_(drawn_ids)))
-            ).scalars().all()
+                (await db.execute(select(QuizQuestionBank).where(QuizQuestionBank.id.in_(drawn_ids))))
+                .scalars()
+                .all()
+            )
             answer_key = {str(q.id): q.correct_index for q in q_rows}
 
         submit_res = await client.post(
@@ -153,6 +159,7 @@ async def test_examiner_final_interview_evaluation():
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
                 "full_name": "Aarav Sharma",
+                "password": "123456",
                 "role": "STUDENT",
             },
         )
