@@ -1563,7 +1563,7 @@ export default function TrainingAndVettingPortal({
                     onDownloadCsv={handleDownloadQuestionBankCsv}
                     title="Full Question Bank Repository (View, Search, Edit, Delete & Download)"
                     subtitle="Browse every question across all 4 assessment pools, edit options/answers inline, delete outdated items, or download CSV."
-                    showCreateButton={true}
+                    showCreateButton={false}
                   />
                 </div>
               );

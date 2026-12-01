@@ -469,20 +469,18 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
 
     await expect(page.locator("body")).toContainText(/Quiz Question Bank Database/i);
 
-    const newQuestionBtn = page.getByRole("button", { name: /New Question/i }).first();
-    await expect(newQuestionBtn).toBeVisible();
-    await newQuestionBtn.click();
+    const createForm = page.locator("form").filter({ hasText: /DomainData ScienceSoftware/i }).first();
+    await expect(createForm).toBeVisible();
     const testPrompt = `E2E CRUD Verification Prompt ${Date.now().toString(36)}`;
     const updatedPrompt = `${testPrompt} (Updated)`;
 
     try {
-      const createForm = page.locator("form").filter({ hasText: /Add New Question to Bank/i }).first();
-      await createForm.getByPlaceholder("Enter question prompt...").fill(testPrompt);
+      await createForm.getByPlaceholder("Question prompt...").fill(testPrompt);
       await createForm.getByPlaceholder("Option A").fill("Alpha Option");
       await createForm.getByPlaceholder("Option B").fill("Beta Option");
       await createForm.getByPlaceholder("Option C").fill("Gamma Option");
       await createForm.getByPlaceholder("Option D").fill("Delta Option");
-      await page.getByRole("button", { name: /Save Question/i }).click();
+      await createForm.getByRole("button", { name: /Add Question/i }).click();
 
       // Search & verify created question
       const searchBox = page.getByPlaceholder("Search questions or options...").last();
