@@ -32,6 +32,7 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
   let recruiterToken = '';
   let examinerToken = '';
   let studentToken = '';
+  let studentRollNumber = '22F3001013';
   let createdJobId = '';
   let highCgpaJobId = '';
   let createdApplicationId = '';
@@ -108,18 +109,24 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
     const freshAdminRes = await apiLogin(request, ADMIN_EMAIL, "ADMIN", ADMIN_PASSWORD);
     expect(freshAdminRes.ok(), await freshAdminRes.text()).toBeTruthy();
     adminToken = (await freshAdminRes.json()).access_token;
-    const regListRes = await request.get(`${BACKEND_URL}/api/v1/admin/registrations`, {
-      headers: authHeaders(adminToken),
-    });
-    expect(regListRes.ok(), await regListRes.text()).toBeTruthy();
-    const registrations = await regListRes.json();
-
     for (const targetEmail of [recruiterEmail, examinerEmail]) {
-      const record = registrations.find(
-        (r: { email?: string }) => r.email?.toLowerCase() === targetEmail.toLowerCase()
-      );
+      let record: { user_id?: string; id?: string; email?: string; approval_status?: string } | undefined;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const regListRes = await request.get(`${BACKEND_URL}/api/v1/admin/registrations`, {
+          headers: authHeaders(adminToken),
+        });
+        expect(regListRes.ok(), await regListRes.text()).toBeTruthy();
+        const registrations = await regListRes.json();
+        record = Array.isArray(registrations)
+          ? registrations.find(
+              (r: { email?: string }) => r.email?.toLowerCase() === targetEmail.toLowerCase()
+            )
+          : undefined;
+        if (record) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
       expect(record, `Expected pending registration record for ${targetEmail}`).toBeTruthy();
-      const uid = record.user_id || record.id;
+      const uid = record!.user_id || record!.id;
 
       const approveRes = await request.post(
         `${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`,
@@ -129,14 +136,24 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
         }
       );
       expect(approveRes.ok(), await approveRes.text()).toBeTruthy();
+      const approvedBody = await approveRes.json();
+      expect(approvedBody.approval_status).toBe('APPROVED');
     }
 
     // 5. Verify approved Recruiter & Examiner can now log in via API & render Recruiter UI
-    const recLogin = await apiLogin(request, recruiterEmail, 'RECRUITER');
+    let recLogin = await apiLogin(request, recruiterEmail, 'RECRUITER');
+    for (let attempt = 0; attempt < 5 && !recLogin.ok(); attempt++) {
+      await new Promise((r) => setTimeout(r, 300));
+      recLogin = await apiLogin(request, recruiterEmail, 'RECRUITER');
+    }
     expect(recLogin.ok(), await recLogin.text()).toBeTruthy();
     recruiterToken = (await recLogin.json()).access_token;
 
-    const exaLogin = await apiLogin(request, examinerEmail, 'EXAMINER');
+    let exaLogin = await apiLogin(request, examinerEmail, 'EXAMINER');
+    for (let attempt = 0; attempt < 5 && !exaLogin.ok(); attempt++) {
+      await new Promise((r) => setTimeout(r, 300));
+      exaLogin = await apiLogin(request, examinerEmail, 'EXAMINER');
+    }
     expect(exaLogin.ok(), await exaLogin.text()).toBeTruthy();
     examinerToken = (await exaLogin.json()).access_token;
 
@@ -287,6 +304,9 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
     const existingWorkspace = await (
       await request.get(`${BACKEND_URL}/api/v1/students/me`, { headers: authHeaders(studentToken) })
     ).json();
+    if (existingWorkspace?.roll_number) {
+      studentRollNumber = String(existingWorkspace.roll_number);
+    }
     for (const r of existingWorkspace.resumes || []) {
       await request.delete(`${BACKEND_URL}/api/v1/students/me/resumes/${r.id}`, {
         headers: authHeaders(studentToken),
@@ -371,7 +391,7 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
     const stuEvalForbidden = await request.post(`${BACKEND_URL}/api/v1/training/examiner/evaluations`, {
       headers: authHeaders(studentToken),
       data: {
-        student_roll_number: "22F3001013",
+        student_roll_number: studentRollNumber,
         skillsets_observed: ["Python"],
         programming_rating: 5,
         data_science_rating: 5,
@@ -408,7 +428,7 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
     const evalSubmitRes = await request.post(`${BACKEND_URL}/api/v1/training/examiner/evaluations`, {
       headers: authHeaders(examinerToken),
       data: {
-        student_roll_number: "22F3001013",
+        student_roll_number: studentRollNumber,
         skillsets_observed: ["Python", "Statistical Modeling", "SQL"],
         programming_rating: 5,
         data_science_rating: 4,
