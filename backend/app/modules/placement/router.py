@@ -119,11 +119,24 @@ async def schedule_interview(
     principal: CurrentPrincipal = Depends(require_roles(RoleName.RECRUITER, RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
+    """Schedule a new interview for a job application."""
     app_row = (
         await db.execute(select(JobApplication).where(JobApplication.id == payload.application_id))
     ).scalar_one_or_none()
+
     if not app_row:
         raise HTTPException(status_code=404, detail="Job application not found.")
+
+    job = (await db.execute(select(JobPosting).where(JobPosting.id == app_row.job_id))).scalar_one_or_none()
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorised to schedule interviews for this application.",
+        )
 
     if app_row.status == ApplicationStatus.REJECTED:
         raise HTTPException(
@@ -137,13 +150,17 @@ async def schedule_interview(
         target_start = target_start.replace(tzinfo=timezone.utc)
 
     existing_interviews = (
-        await db.execute(
-            select(InterviewSchedule).where(
-                InterviewSchedule.student_id == app_row.student_id,
-                InterviewSchedule.status.in_([InterviewStatus.SCHEDULED, InterviewStatus.CONFIRMED]),
+        (
+            await db.execute(
+                select(InterviewSchedule).where(
+                    InterviewSchedule.student_id == app_row.student_id,
+                    InterviewSchedule.status.in_([InterviewStatus.SCHEDULED, InterviewStatus.CONFIRMED]),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     for existing in existing_interviews:
         ex_start = existing.scheduled_at
@@ -175,7 +192,7 @@ async def schedule_interview(
 
     await db.flush()
 
-    job = (await db.execute(select(JobPosting).where(JobPosting.id == app_row.job_id))).scalar_one_or_none()
+    # job = (await db.execute(select(JobPosting).where(JobPosting.id == app_row.job_id))).scalar_one_or_none()
     student = (await db.execute(select(Student).where(Student.id == app_row.student_id))).scalar_one_or_none()
     stu_user = (
         (await db.execute(select(User).where(User.id == student.user_id))).scalar_one_or_none()
@@ -209,6 +226,10 @@ async def list_interviews(
         student = await _get_or_create_student(db, principal)
         stmt = stmt.where(InterviewSchedule.student_id == student.id)
 
+    elif principal.active_role == RoleName.RECRUITER:
+        owned_job_ids = select(JobPosting.id).where(JobPosting.created_by == principal.user.id)
+        stmt = stmt.where(InterviewSchedule.job_id.in_(owned_job_ids))
+
     interviews = (await db.execute(stmt)).scalars().all()
     if not interviews:
         return []
@@ -217,19 +238,21 @@ async def list_interviews(
         j.id: j
         for j in (
             await db.execute(select(JobPosting).where(JobPosting.id.in_({i.job_id for i in interviews})))
-        ).scalars().all()
+        )
+        .scalars()
+        .all()
     }
     students = {
         s.id: s
-        for s in (
-            await db.execute(select(Student).where(Student.id.in_({i.student_id for i in interviews})))
-        ).scalars().all()
+        for s in (await db.execute(select(Student).where(Student.id.in_({i.student_id for i in interviews}))))
+        .scalars()
+        .all()
     }
     users = {
         u.id: u
-        for u in (
-            await db.execute(select(User).where(User.id.in_({s.user_id for s in students.values()})))
-        ).scalars().all()
+        for u in (await db.execute(select(User).where(User.id.in_({s.user_id for s in students.values()}))))
+        .scalars()
+        .all()
     }
     return [
         _serialize_interview(
@@ -258,6 +281,17 @@ async def update_interview(
     if not interview:
         raise HTTPException(status_code=404, detail="Interview schedule not found.")
 
+    if principal.active_role == RoleName.RECRUITER:
+        job = (
+            await db.execute(select(JobPosting).where(JobPosting.id == interview.job_id))
+        ).scalar_one_or_none()
+
+        if not job or job.created_by != principal.user.id:
+            raise HTTPException(
+                status_code=403,
+                detail="You are not authorised to update this interview.",
+            )
+
     if principal.active_role == RoleName.STUDENT:
         student = await _get_or_create_student(db, principal)
         if interview.student_id != student.id:
@@ -285,7 +319,9 @@ async def update_interview(
     await db.commit()
 
     job = (await db.execute(select(JobPosting).where(JobPosting.id == interview.job_id))).scalar_one_or_none()
-    student = (await db.execute(select(Student).where(Student.id == interview.student_id))).scalar_one_or_none()
+    student = (
+        await db.execute(select(Student).where(Student.id == interview.student_id))
+    ).scalar_one_or_none()
     stu_user = (
         (await db.execute(select(User).where(User.id == student.user_id))).scalar_one_or_none()
         if student
@@ -314,6 +350,13 @@ async def issue_offer_letter(
         raise HTTPException(status_code=409, detail="Offer letter already issued for this application.")
 
     job = (await db.execute(select(JobPosting).where(JobPosting.id == app_row.job_id))).scalar_one()
+
+    if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorised to issue offers for this job.",
+        )
+
     student = (await db.execute(select(Student).where(Student.id == app_row.student_id))).scalar_one()
     stu_user = (await db.execute(select(User).where(User.id == student.user_id))).scalar_one_or_none()
 
@@ -360,6 +403,9 @@ async def list_offers(
     if principal.active_role == RoleName.STUDENT:
         student = await _get_or_create_student(db, principal)
         stmt = stmt.where(OfferLetter.student_id == student.id)
+    elif principal.active_role == RoleName.RECRUITER:
+        owned_job_ids = select(JobPosting.id).where(JobPosting.created_by == principal.user.id)
+        stmt = stmt.where(OfferLetter.job_id.in_(owned_job_ids))
 
     offers = (await db.execute(stmt)).scalars().all()
     if not offers:
@@ -367,15 +413,15 @@ async def list_offers(
 
     students = {
         s.id: s
-        for s in (
-            await db.execute(select(Student).where(Student.id.in_({o.student_id for o in offers})))
-        ).scalars().all()
+        for s in (await db.execute(select(Student).where(Student.id.in_({o.student_id for o in offers}))))
+        .scalars()
+        .all()
     }
     users = {
         u.id: u
-        for u in (
-            await db.execute(select(User).where(User.id.in_({s.user_id for s in students.values()})))
-        ).scalars().all()
+        for u in (await db.execute(select(User).where(User.id.in_({s.user_id for s in students.values()}))))
+        .scalars()
+        .all()
     }
     return [
         _serialize_offer(
@@ -437,15 +483,19 @@ async def respond_to_offer(
 
         # Auto-decline any other ISSUED full-time offers for this student
         other_issued = (
-            await db.execute(
-                select(OfferLetter).where(
-                    OfferLetter.student_id == student.id,
-                    OfferLetter.id != offer.id,
-                    OfferLetter.role_type == JobRoleType.FULL_TIME.value,
-                    OfferLetter.status == OfferStatus.ISSUED,
+            (
+                await db.execute(
+                    select(OfferLetter).where(
+                        OfferLetter.student_id == student.id,
+                        OfferLetter.id != offer.id,
+                        OfferLetter.role_type == JobRoleType.FULL_TIME.value,
+                        OfferLetter.status == OfferStatus.ISSUED,
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for other in other_issued:
             other.status = OfferStatus.DECLINED
             other.student_remarks = "Auto-closed under BRULE-35 Single Full-Time Offer Policy."
@@ -471,9 +521,7 @@ async def respond_to_offer(
 
 @router.get("/analytics/overview")
 async def get_placement_analytics(
-    principal: CurrentPrincipal = Depends(
-        require_roles(RoleName.STUDENT, RoleName.RECRUITER, RoleName.ADMIN)
-    ),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     total_students = (await db.execute(select(func.count(Student.id)))).scalar() or 0
@@ -489,8 +537,8 @@ async def get_placement_analytics(
     highest_ctc_lpa = round(max(ft_ctcs), 2) if ft_ctcs else 22.0
 
     recent_audits = (
-        await db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(15))
-    ).scalars().all()
+        (await db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(15))).scalars().all()
+    )
 
     return {
         "kpis": {

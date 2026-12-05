@@ -33,6 +33,7 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
             json={
                 "email": "22f3001234@ds.study.iitm.ac.in",
                 "full_name": "Aarav Sharma",
+                "password": "123456",
                 "role": "STUDENT",
             },
         )
@@ -56,13 +57,19 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
                 "email": "talent@flipkart.com",
                 "full_name": "Flipkart Campus Hiring",
                 "role": "RECRUITER",
+                "password": "123456",
                 "organization_or_dept": "Flipkart Campus Hiring",
             },
         )
         assert reg_res.status_code == 201
         admin_login = await client.post(
             "/api/v1/auth/sso-login",
-            json={"email": "placement.admin@iitm.ac.in", "full_name": "Placement Admin", "role": "ADMIN"},
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "full_name": "Placement Admin",
+                "role": "ADMIN",
+                "password": "123456",
+            },
         )
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
         approve_res = await client.post(
@@ -78,9 +85,76 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
                 "email": "talent@flipkart.com",
                 "full_name": "Flipkart Campus Hiring",
                 "role": "RECRUITER",
+                "password": "123456",
             },
         )
         rec_headers = {"Authorization": f"Bearer {rec_login.json()['access_token']}"}
+
+        # Register and approve a second recruiter
+        reg2_res = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "talent2@zoho.com",
+                "full_name": "Zoho Campus Hiring",
+                "role": "RECRUITER",
+                "password": "123456",
+                "organization_or_dept": "Zoho",
+            },
+        )
+        assert reg2_res.status_code == 201, reg2_res.text
+
+        approve2_res = await client.post(
+            f"/api/v1/admin/registrations/{reg2_res.json()['user_id']}/decision",
+            json={"decision": "APPROVED"},
+            headers=admin_headers,
+        )
+        assert approve2_res.status_code == 200, approve2_res.text
+
+        rec2_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "talent2@zoho.com",
+                "full_name": "Zoho Campus Hiring",
+                "password": "123456",
+                "role": "RECRUITER",
+            },
+        )
+        assert rec2_login.status_code == 200, rec2_login.text
+
+        rec2_headers = {"Authorization": f"Bearer {rec2_login.json()['access_token']}"}
+
+        # Create a job owned by this recruiter
+        new_job = await client.post(
+            "/api/v1/recruitment/jobs",
+            json={
+                "job_code": "DRV-2026-FLIPKART-OWNED",
+                "company_name": "Flipkart",
+                "title": "Data Science Intern",
+                "role_type": "INTERNSHIP",
+                "domain": "DATA_SCIENCE",
+                "location": "Bengaluru",
+                "compensation_label": "₹60,000 / month",
+                "description": "Data science internship.",
+                "min_cgpa": "7.50",
+                "max_active_backlogs": 0,
+                "allowed_levels": ["DIPLOMA", "BSC", "BS"],
+                "require_placement_readiness": False,
+                "required_skill_tags": [],
+            },
+            headers=rec_headers,
+        )
+
+        assert new_job.status_code == 201, new_job.text
+
+        # Student applies to this recruiter-owned job
+        owned_apply = await client.post(
+            f"/api/v1/recruitment/jobs/{new_job.json()['id']}/apply",
+            json={"cover_note": "Interested in data science"},
+            headers=stu_headers,
+        )
+        assert owned_apply.status_code == 201, owned_apply.text
+
+        application_id = owned_apply.json()["id"]
 
         slot_time = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0)
         iv_res = await client.post(
@@ -99,6 +173,53 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
         )
         assert iv_res.status_code == 201
         interview_id = iv_res.json()["id"]
+
+        # Second recruiter cannot schedule an interview for the first
+        # recruiter's application
+        rec2_schedule = await client.post(
+            "/api/v1/placement/interviews",
+            json={
+                "application_id": application_id,
+                "round_number": 2,
+                "round_type": "MANAGERIAL",
+                "mode": "ONLINE_MEET",
+                "scheduled_at": (slot_time + timedelta(days=1)).isoformat(),
+                "duration_minutes": 45,
+                "meeting_link_or_venue": "https://meet.google.com/unauthorized",
+                "panelist_name": "Unauthorized Panelist",
+            },
+            headers=rec2_headers,
+        )
+        assert rec2_schedule.status_code == 403, rec2_schedule.text
+
+        # Second recruiter cannot see the first recruiter's interview
+        rec2_interviews = await client.get(
+            "/api/v1/placement/interviews",
+            headers=rec2_headers,
+        )
+        assert rec2_interviews.status_code == 200
+        assert interview_id not in [item["id"] for item in rec2_interviews.json()]
+
+        # Second recruiter cannot modify the first recruiter's interview
+        rec2_update = await client.patch(
+            f"/api/v1/placement/interviews/{interview_id}",
+            json={"status": "CONFIRMED"},
+            headers=rec2_headers,
+        )
+        assert rec2_update.status_code == 403, rec2_update.text
+
+        # Second recruiter cannot issue an offer for the first recruiter's application
+        rec2_offer = await client.post(
+            "/api/v1/placement/offers",
+            json={
+                "application_id": application_id,
+                "ctc_lpa": "7.20",
+                "joining_date": "2027-01-11",
+                "offer_expires_at": "2026-12-05",
+            },
+            headers=rec2_headers,
+        )
+        assert rec2_offer.status_code == 403, rec2_offer.text
 
         # 3. BRULE-31: Overlapping interview within 45 mins returns 409 Conflict
         conflict_res = await client.post(
@@ -138,7 +259,32 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
             headers=rec_headers,
         )
         assert offer_res.status_code == 201
+
         offer_id = offer_res.json()["id"]
+
+        # Owning recruiter can see the issued offer
+        rec_offers = await client.get(
+            "/api/v1/placement/offers",
+            headers=rec_headers,
+        )
+        assert rec_offers.status_code == 200
+        assert offer_id in [item["id"] for item in rec_offers.json()]
+
+        # Second recruiter cannot see another recruiter's offer
+        rec2_offers = await client.get(
+            "/api/v1/placement/offers",
+            headers=rec2_headers,
+        )
+        assert rec2_offers.status_code == 200
+        assert offer_id not in [item["id"] for item in rec2_offers.json()]
+
+        # Admin retains visibility of all offers
+        admin_offers = await client.get(
+            "/api/v1/placement/offers",
+            headers=admin_headers,
+        )
+        assert admin_offers.status_code == 200
+        assert offer_id in [item["id"] for item in admin_offers.json()]
 
         accept_res = await client.post(
             f"/api/v1/placement/offers/{offer_id}/respond",
@@ -148,7 +294,23 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
         assert accept_res.status_code == 200
         assert accept_res.json()["status"] == "ACCEPTED"
 
-        # 6. Analytics overview reflects updated offers & audit trail
-        analytics = (await client.get("/api/v1/placement/analytics/overview", headers=rec_headers)).json()
-        assert analytics["kpis"]["offers_accepted"] == 1
-        assert len(analytics["audit_logs"]) >= 3
+        # 6. Analytics overview is restricted to ADMIN
+        rec_analytics = await client.get(
+            "/api/v1/placement/analytics/overview",
+            headers=rec_headers,
+        )
+        assert rec_analytics.status_code == 403
+
+        student_analytics = await client.get(
+            "/api/v1/placement/analytics/overview",
+            headers=stu_headers,
+        )
+        assert student_analytics.status_code == 403
+
+        admin_analytics = await client.get(
+            "/api/v1/placement/analytics/overview",
+            headers=admin_headers,
+        )
+        assert admin_analytics.status_code == 200
+        assert admin_analytics.json()["kpis"]["offers_accepted"] == 1
+        assert len(admin_analytics.json()["audit_logs"]) >= 3

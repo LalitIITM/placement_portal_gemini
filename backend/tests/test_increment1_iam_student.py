@@ -5,7 +5,11 @@ from sqlalchemy import select
 from app.main import app
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import ImmutableAuditError
+from app.modules.iam.models import User
 from app.modules.iam.seed import ensure_base_seed
+from app.modules.portal_state.models import PortalExaminerEvaluationRecord
+from app.modules.student.models import ProgramType, Student
+from app.modules.training.models import ExaminerEvaluation
 from app.shared.database import AsyncSessionLocal, Base, engine
 
 
@@ -161,3 +165,333 @@ async def test_audit_log_immutability():
         with pytest.raises(ImmutableAuditError):
             await session.commit()
         await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_admin_can_delete_user_and_deleted_user_cannot_login():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Login as the seeded Admin
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert login.status_code == 200
+        admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        # Create a disposable user
+        create = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "delete.test@ds.study.iitm.ac.in",
+                "full_name": "Delete Test User",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": "TestPass_123!",
+            },
+        )
+        assert create.status_code == 201
+        user_id = create.json()["user_id"]
+
+        # Delete the user
+        delete = await client.delete(
+            f"/api/v1/admin/users/{user_id}",
+            headers=admin_headers,
+        )
+        assert delete.status_code == 200
+        assert delete.json()["status"] == "deleted"
+
+        # Verify the database no longer contains the user
+        async with AsyncSessionLocal() as session:
+            deleted_user = await session.execute(
+                select(User).where(User.email == "delete.test@ds.study.iitm.ac.in")
+            )
+            assert deleted_user.scalar_one_or_none() is None
+
+            audit = await session.execute(
+                select(AuditLog).where(
+                    AuditLog.action == "ADMIN_USER_DELETED",
+                    AuditLog.entity_id == user_id,
+                )
+            )
+            assert audit.scalar_one_or_none() is not None
+
+        # Deleted user must not be able to log in
+        deleted_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "delete.test@ds.study.iitm.ac.in",
+                "password": "TestPass_123!",
+                "role": "STUDENT",
+            },
+        )
+        assert deleted_login.status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_admin_cannot_delete_self_or_protected_admin():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Login as the primary Admin
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert login.status_code == 200
+        admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        admin_id = login.json()["user_id"]
+
+        # Admin cannot delete their own account
+        self_delete = await client.delete(
+            f"/api/v1/admin/users/{admin_id}",
+            headers=admin_headers,
+        )
+        assert self_delete.status_code == 400
+
+        # Create a second, sole-role Admin account
+        create = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "protected.admin@test.iitm.ac.in",
+                "full_name": "Protected Test Admin",
+                "role": "ADMIN",
+                "approval_status": "APPROVED",
+                "password": "TestPass_123!",
+            },
+        )
+        assert create.status_code == 201
+        protected_id = create.json()["user_id"]
+
+        # The primary Admin cannot delete another sole-role Admin
+        protected_delete = await client.delete(
+            f"/api/v1/admin/users/{protected_id}",
+            headers=admin_headers,
+        )
+        assert protected_delete.status_code == 403
+
+        # Verify the protected account still exists
+        async with AsyncSessionLocal() as session:
+            protected_user = await session.execute(select(User).where(User.id == protected_id))
+            assert protected_user.scalar_one_or_none() is not None
+
+
+@pytest.mark.asyncio
+async def test_admin_can_delete_examiner_user_and_deleted_examiner_cannot_login():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Login as the seeded Admin
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert login.status_code == 200
+        admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        # Create a disposable Examiner
+        create = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "delete.examiner@test.iitm.ac.in",
+                "full_name": "Delete Test Examiner",
+                "role": "EXAMINER",
+                "approval_status": "APPROVED",
+                "password": "TestPass_123!",
+            },
+        )
+        assert create.status_code == 201
+        user_id = create.json()["user_id"]
+
+        # Delete the Examiner
+        delete = await client.delete(
+            f"/api/v1/admin/users/{user_id}",
+            headers=admin_headers,
+        )
+        assert delete.status_code == 200
+        assert delete.json()["status"] == "deleted"
+
+        # Verify user and role records are removed
+        async with AsyncSessionLocal() as session:
+            deleted_user = await session.execute(
+                select(User).where(User.email == "delete.examiner@test.iitm.ac.in")
+            )
+            assert deleted_user.scalar_one_or_none() is None
+
+            audit = await session.execute(
+                select(AuditLog).where(
+                    AuditLog.action == "ADMIN_USER_DELETED",
+                    AuditLog.entity_id == user_id,
+                )
+            )
+            assert audit.scalar_one_or_none() is not None
+
+        # Deleted Examiner must not be able to log in
+        deleted_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "delete.examiner@test.iitm.ac.in",
+                "password": "TestPass_123!",
+                "role": "EXAMINER",
+            },
+        )
+        assert deleted_login.status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_deleting_examiner_preserves_student_evaluations():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Login as Admin
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        # Create disposable Examiner
+        examiner_create = await client.post(
+            "/api/v1/admin/users",
+            headers=headers,
+            json={
+                "email": "preserve.examiner@test.iitm.ac.in",
+                "full_name": "Preserve Test Examiner",
+                "role": "EXAMINER",
+                "approval_status": "APPROVED",
+                "password": "TestPass_123!",
+            },
+        )
+        assert examiner_create.status_code == 201
+        examiner_id = examiner_create.json()["user_id"]
+
+        # Create disposable Student
+        student_create = await client.post(
+            "/api/v1/admin/users",
+            headers=headers,
+            json={
+                "email": "preserve.student@ds.study.iitm.ac.in",
+                "full_name": "Preserve Test Student",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": "TestPass_123!",
+            },
+        )
+        assert student_create.status_code == 201
+
+        # Create student and both evaluation records
+        async with AsyncSessionLocal() as session:
+            examiner = (
+                await session.execute(select(User).where(User.email == "preserve.examiner@test.iitm.ac.in"))
+            ).scalar_one()
+
+            student_user = (
+                await session.execute(
+                    select(User).where(User.email == "preserve.student@ds.study.iitm.ac.in")
+                )
+            ).scalar_one()
+
+            student = Student(
+                user_id=student_user.id,
+                roll_number="PRESERVE001",
+                program=ProgramType.BS_DATA_SCIENCE,
+                graduation_year=2027,
+            )
+            session.add(student)
+            await session.flush()
+
+            training_eval = ExaminerEvaluation(
+                student_id=student.id,
+                examiner_id=examiner.id,
+                examiner_email=examiner.email,
+                skillsets_observed=["Python", "SQL"],
+                programming_rating=4,
+                data_science_rating=5,
+                communication_rating=4,
+                is_placement_ready=True,
+                performing_exceptionally_good=False,
+                remedial_tasks=[],
+                examiner_notes="Preserve this training evaluation",
+            )
+            portal_eval = PortalExaminerEvaluationRecord(
+                id="PRESERVE-EVAL-001",
+                student_roll="PRESERVE001",
+                examiner_email=examiner.email,
+                skillsets=["Python", "SQL"],
+                programming_rating=4,
+                data_science_rating=5,
+                communication_rating=4,
+                is_placement_ready=True,
+                performing_exceptionally_good=False,
+                remedial_tasks=[],
+                notes="Preserve this portal evaluation",
+                evaluated_at="2026-12-05T00:00:00+00:00",
+            )
+
+            session.add_all([training_eval, portal_eval])
+            await session.commit()
+
+            training_eval_id = training_eval.id
+
+        # Delete Examiner
+        delete = await client.delete(
+            f"/api/v1/admin/users/{examiner_id}",
+            headers=headers,
+        )
+        assert delete.status_code == 200
+
+        # Verify both evaluations survive with their historical data
+        async with AsyncSessionLocal() as session:
+            preserved_training = (
+                await session.execute(
+                    select(ExaminerEvaluation).where(ExaminerEvaluation.id == training_eval_id)
+                )
+            ).scalar_one_or_none()
+
+            assert preserved_training is not None
+            assert preserved_training.examiner_id is None
+            assert preserved_training.examiner_email == "preserve.examiner@test.iitm.ac.in"
+            assert preserved_training.skillsets_observed == ["Python", "SQL"]
+            assert preserved_training.programming_rating == 4
+            assert preserved_training.data_science_rating == 5
+            assert preserved_training.communication_rating == 4
+            assert preserved_training.is_placement_ready is True
+            assert preserved_training.examiner_notes == "Preserve this training evaluation"
+
+            preserved_portal = (
+                await session.execute(
+                    select(PortalExaminerEvaluationRecord).where(
+                        PortalExaminerEvaluationRecord.id == "PRESERVE-EVAL-001"
+                    )
+                )
+            ).scalar_one_or_none()
+
+            assert preserved_portal is not None
+            assert preserved_portal.examiner_email == "preserve.examiner@test.iitm.ac.in"
+            assert preserved_portal.skillsets == ["Python", "SQL"]
+            assert preserved_portal.programming_rating == 4
+            assert preserved_portal.data_science_rating == 5
+            assert preserved_portal.communication_rating == 4
+            assert preserved_portal.is_placement_ready is True
+            assert preserved_portal.notes == "Preserve this portal evaluation"

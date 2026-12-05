@@ -133,9 +133,7 @@ def evaluate_student_eligibility(
 
     # BRULE-23: CGPA & Active Backlogs check
     if student.cgpa < job.min_cgpa:
-        reasons.append(
-            f"BRULE-23: Minimum CGPA {job.min_cgpa} required (current CGPA: {student.cgpa})."
-        )
+        reasons.append(f"BRULE-23: Minimum CGPA {job.min_cgpa} required (current CGPA: {student.cgpa}).")
     if student.active_backlogs > job.max_active_backlogs:
         reasons.append(
             f"BRULE-23: Maximum {job.max_active_backlogs} active backlogs allowed (current: {student.active_backlogs})."
@@ -149,22 +147,16 @@ def evaluate_student_eligibility(
 
     # BRULE-25: Final Examiner Interview Readiness & Verified Skill Badges
     if job.require_placement_readiness and not is_examiner_ready:
-        reasons.append(
-            "BRULE-25: Requires 'Placement Ready' sign-off from Final Stage Examiner Interview."
-        )
+        reasons.append("BRULE-25: Requires 'Placement Ready' sign-off from Final Stage Examiner Interview.")
 
     missing_badges = [tag for tag in job.required_skill_tags if tag not in verified_badges]
     if missing_badges:
-        reasons.append(
-            f"BRULE-25: Missing verified training badge(s): {', '.join(missing_badges)}."
-        )
+        reasons.append(f"BRULE-25: Missing verified training badge(s): {', '.join(missing_badges)}.")
 
     return EligibilityCheckOut(eligible=len(reasons) == 0, reasons=reasons)
 
 
-async def _get_student_readiness_context(
-    db: AsyncSession, student_id: uuid.UUID
-) -> tuple[bool, set[str]]:
+async def _get_student_readiness_context(db: AsyncSession, student_id: uuid.UUID) -> tuple[bool, set[str]]:
     latest_eval = (
         await db.execute(
             select(ExaminerEvaluation)
@@ -176,10 +168,10 @@ async def _get_student_readiness_context(
     is_ready = bool(latest_eval and latest_eval.is_placement_ready)
 
     badges = (
-        await db.execute(
-            select(SkillBadge.skill_name).where(SkillBadge.student_id == student_id)
-        )
-    ).scalars().all()
+        (await db.execute(select(SkillBadge.skill_name).where(SkillBadge.student_id == student_id)))
+        .scalars()
+        .all()
+    )
     return is_ready, set(badges)
 
 
@@ -190,9 +182,7 @@ async def list_jobs_with_eligibility(
     ),
     db: AsyncSession = Depends(get_db),
 ) -> list[JobOut]:
-    jobs = (
-        await db.execute(select(JobPosting).order_by(JobPosting.created_at.desc()))
-    ).scalars().all()
+    jobs = (await db.execute(select(JobPosting).order_by(JobPosting.created_at.desc()))).scalars().all()
 
     student: Optional[Student] = None
     is_ready = False
@@ -203,10 +193,10 @@ async def list_jobs_with_eligibility(
         student = await _get_or_create_student(db, principal)
         is_ready, verified_badges = await _get_student_readiness_context(db, student.id)
         apps = (
-            await db.execute(
-                select(JobApplication).where(JobApplication.student_id == student.id)
-            )
-        ).scalars().all()
+            (await db.execute(select(JobApplication).where(JobApplication.student_id == student.id)))
+            .scalars()
+            .all()
+        )
         app_by_job = {a.job_id: a for a in apps}
 
     result: list[JobOut] = []
@@ -252,9 +242,7 @@ async def create_job_posting(
     db: AsyncSession = Depends(get_db),
 ) -> JobOut:
     code = payload.job_code.strip().upper()
-    dup = (
-        await db.execute(select(JobPosting).where(JobPosting.job_code == code))
-    ).scalar_one_or_none()
+    dup = (await db.execute(select(JobPosting).where(JobPosting.job_code == code))).scalar_one_or_none()
     if dup is not None:
         raise HTTPException(status_code=409, detail=f"Job code '{code}' already exists.")
 
@@ -324,6 +312,12 @@ async def update_job_posting(
     job = (await db.execute(select(JobPosting).where(JobPosting.id == job_id))).scalar_one_or_none()
     if job is None:
         raise HTTPException(status_code=404, detail="Job posting not found")
+
+    if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorised to modify this job posting.",
+        )
 
     before = {
         "company_name": job.company_name,
@@ -445,9 +439,7 @@ async def apply_to_job(
     db: AsyncSession = Depends(get_db),
 ) -> ApplicationOut:
     student = await _get_or_create_student(db, principal)
-    job = (
-        await db.execute(select(JobPosting).where(JobPosting.id == job_id))
-    ).scalar_one_or_none()
+    job = (await db.execute(select(JobPosting).where(JobPosting.id == job_id))).scalar_one_or_none()
     if job is None:
         raise HTTPException(status_code=404, detail="Job posting not found")
 
@@ -551,9 +543,12 @@ async def list_applications(
         .outerjoin(Resume, JobApplication.resume_id == Resume.id)
         .order_by(JobApplication.applied_at.desc())
     )
+
     if principal.active_role == RoleName.STUDENT:
         student = await _get_or_create_student(db, principal)
         stmt = stmt.where(JobApplication.student_id == student.id)
+    elif principal.active_role == RoleName.RECRUITER:
+        stmt = stmt.where(JobPosting.created_by == principal.user.id)
 
     rows = (await db.execute(stmt)).all()
     return [
@@ -598,8 +593,15 @@ async def update_application_status(
         raise HTTPException(status_code=404, detail="Job application not found")
 
     app_row, job, stu, usr, res = row
+
+    if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorised to update this application.",
+        )
     prev_status = app_row.status
     app_row.status = payload.status
+
     if payload.recruiter_remarks is not None:
         app_row.recruiter_remarks = payload.recruiter_remarks.strip()
 

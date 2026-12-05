@@ -2,7 +2,7 @@ import hashlib
 import random
 import uuid
 from datetime import datetime, timezone
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
@@ -11,8 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.modules.audit.service import record_audit_event
-from app.modules.iam.models import RoleName
+from app.modules.iam.models import RoleName, User
 from app.modules.iam.security import CurrentPrincipal, require_roles
+from app.modules.portal_state.models import (
+    OneOnOneSlotRecordModel,
+    PortalExaminerEvaluationRecord,
+)
 from app.modules.student.models import Student, StudentSkill
 from app.modules.student.router import _get_or_create_student
 from app.modules.training.models import (
@@ -42,6 +46,19 @@ class QuestionBankCreateIn(BaseModel):
     options: list[str] = Field(..., min_length=4, max_length=4)
     correct_index: int = Field(..., ge=0, le=3)
     difficulty: str = Field(default="MEDIUM", max_length=24)
+
+    @model_validator(mode="after")
+    def validate_non_blank_content(self) -> "QuestionBankCreateIn":
+        if not self.prompt.strip():
+            raise ValueError("Question prompt cannot be blank.")
+
+        if any(not option.strip() for option in self.options):
+            raise ValueError("All four answer options must contain text.")
+
+        if not self.difficulty.strip():
+            raise ValueError("Difficulty cannot be blank.")
+
+        return self
 
 
 class QuestionBankOut(BaseModel):
@@ -77,6 +94,7 @@ class QuizSessionSubmitIn(BaseModel):
 
 class ExaminerEvaluationIn(BaseModel):
     student_roll_number: str = Field(..., min_length=2, max_length=32)
+    slot_id: Optional[str] = Field(None, min_length=1, max_length=48)
     skillsets_observed: list[str] = Field(..., min_length=1)
     programming_rating: int = Field(..., ge=1, le=5)
     data_science_rating: int = Field(..., ge=1, le=5)
@@ -252,7 +270,7 @@ async def add_question_to_bank(
     status_code=status.HTTP_201_CREATED,
 )
 async def bulk_add_questions_to_bank(
-    items: list[QuestionBankCreateIn],
+    items: Annotated[list[QuestionBankCreateIn], Field(max_length=500)],
     request: Request,
     principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.PLACEMENT_COORDINATOR)),
     db: AsyncSession = Depends(get_db),
@@ -700,26 +718,102 @@ async def submit_examiner_evaluation(
     principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> ExaminerEvaluationOut:
-    """Final stage interview evaluation by examiner with 1-5 skill ratings & remedial tasks."""
+    """Save an evaluation against the exact approved one-on-one session."""
     roll = payload.student_roll_number.strip().upper()
     student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one_or_none()
+
     if student is None:
         raise HTTPException(status_code=404, detail=f"Student roll number '{roll}' not found")
 
-    evaluation = ExaminerEvaluation(
-        student_id=student.id,
-        examiner_id=principal.user.id,
-        examiner_email=principal.user.email,
-        skillsets_observed=[s.strip() for s in payload.skillsets_observed if s.strip()],
+    student_user = await db.get(User, student.user_id)
+    if student_user is None:
+        raise HTTPException(status_code=404, detail="Student account not found")
+
+    slot = None
+
+    if principal.active_role == RoleName.EXAMINER and not payload.slot_id:
+        raise HTTPException(
+            status_code=422,
+            detail="slot_id is required for examiner evaluations.",
+        )
+
+    if payload.slot_id:
+        slot = (
+            await db.execute(
+                select(OneOnOneSlotRecordModel)
+                .where(OneOnOneSlotRecordModel.id == payload.slot_id.strip())
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+
+        if slot is None:
+            raise HTTPException(status_code=404, detail="One-on-one session not found.")
+
+        if slot.student_email.strip().lower() != student_user.email.strip().lower():
+            raise HTTPException(
+                status_code=403,
+                detail="This session does not belong to the specified student.",
+            )
+
+        if principal.active_role == RoleName.EXAMINER and (
+            not slot.instructor_email
+            or slot.instructor_email.strip().lower() != principal.user.email.strip().lower()
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="You are not the examiner assigned to this session.",
+            )
+
+        if slot.status.upper() not in {"ALLOTTED", "SCHEDULED"}:
+            raise HTTPException(
+                status_code=409,
+                detail="Only an approved, unfinished session can be evaluated.",
+            )
+
+        existing_evaluation = (
+            await db.execute(
+                select(PortalExaminerEvaluationRecord).where(
+                    PortalExaminerEvaluationRecord.slot_id == slot.id
+                )
+            )
+        ).scalar_one_or_none()
+
+        if existing_evaluation is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="This session already has an evaluation.",
+            )
+
+    evaluated_at = datetime.now(timezone.utc)
+    examiner_email = principal.user.email.strip().lower()
+
+    evaluation = PortalExaminerEvaluationRecord(
+        id=str(uuid.uuid4()),
+        slot_id=slot.id if slot else None,
+        student_roll=roll,
+        examiner_email=examiner_email,
+        skillsets=[s.strip() for s in payload.skillsets_observed if s.strip()],
         programming_rating=payload.programming_rating,
         data_science_rating=payload.data_science_rating,
         communication_rating=payload.communication_rating,
         is_placement_ready=payload.is_placement_ready,
         performing_exceptionally_good=payload.performing_exceptionally_good,
         remedial_tasks=payload.remedial_tasks,
-        examiner_notes=payload.examiner_notes,
+        notes=payload.examiner_notes or "",
+        evaluated_at=evaluated_at.isoformat(),
     )
     db.add(evaluation)
+
+    if slot is not None:
+        slot.status = "COMPLETED"
+        slot.completed_at = evaluated_at.isoformat()
+        slot.instructor_feedback = payload.examiner_notes
+        slot.is_placement_ready = payload.is_placement_ready
+        slot.programming_rating = payload.programming_rating
+        slot.data_science_rating = payload.data_science_rating
+        slot.communication_rating = payload.communication_rating
+        slot.remedial_tasks = payload.remedial_tasks
+
     await db.flush()
 
     await record_audit_event(
@@ -727,10 +821,11 @@ async def submit_examiner_evaluation(
         actor_id=principal.user.id,
         actor_role=principal.active_role.value,
         action="EXAMINER_INTERVIEW_EVALUATED",
-        entity_type="ExaminerEvaluation",
-        entity_id=str(evaluation.id),
+        entity_type="PortalExaminerEvaluationRecord",
+        entity_id=evaluation.id,
         after_state={
             "student_roll_number": roll,
+            "slot_id": evaluation.slot_id,
             "programming_rating": evaluation.programming_rating,
             "data_science_rating": evaluation.data_science_rating,
             "communication_rating": evaluation.communication_rating,
@@ -742,18 +837,18 @@ async def submit_examiner_evaluation(
     )
 
     return ExaminerEvaluationOut(
-        id=str(evaluation.id),
+        id=evaluation.id,
         student_roll_number=roll,
         examiner_email=evaluation.examiner_email,
-        skillsets_observed=evaluation.skillsets_observed,
+        skillsets_observed=evaluation.skillsets,
         programming_rating=evaluation.programming_rating,
         data_science_rating=evaluation.data_science_rating,
         communication_rating=evaluation.communication_rating,
         is_placement_ready=evaluation.is_placement_ready,
         performing_exceptionally_good=evaluation.performing_exceptionally_good,
         remedial_tasks=evaluation.remedial_tasks,
-        examiner_notes=evaluation.examiner_notes,
-        evaluated_at=evaluation.evaluated_at,
+        examiner_notes=evaluation.notes,
+        evaluated_at=evaluated_at,
     )
 
 
@@ -763,7 +858,9 @@ async def get_my_examiner_evaluations(
     db: AsyncSession = Depends(get_db),
 ) -> list[ExaminerEvaluationOut]:
     student = await _get_or_create_student(db, principal)
-    rows = (
+
+    # Historical evaluations from the legacy table.
+    legacy_rows = (
         (
             await db.execute(
                 select(ExaminerEvaluation)
@@ -774,7 +871,8 @@ async def get_my_examiner_evaluations(
         .scalars()
         .all()
     )
-    return [
+
+    results = [
         ExaminerEvaluationOut(
             id=str(e.id),
             student_roll_number=student.roll_number,
@@ -789,8 +887,41 @@ async def get_my_examiner_evaluations(
             examiner_notes=e.examiner_notes,
             evaluated_at=e.evaluated_at,
         )
-        for e in rows
+        for e in legacy_rows
     ]
+
+    # New canonical evaluations.
+    canonical_rows = (
+        (
+            await db.execute(
+                select(PortalExaminerEvaluationRecord)
+                .where(PortalExaminerEvaluationRecord.student_roll == student.roll_number.strip().upper())
+                .order_by(PortalExaminerEvaluationRecord.evaluated_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    for e in canonical_rows:
+        results.append(
+            ExaminerEvaluationOut(
+                id=e.id,
+                student_roll_number=student.roll_number,
+                examiner_email=e.examiner_email,
+                skillsets_observed=e.skillsets,
+                programming_rating=e.programming_rating,
+                data_science_rating=e.data_science_rating,
+                communication_rating=e.communication_rating,
+                is_placement_ready=e.is_placement_ready,
+                performing_exceptionally_good=e.performing_exceptionally_good,
+                remedial_tasks=e.remedial_tasks,
+                examiner_notes=e.notes,
+                evaluated_at=datetime.fromisoformat(e.evaluated_at.replace("Z", "+00:00")),
+            )
+        )
+
+    return sorted(results, key=lambda item: item.evaluated_at, reverse=True)
 
 
 @router.get("/badges/verify/{verification_code}", response_model=BadgeVerificationOut)

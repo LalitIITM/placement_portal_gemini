@@ -1,10 +1,18 @@
 // Shared domain types for IITM BS Placement & Training Platform
 
-export type Role = "STUDENT" | "RECRUITER" | "EXAMINER" | "TRAINING_COORDINATOR" | "ADMIN";
+export type Role =
+  | "STUDENT"
+  | "RECRUITER"
+  | "EXAMINER"
+  | "TRAINING_COORDINATOR"
+  | "ADMIN";
 
 export type AuthMode = "SIGN_IN" | "SIGN_UP";
 
-export type RegistrationApprovalStatus = "PENDING" | "APPROVED" | "REJECTED"
+export type RegistrationApprovalStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
   | "WITHDRAWN";
 
 export type StudentOnboardingStep = "AUTH" | "STUDENT_FORM" | "PAYMENT";
@@ -58,7 +66,11 @@ export interface StudentOnboardingDraft {
 
 export interface ExaminerOnboardingDetails {
   mobileNumber: string;
-  category: "IITM_FACULTY" | "IITM_RESEARCH_TA" | "INDUSTRY_MENTOR" | "IITM_ALUMNI";
+  category:
+    | "IITM_FACULTY"
+    | "IITM_RESEARCH_TA"
+    | "INDUSTRY_MENTOR"
+    | "IITM_ALUMNI";
   organization: string;
   designation: string;
   yearsExperience: string;
@@ -75,7 +87,12 @@ export interface ExaminerOnboardingDetails {
 export interface RecruiterOnboardingDetails {
   mobileNumber: string;
   companyName: string;
-  companyType: "PRODUCT" | "MNC_ENTERPRISE" | "STARTUP" | "CONSULTING_ANALYTICS" | "RESEARCH_PSU";
+  companyType:
+    | "PRODUCT"
+    | "MNC_ENTERPRISE"
+    | "STARTUP"
+    | "CONSULTING_ANALYTICS"
+    | "RESEARCH_PSU";
   companySize: string;
   foundedYear?: string;
   companyWebsite: string;
@@ -110,19 +127,36 @@ export interface RegistrationRequestRecord {
   recruiterProfileDetails?: RecruiterOnboardingDetails;
 }
 
-export type ActiveTab = "IDENTITY" | "TRAINING" | "QUESTION_BANKS" | "RECRUITMENT" | "PLACEMENT" | "GOVERNANCE" | "RECRUITER_COMPANY" | "RECRUITER_DRIVES" | "HELPDESK";
+export type ActiveTab =
+  | "IDENTITY"
+  | "TRAINING"
+  | "QUESTION_BANKS"
+  | "RECRUITMENT"
+  | "PLACEMENT"
+  | "GOVERNANCE"
+  | "RECRUITER_COMPANY"
+  | "RECRUITER_DRIVES"
+  | "HELPDESK";
 
-export type CategoryOption = "GENERAL" | "GENERAL_EWS" | "OBC" | "OBC_NCL" | "SC_ST";
+export type CategoryOption =
+  | "GENERAL"
+  | "GENERAL_EWS"
+  | "OBC"
+  | "OBC_NCL"
+  | "SC_ST";
 
 export type DegreeTypeOption = "STANDALONE" | "DUAL_DEGREE";
 
-export type WorkDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT" | "OTHERS";
+export type WorkDomainOption =
+  | "DATA_SCIENCE"
+  | "SOFTWARE_DEVELOPMENT"
+  | "OTHERS";
 
 export type QuizDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT";
 
 export type QuizTrackOption = "INTERNSHIP" | "SOFTWARE_DEVELOPMENT";
 
-export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME" | "BOTH";
+export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME";
 
 export type JobRoleTypeOption = "INTERNSHIP" | "FULL_TIME";
 
@@ -174,7 +208,8 @@ export type AppStatusOption =
   | "INTERVIEW_SCHEDULED"
   | "OFFERED"
   | "OFFER_ACCEPTED"
-  | "REJECTED" | "WITHDRAWN";
+  | "REJECTED"
+  | "WITHDRAWN";
 
 export interface ResumeItem {
   id: string;
@@ -252,6 +287,7 @@ export interface OneOnOneSlotRecord {
   date: string;
   slotTime: string;
   instructor: string;
+  instructorEmail?: string;
   status: "SCHEDULED" | "COMPLETED";
   instructorFeedback?: string;
   isPlacementReady?: boolean;
@@ -264,6 +300,7 @@ export interface OneOnOneSlotRecord {
 
 export interface ExaminerEvaluationRecord {
   id: string;
+  slotId?: string;
   studentRoll: string;
   examinerEmail: string;
   skillsets: string[];
@@ -318,9 +355,17 @@ export interface JobApplicationRecord {
   appliedAt: string;
 }
 
-export type InterviewRoundOption = "TECHNICAL_1" | "TECHNICAL_2" | "MANAGERIAL" | "HR_FINAL";
+export type InterviewRoundOption =
+  | "TECHNICAL_1"
+  | "TECHNICAL_2"
+  | "MANAGERIAL"
+  | "HR_FINAL";
 
-export type InterviewStatusOption = "SCHEDULED" | "CONFIRMED" | "PASSED" | "FAILED";
+export type InterviewStatusOption =
+  | "SCHEDULED"
+  | "CONFIRMED"
+  | "PASSED"
+  | "FAILED";
 
 export type OfferStatusOption = "ISSUED" | "ACCEPTED" | "DECLINED";
 
@@ -367,10 +412,21 @@ export interface HelpdeskTicketRecord {
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
   subject: string;
   description: string;
-  status: "OPEN" | "ASSIGNED" | "IN_PROGRESS" | "ESCALATED" | "RESOLVED" | "CLOSED";
+  status:
+    | "OPEN"
+    | "ASSIGNED"
+    | "IN_PROGRESS"
+    | "ESCALATED"
+    | "RESOLVED"
+    | "CLOSED";
   assignedTo?: string | null;
   escalationCount: number;
-  comments: Array<{ author: string; role: string; text: string; createdAt: string }>;
+  comments: Array<{
+    author: string;
+    role: string;
+    text: string;
+    createdAt: string;
+  }>;
   createdAt?: string | null;
 }
 

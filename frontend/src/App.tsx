@@ -1,7 +1,18 @@
-import { buildCsvContent, normalizeStudentRoll, parseGoogleDriveLink } from "./utils/validation";
+import {
+  buildCsvContent,
+  normalizeStudentRoll,
+  parseGoogleDriveLink,
+} from "./utils/validation";
 import { evaluateDriveEligibility } from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ShieldCheck,
   FileText,
@@ -81,20 +92,34 @@ import {
 
 export { ACTIVITY_CATALOG };
 
-const AdminGovernancePortal = lazy(() => import("./components/AdminGovernancePortal"));
-const TrainingAndVettingPortal = lazy(() => import("./components/TrainingAndVettingPortal"));
-const RecruiterCompanyPortal = lazy(() => import("./components/RecruiterCompanyPortal"));
-const PlacementOffersPortal = lazy(() => import("./components/PlacementOffersPortal"));
+const AdminGovernancePortal = lazy(
+  () => import("./components/AdminGovernancePortal"),
+);
+const TrainingAndVettingPortal = lazy(
+  () => import("./components/TrainingAndVettingPortal"),
+);
+const RecruiterCompanyPortal = lazy(
+  () => import("./components/RecruiterCompanyPortal"),
+);
+const PlacementOffersPortal = lazy(
+  () => import("./components/PlacementOffersPortal"),
+);
 const HelpdeskPortal = lazy(() => import("./components/HelpdeskPortal"));
 const RecruitmentPortal = lazy(() => import("./components/RecruitmentPortal"));
 const IdentityPortal = lazy(() => import("./components/IdentityPortal"));
-const AuthOnboardingPortal = lazy(() => import("./components/AuthOnboardingPortal"));
+const AuthOnboardingPortal = lazy(
+  () => import("./components/AuthOnboardingPortal"),
+);
 import SharedModals from "./components/SharedModals";
 
 export default function App() {
   const [email, setEmail] = useState("22f3001234@ds.study.iitm.ac.in");
   const [selectedRole, setSelectedRole] = useState<Role>("STUDENT");
-  const [user, setUser] = useState<{ email: string; role: Role; name: string } | null>(null);
+  const [user, setUser] = useState<{
+    email: string;
+    role: Role;
+    name: string;
+  } | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode>("SIGN_IN");
@@ -122,8 +147,11 @@ export default function App() {
     workLocation: "",
     currentCtc: "",
   };
-  const [onboardingStep, setOnboardingStep] = useState<StudentOnboardingStep>("AUTH");
-  const [studentDraft, setStudentDraft] = useState<StudentOnboardingDraft>(INITIAL_STUDENT_DRAFT);
+  const [onboardingStep, setOnboardingStep] =
+    useState<StudentOnboardingStep>("AUTH");
+  const [studentDraft, setStudentDraft] = useState<StudentOnboardingDraft>(
+    INITIAL_STUDENT_DRAFT,
+  );
   const resetStudentDraft = () => setStudentDraft({ ...INITIAL_STUDENT_DRAFT });
   const [eligibilityVerdict, setEligibilityVerdict] = useState<{
     eligible: boolean;
@@ -169,8 +197,11 @@ export default function App() {
     cvDriveUrl: "",
     coiAccepted: false,
   };
-  const [recruiterDraft, setRecruiterDraft] = useState<RecruiterOnboardingDetails>(INITIAL_RECRUITER_DRAFT);
-  const [examinerDraft, setExaminerDraft] = useState<ExaminerOnboardingDetails>(INITIAL_EXAMINER_DRAFT);
+  const [recruiterDraft, setRecruiterDraft] =
+    useState<RecruiterOnboardingDetails>(INITIAL_RECRUITER_DRAFT);
+  const [examinerDraft, setExaminerDraft] = useState<ExaminerOnboardingDetails>(
+    INITIAL_EXAMINER_DRAFT,
+  );
   const resetNonStudentDrafts = () => {
     setRegFullName("");
     setRegOrgOrDept("");
@@ -180,13 +211,18 @@ export default function App() {
     setExaminerDraft({ ...INITIAL_EXAMINER_DRAFT });
   };
   // Admin Executive Command Center CRUD & Export States
-  const [adminDirectoryRoleFilter, setAdminDirectoryRoleFilter] = useState<"ALL" | Role>("ALL");
+  const [adminDirectoryRoleFilter, setAdminDirectoryRoleFilter] = useState<
+    "ALL" | Role
+  >("ALL");
   const [adminDirectorySearch, setAdminDirectorySearch] = useState("");
   const [adminNewFullName, setAdminNewFullName] = useState("");
   const [adminNewEmail, setAdminNewEmail] = useState("");
-  const [adminNewRole, setAdminNewRole] = useState<Exclude<Role, "ADMIN">>("STUDENT");
+  const [adminNewRole, setAdminNewRole] =
+    useState<Exclude<Role, "ADMIN">>("STUDENT");
   const [adminNewOrgOrDept, setAdminNewOrgOrDept] = useState("");
-  const [adminNewStatus, setAdminNewStatus] = useState<"APPROVED" | "PENDING" | "REJECTED">("APPROVED");
+  const [adminNewStatus, setAdminNewStatus] = useState<
+    "APPROVED" | "PENDING" | "REJECTED"
+  >("APPROVED");
   const [editingRegId, setEditingRegId] = useState<string | null>(null);
   const [editRegDraft, setEditRegDraft] = useState<{
     fullName: string;
@@ -217,14 +253,16 @@ export default function App() {
     compensation: "",
     minCgpa: "7.0",
   });
-  const [adminCommandAlert, setAdminCommandAlert] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [adminCommandAlert, setAdminCommandAlert] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
 
   const handleAdminDownloadRosterCsv = (roleFilter: "ALL" | Role) => {
     const filtered =
       roleFilter === "ALL"
         ? registrations
         : registrations.filter((r) => r.role === roleFilter);
-
 
     const headers = [
       "Reg_ID",
@@ -266,9 +304,15 @@ export default function App() {
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const label = roleFilter === "ALL" ? "all_platform_stakeholders" : roleFilter.toLowerCase() + "s";
+    const label =
+      roleFilter === "ALL"
+        ? "all_platform_stakeholders"
+        : roleFilter.toLowerCase() + "s";
     link.href = url;
-    link.setAttribute("download", `iitm_placement_${label}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `iitm_placement_${label}_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -279,7 +323,7 @@ export default function App() {
       "ADMIN",
       "ADMIN_CSV_DATA_EXPORT",
       `Exported ${filtered.length} ${roleFilter} record(s) to CSV`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAdminCommandAlert({
       type: "OK",
@@ -288,8 +332,10 @@ export default function App() {
   };
 
   const handleDownloadFullTrainingReportCsv = () => {
-
-    const studentMap = new Map<string, { roll: string; fullName: string; email: string; status: string }>();
+    const studentMap = new Map<
+      string,
+      { roll: string; fullName: string; email: string; status: string }
+    >();
     registrations
       .filter((r) => r.role === "STUDENT")
       .forEach((r) => {
@@ -317,7 +363,9 @@ export default function App() {
     });
 
     evaluations.forEach((ev) => {
-      const roll = String(ev.studentRoll || "").trim().toUpperCase();
+      const roll = String(ev.studentRoll || "")
+        .trim()
+        .toUpperCase();
       if (roll && !studentMap.has(roll)) {
         studentMap.set(roll, {
           roll,
@@ -377,10 +425,16 @@ export default function App() {
       const l3s3 = stages.find((s) => s.id === "L3-S3");
 
       const subs = activitySubmissions.filter(
-        (sub) => String(sub.studentEmail || "").split("@")[0].trim().toUpperCase() === st.roll
+        (sub) =>
+          String(sub.studentEmail || "")
+            .split("@")[0]
+            .trim()
+            .toUpperCase() === st.roll,
       );
       const approvedSubs = subs.filter((s) => s.reviewStatus === "APPROVED");
-      const pendingSubs = subs.filter((s) => s.reviewStatus === "PENDING_COORDINATOR");
+      const pendingSubs = subs.filter(
+        (s) => s.reviewStatus === "PENDING_COORDINATOR",
+      );
       const approvedPts = approvedSubs.reduce((acc, s) => {
         const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
         return acc + (cat?.points || 0);
@@ -392,10 +446,17 @@ export default function App() {
       });
 
       const ev = evaluations.find(
-        (e) => String(e.studentRoll || "").trim().toUpperCase() === st.roll
+        (e) =>
+          String(e.studentRoll || "")
+            .trim()
+            .toUpperCase() === st.roll,
       );
       const slot = oneOnOneSlots.find(
-        (sl) => String(sl.studentEmail || "").split("@")[0].trim().toUpperCase() === st.roll
+        (sl) =>
+          String(sl.studentEmail || "")
+            .split("@")[0]
+            .trim()
+            .toUpperCase() === st.roll,
       );
 
       return [
@@ -411,15 +472,19 @@ export default function App() {
         l2Max,
         l2Obt >= Math.round(l2Max * 0.6) ? "PASSED" : "IN_PROGRESS",
         l2.map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`).join(" | "),
-        l3s1 ? `${l3s1.obtainedMarks}/${l3s1.maxMarks} (${l3s1.statusText})` : "0/25",
+        l3s1
+          ? `${l3s1.obtainedMarks}/${l3s1.maxMarks} (${l3s1.statusText})`
+          : "0/25",
         l3s2 ? l3s2.statusText : "Pending",
         ev?.isPlacementReady ? "Yes" : l3s3?.statusText || "Pending",
         approvedPts,
         pendingSubs.length,
-        subs.map((s) => {
-          const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
-          return `${cat?.title || s.activityId} [${s.reviewStatus}]`;
-        }).join(" | "),
+        subs
+          .map((s) => {
+            const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
+            return `${cat?.title || s.activityId} [${s.reviewStatus}]`;
+          })
+          .join(" | "),
         studentBadges.length,
         studentBadges.map((b) => `${b.skillName} (${b.scorePct}%)`).join(" | "),
         slot ? `${slot.date} ${slot.slotTime}` : "Not Scheduled",
@@ -427,7 +492,11 @@ export default function App() {
         ev ? `${ev.programmingRating}/5` : "-",
         ev ? `${ev.dataScienceRating}/5` : "-",
         ev ? `${ev.communicationRating}/5` : "-",
-        ev ? (ev.isPlacementReady ? "PLACEMENT_READY" : "REMEDIAL_ASSIGNED") : "PENDING_VIVA",
+        ev
+          ? ev.isPlacementReady
+            ? "PLACEMENT_READY"
+            : "REMEDIAL_ASSIGNED"
+          : "PENDING_VIVA",
         ev?.notes || "",
       ];
     });
@@ -437,7 +506,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `iitm_full_student_training_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `iitm_full_student_training_report_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -448,7 +520,7 @@ export default function App() {
       user?.role || "ADMIN",
       "FULL_TRAINING_REPORT_EXPORT",
       `Downloaded consolidated training & readiness CSV for ${rows.length} student(s)`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAdminCommandAlert({
       type: "OK",
@@ -473,16 +545,23 @@ export default function App() {
       if (fallbackName && fallbackName.trim()) return fallbackName.trim();
       const norm = roll.trim().toUpperCase();
       const matched = registrations.find(
-        (r) => r.role === "STUDENT" && (r.email.split("@")[0] || "").trim().toUpperCase() === norm
+        (r) =>
+          r.role === "STUDENT" &&
+          (r.email.split("@")[0] || "").trim().toUpperCase() === norm,
       );
       return matched?.fullName || `Student (${norm})`;
     };
 
-    const resolveExaminerNameByEmail = (exEmail?: string, fallbackName?: string) => {
+    const resolveExaminerNameByEmail = (
+      exEmail?: string,
+      fallbackName?: string,
+    ) => {
       if (fallbackName && fallbackName.trim()) return fallbackName.trim();
       if (!exEmail) return "Unassigned";
       const matched = registrations.find(
-        (r) => r.role === "EXAMINER" && r.email.toLowerCase() === exEmail.toLowerCase()
+        (r) =>
+          r.role === "EXAMINER" &&
+          r.email.toLowerCase() === exEmail.toLowerCase(),
       );
       return matched?.fullName || exEmail;
     };
@@ -503,13 +582,16 @@ export default function App() {
     const summaryRows = examinerRegsList.map((ex) => {
       const myEvals = evaluations.filter(
         (ev) =>
-          (ev.examinerEmail && ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
-          false
+          (ev.examinerEmail &&
+            ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
+          false,
       );
       const mySlots = oneOnOneSlots.filter(
         (sl) =>
           sl.instructor.toLowerCase() === ex.fullName.toLowerCase() ||
-          sl.instructor.toLowerCase().includes(ex.email.split("@")[0].toLowerCase())
+          sl.instructor
+            .toLowerCase()
+            .includes(ex.email.split("@")[0].toLowerCase()),
       );
       return [
         ex.fullName,
@@ -543,7 +625,9 @@ export default function App() {
     ];
 
     const detailRows = evaluations.map((ev) => {
-      const roll = String(ev.studentRoll || "").trim().toUpperCase();
+      const roll = String(ev.studentRoll || "")
+        .trim()
+        .toUpperCase();
       return [
         ev.id,
         resolveStudentNameByRoll(roll),
@@ -578,7 +662,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `iitm_examiner_1on1_viva_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `iitm_examiner_1on1_viva_report_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -614,19 +701,28 @@ export default function App() {
       "Offers_Rolled_Count",
     ];
 
-    const recruiterRegsList = registrations.filter((r) => r.role === "RECRUITER");
+    const recruiterRegsList = registrations.filter(
+      (r) => r.role === "RECRUITER",
+    );
     const recRows = recruiterRegsList.map((rec) => {
       const rp = rec.recruiterProfileDetails;
-      const coName = (rp?.companyName || rec.orgOrDept.split("•")[0] || "").trim();
+      const coName = (
+        rp?.companyName ||
+        rec.orgOrDept.split("•")[0] ||
+        ""
+      ).trim();
       const myDrives = jobs.filter(
         (j) =>
-          (j.postedByEmail && j.postedByEmail.toLowerCase() === rec.email.toLowerCase()) ||
-          (coName && j.companyName.toLowerCase().includes(coName.toLowerCase()))
+          (j.postedByEmail &&
+            j.postedByEmail.toLowerCase() === rec.email.toLowerCase()) ||
+          (coName &&
+            j.companyName.toLowerCase().includes(coName.toLowerCase())),
       );
       const myDriveIds = new Set(myDrives.map((d) => d.id));
       const myApps = applications.filter((a) => myDriveIds.has(a.jobId));
       const myOffers = offers.filter(
-        (o) => coName && o.companyName.toLowerCase().includes(coName.toLowerCase())
+        (o) =>
+          coName && o.companyName.toLowerCase().includes(coName.toLowerCase()),
       );
       return [
         rec.id,
@@ -669,7 +765,9 @@ export default function App() {
         j.compensation,
         j.minCgpa,
         driveApps.length,
-        driveApps.filter((a) => a.status === "SHORTLISTED" || a.status === "OFFERED").length,
+        driveApps.filter(
+          (a) => a.status === "SHORTLISTED" || a.status === "OFFERED",
+        ).length,
       ]
         .map(escapeCsv)
         .join(",");
@@ -690,7 +788,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `iitm_recruiter_and_drives_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `iitm_recruiter_and_drives_report_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -715,7 +816,9 @@ export default function App() {
       if (fallback && fallback.trim()) return fallback.trim();
       const norm = roll.trim().toUpperCase();
       const m = registrations.find(
-        (r) => r.role === "STUDENT" && (r.email.split("@")[0] || "").trim().toUpperCase() === norm
+        (r) =>
+          r.role === "STUDENT" &&
+          (r.email.split("@")[0] || "").trim().toUpperCase() === norm,
       );
       return m?.fullName || `Student (${norm})`;
     };
@@ -728,28 +831,87 @@ export default function App() {
 
     const lines: string[] = [];
 
-    lines.push("=== PART 1: ALL PLATFORM STAKEHOLDERS (STUDENTS, EXAMINERS, RECRUITERS, COORDINATORS) ===");
-    lines.push(["Reg_ID", "Full_Name", "Email", "Role", "Org_Or_Track", "Status", "Submitted_At"].join(","));
+    lines.push(
+      "=== PART 1: ALL PLATFORM STAKEHOLDERS (STUDENTS, EXAMINERS, RECRUITERS, COORDINATORS) ===",
+    );
+    lines.push(
+      [
+        "Reg_ID",
+        "Full_Name",
+        "Email",
+        "Role",
+        "Org_Or_Track",
+        "Status",
+        "Submitted_At",
+      ].join(","),
+    );
     registrations.forEach((r) => {
-      lines.push([r.id, r.fullName, r.email, r.role, r.orgOrDept, r.status, r.submittedAt].map(escapeCsv).join(","));
+      lines.push(
+        [
+          r.id,
+          r.fullName,
+          r.email,
+          r.role,
+          r.orgOrDept,
+          r.status,
+          r.submittedAt,
+        ]
+          .map(escapeCsv)
+          .join(","),
+      );
     });
     lines.push("");
 
-    lines.push("=== PART 2: STUDENT TRAINING & READINESS (L1-L3, IIC POINTS, VIVA VERDICT) ===");
-    lines.push(["Roll_No", "Student_Name", "Email", "L1_Score", "L2_Score", "L3_Tech", "L3_Mock", "IIC_Approved_Pts", "Viva_Status"].join(","));
+    lines.push(
+      "=== PART 2: STUDENT TRAINING & READINESS (L1-L3, IIC POINTS, VIVA VERDICT) ===",
+    );
+    lines.push(
+      [
+        "Roll_No",
+        "Student_Name",
+        "Email",
+        "L1_Score",
+        "L2_Score",
+        "L3_Tech",
+        "L3_Mock",
+        "IIC_Approved_Pts",
+        "Viva_Status",
+      ].join(","),
+    );
     registrations
       .filter((r) => r.role === "STUDENT")
       .forEach((st) => {
         const roll = (st.email.split("@")[0] || "").trim().toUpperCase();
         const stages = allStagesMap[roll] || [];
-        const l1Obt = stages.filter((s) => s.level === 1).reduce((a, s) => a + s.obtainedMarks, 0);
-        const l2Obt = stages.filter((s) => s.level === 2).reduce((a, s) => a + s.obtainedMarks, 0);
+        const l1Obt = stages
+          .filter((s) => s.level === 1)
+          .reduce((a, s) => a + s.obtainedMarks, 0);
+        const l2Obt = stages
+          .filter((s) => s.level === 2)
+          .reduce((a, s) => a + s.obtainedMarks, 0);
         const l3s1 = stages.find((s) => s.id === "L3-S1");
         const l3s2 = stages.find((s) => s.id === "L3-S2");
-        const ev = evaluations.find((e) => String(e.studentRoll || "").trim().toUpperCase() === roll);
+        const ev = evaluations.find(
+          (e) =>
+            String(e.studentRoll || "")
+              .trim()
+              .toUpperCase() === roll,
+        );
         const approvedPts = activitySubmissions
-          .filter((sub) => String(sub.studentEmail || "").split("@")[0].trim().toUpperCase() === roll && sub.reviewStatus === "APPROVED")
-          .reduce((acc, sub) => acc + (ACTIVITY_CATALOG.find((c) => c.id === sub.activityId)?.points || 0), 0);
+          .filter(
+            (sub) =>
+              String(sub.studentEmail || "")
+                .split("@")[0]
+                .trim()
+                .toUpperCase() === roll && sub.reviewStatus === "APPROVED",
+          )
+          .reduce(
+            (acc, sub) =>
+              acc +
+              (ACTIVITY_CATALOG.find((c) => c.id === sub.activityId)?.points ||
+                0),
+            0,
+          );
         lines.push(
           [
             roll,
@@ -760,23 +922,37 @@ export default function App() {
             l3s1 ? `${l3s1.obtainedMarks}/${l3s1.maxMarks}` : "0/25",
             l3s2?.statusText || "Pending",
             approvedPts,
-            ev ? (ev.isPlacementReady ? "PLACEMENT_READY" : "NOT_READY") : "PENDING_VIVA",
+            ev
+              ? ev.isPlacementReady
+                ? "PLACEMENT_READY"
+                : "NOT_READY"
+              : "PENDING_VIVA",
           ]
             .map(escapeCsv)
-            .join(",")
+            .join(","),
         );
       });
     lines.push("");
 
     lines.push("=== PART 3A: EXAMINER 1-ON-1 VIVA SUMMARY (PER EXAMINER) ===");
-    lines.push(["Examiner_Name", "Examiner_Email", "Total_Vivas_Done", "Placement_Ready", "Not_Ready", "Exceptionally_Good"].join(","));
+    lines.push(
+      [
+        "Examiner_Name",
+        "Examiner_Email",
+        "Total_Vivas_Done",
+        "Placement_Ready",
+        "Not_Ready",
+        "Exceptionally_Good",
+      ].join(","),
+    );
     registrations
       .filter((r) => r.role === "EXAMINER")
       .forEach((ex) => {
         const myEvals = evaluations.filter(
           (ev) =>
-            (ev.examinerEmail && ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
-            false
+            (ev.examinerEmail &&
+              ev.examinerEmail.toLowerCase() === ex.email.toLowerCase()) ||
+            false,
         );
         lines.push(
           [
@@ -788,15 +964,30 @@ export default function App() {
             myEvals.filter((e) => e.performingExceptionallyGood).length,
           ]
             .map(escapeCsv)
-            .join(",")
+            .join(","),
         );
       });
     lines.push("");
 
     lines.push("=== PART 3B: EXAMINER 1-ON-1 VIVA DETAILED LOG ===");
-    lines.push(["Student_Name", "Student_Roll", "Examiner_Email", "Verdict", "Prog_Rating", "DS_Rating", "Comm_Rating", "Skillsets", "Remarks", "Evaluated_At"].join(","));
+    lines.push(
+      [
+        "Student_Name",
+        "Student_Roll",
+        "Examiner_Email",
+        "Verdict",
+        "Prog_Rating",
+        "DS_Rating",
+        "Comm_Rating",
+        "Skillsets",
+        "Remarks",
+        "Evaluated_At",
+      ].join(","),
+    );
     evaluations.forEach((ev) => {
-      const roll = String(ev.studentRoll || "").trim().toUpperCase();
+      const roll = String(ev.studentRoll || "")
+        .trim()
+        .toUpperCase();
       lines.push(
         [
           resolveStudentName(roll),
@@ -811,20 +1002,41 @@ export default function App() {
           ev.evaluatedAt || "",
         ]
           .map(escapeCsv)
-          .join(",")
+          .join(","),
       );
     });
     lines.push("");
 
     lines.push("=== PART 4: RECRUITER DRIVES, APPLICATIONS & OFFERS ===");
-    lines.push(["Drive_Code", "Company", "Role_Title", "Domain", "Track", "Compensation", "Applicants", "Offers_Rolled"].join(","));
+    lines.push(
+      [
+        "Drive_Code",
+        "Company",
+        "Role_Title",
+        "Domain",
+        "Track",
+        "Compensation",
+        "Applicants",
+        "Offers_Rolled",
+      ].join(","),
+    );
     jobs.forEach((j) => {
       const driveApps = applications.filter((a) => a.jobId === j.id);
-      const driveOffers = offers.filter((o) => o.companyName.toLowerCase() === j.companyName.toLowerCase());
+      const driveOffers = offers.filter(
+        (o) => o.companyName.toLowerCase() === j.companyName.toLowerCase(),
+      );
       lines.push(
-        [j.id, j.companyName, j.domain, j.roleType, j.compensation, driveApps.length, driveOffers.length]
+        [
+          j.id,
+          j.companyName,
+          j.domain,
+          j.roleType,
+          j.compensation,
+          driveApps.length,
+          driveOffers.length,
+        ]
           .map(escapeCsv)
-          .join(",")
+          .join(","),
       );
     });
 
@@ -833,7 +1045,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `iitm_COMPLETE_MASTER_PLATFORM_DATA_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      "download",
+      `iitm_COMPLETE_MASTER_PLATFORM_DATA_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -845,11 +1060,16 @@ export default function App() {
     });
   };
 
-  const isPersistedUuid = (val: string) => val.includes("-") && val.length >= 32;
+  const isPersistedUuid = (val: string) =>
+    val.includes("-") && val.length >= 32;
 
   const handleAdminCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminNewFullName.trim() || !adminNewEmail.trim() || !adminNewOrgOrDept.trim()) {
+    if (
+      !adminNewFullName.trim() ||
+      !adminNewEmail.trim() ||
+      (adminNewRole !== "STUDENT" && !adminNewOrgOrDept.trim())
+    ) {
       setAdminCommandAlert({
         type: "ERR",
         text: "Full Name, Email, and Department/Organization are required to create a stakeholder record.",
@@ -873,14 +1093,19 @@ export default function App() {
             email: cleanEmail,
             full_name: cleanName,
             role: toBackendRole(adminNewRole),
-            organization_or_dept: cleanOrg,
+            organization_or_dept: cleanOrg || null,
             approval_status: adminNewStatus,
-            password: "••••••••",
+            password: "123456", // Default password for new users
           }),
         });
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: "Failed to persist stakeholder record." }));
-          setAdminCommandAlert({ type: "ERR", text: err.detail || "PostgreSQL create failed." });
+          const err = await res
+            .json()
+            .catch(() => ({ detail: "Failed to persist stakeholder record." }));
+          setAdminCommandAlert({
+            type: "ERR",
+            text: err.detail || "PostgreSQL create failed.",
+          });
           return;
         }
         const saved = await res.json();
@@ -910,7 +1135,7 @@ export default function App() {
       "ADMIN",
       "ADMIN_USER_CREATED",
       `${finalId} • ${created.fullName} (${created.role}) • Status: ${created.status}`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAdminNewFullName("");
     setAdminNewEmail("");
@@ -934,7 +1159,10 @@ export default function App() {
 
   const handleAdminSaveEditUser = async (regId: string) => {
     if (!editRegDraft.fullName.trim() || !editRegDraft.email.trim()) {
-      setAdminCommandAlert({ type: "ERR", text: "Name and Email cannot be empty." });
+      setAdminCommandAlert({
+        type: "ERR",
+        text: "Name and Email cannot be empty.",
+      });
       return;
     }
     const cleanName = editRegDraft.fullName.trim();
@@ -943,23 +1171,31 @@ export default function App() {
 
     if (authToken && isPersistedUuid(regId)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(regId)}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${authToken}`,
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(regId)}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authToken}`,
+            },
+            body: JSON.stringify({
+              full_name: cleanName,
+              email: cleanEmail,
+              role: toBackendRole(editRegDraft.role),
+              organization_or_dept: cleanOrg,
+              approval_status: editRegDraft.status,
+            }),
           },
-          body: JSON.stringify({
-            full_name: cleanName,
-            email: cleanEmail,
-            role: toBackendRole(editRegDraft.role),
-            organization_or_dept: cleanOrg,
-            approval_status: editRegDraft.status,
-          }),
-        });
+        );
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: "Failed to update stakeholder record." }));
-          setAdminCommandAlert({ type: "ERR", text: err.detail || "PostgreSQL update failed." });
+          const err = await res
+            .json()
+            .catch(() => ({ detail: "Failed to update stakeholder record." }));
+          setAdminCommandAlert({
+            type: "ERR",
+            text: err.detail || "PostgreSQL update failed.",
+          });
           return;
         }
       } catch {
@@ -979,30 +1215,41 @@ export default function App() {
               status: editRegDraft.status,
               reviewedBy: user?.email || "placement.admin@iitm.ac.in",
             }
-          : r
-      )
+          : r,
+      ),
     );
     appendAudit(
       user?.email || "placement.admin@iitm.ac.in",
       "ADMIN",
       "ADMIN_USER_UPDATED",
       `${regId} -> ${cleanName} (${editRegDraft.role} • ${editRegDraft.status})`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setEditingRegId(null);
-    setAdminCommandAlert({ type: "OK", text: `Updated stakeholder record ${regId}.` });
+    setAdminCommandAlert({
+      type: "OK",
+      text: `Updated stakeholder record ${regId}.`,
+    });
   };
 
   const handleAdminDeleteUser = async (reg: RegistrationRequestRecord) => {
     if (authToken && isPersistedUuid(reg.id)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(reg.id)}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/admin/users/${encodeURIComponent(reg.id)}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${authToken}` },
+          },
+        );
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: "Failed to delete stakeholder record." }));
-          setAdminCommandAlert({ type: "ERR", text: err.detail || "PostgreSQL delete failed." });
+          const err = await res
+            .json()
+            .catch(() => ({ detail: "Failed to delete stakeholder record." }));
+          setAdminCommandAlert({
+            type: "ERR",
+            text: err.detail || "PostgreSQL delete failed.",
+          });
           return;
         }
       } catch {
@@ -1016,7 +1263,7 @@ export default function App() {
       "ADMIN",
       "ADMIN_USER_DELETED",
       `Deleted ${reg.id} • ${reg.fullName} (${reg.role})`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAdminCommandAlert({
       type: "OK",
@@ -1044,24 +1291,32 @@ export default function App() {
 
     if (authToken && isPersistedUuid(jobId)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/recruitment/jobs/${encodeURIComponent(jobId)}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${authToken}`,
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/recruitment/jobs/${encodeURIComponent(jobId)}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authToken}`,
+            },
+            body: JSON.stringify({
+              company_name: cleanCompany || undefined,
+              title: cleanTitle || undefined,
+              domain: editJobDraft.domain,
+              role_type: editJobDraft.roleType,
+              compensation_label: cleanComp || undefined,
+              min_cgpa: Number.isFinite(parsedCgpa) ? parsedCgpa : undefined,
+            }),
           },
-          body: JSON.stringify({
-            company_name: cleanCompany || undefined,
-            title: cleanTitle || undefined,
-            domain: editJobDraft.domain,
-            role_type: editJobDraft.roleType,
-            compensation_label: cleanComp || undefined,
-            min_cgpa: Number.isFinite(parsedCgpa) ? parsedCgpa : undefined,
-          }),
-        });
+        );
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: "Failed to update job drive." }));
-          setAdminCommandAlert({ type: "ERR", text: err.detail || "PostgreSQL drive update failed." });
+          const err = await res
+            .json()
+            .catch(() => ({ detail: "Failed to update job drive." }));
+          setAdminCommandAlert({
+            type: "ERR",
+            text: err.detail || "PostgreSQL drive update failed.",
+          });
           return;
         }
       } catch {
@@ -1081,15 +1336,15 @@ export default function App() {
               compensation: cleanComp || j.compensation,
               minCgpa: Number.isFinite(parsedCgpa) ? parsedCgpa : j.minCgpa,
             }
-          : j
-      )
+          : j,
+      ),
     );
     appendAudit(
       user?.email || "placement.admin@iitm.ac.in",
       "ADMIN",
       "ADMIN_DRIVE_UPDATED",
       `Updated drive ${jobId} (${cleanCompany} — ${cleanTitle})`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setEditingJobId(null);
     setAdminCommandAlert({ type: "OK", text: `Updated job drive ${jobId}.` });
@@ -1098,13 +1353,21 @@ export default function App() {
   const handleAdminDeleteJob = async (job: JobDriveItem) => {
     if (authToken && isPersistedUuid(job.id)) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/recruitment/jobs/${encodeURIComponent(job.id)}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/recruitment/jobs/${encodeURIComponent(job.id)}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${authToken}` },
+          },
+        );
         if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: "Failed to delete job drive." }));
-          setAdminCommandAlert({ type: "ERR", text: err.detail || "PostgreSQL drive delete failed." });
+          const err = await res
+            .json()
+            .catch(() => ({ detail: "Failed to delete job drive." }));
+          setAdminCommandAlert({
+            type: "ERR",
+            text: err.detail || "PostgreSQL drive delete failed.",
+          });
           return;
         }
       } catch {
@@ -1118,7 +1381,7 @@ export default function App() {
       "ADMIN",
       "ADMIN_DRIVE_DELETED",
       `Deleted drive ${job.jobCode} (${job.companyName} — ${job.title})`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAdminCommandAlert({
       type: "OK",
@@ -1126,7 +1389,9 @@ export default function App() {
     });
   };
 
-  const [registrations, setRegistrations] = useState<RegistrationRequestRecord[]>([
+  const [registrations, setRegistrations] = useState<
+    RegistrationRequestRecord[]
+  >([
     {
       id: "REG-102",
       fullName: "Shyam (Viva Examiner)",
@@ -1184,8 +1449,8 @@ export default function App() {
   ]);
   const [activeTab, setActiveTab] = useState<ActiveTab>("RECRUITMENT");
   const [editingRecruiterProfile, setEditingRecruiterProfile] = useState(false);
-  const [recruiterEditDraft, setRecruiterEditDraft] = useState<RecruiterOnboardingDetails | null>(null);
-
+  const [recruiterEditDraft, setRecruiterEditDraft] =
+    useState<RecruiterOnboardingDetails | null>(null);
 
   // Increment 1: Complete Student Registration Dossier
   const [fullName, setFullName] = useState("Aarav Sharma");
@@ -1199,31 +1464,52 @@ export default function App() {
   const [stateName, setStateName] = useState("Maharashtra");
   const [category, setCategory] = useState<CategoryOption>("GENERAL");
   const [degreeType, setDegreeType] = useState<DegreeTypeOption>("STANDALONE");
-  const [studentTargetDomain, setStudentTargetDomain] = useState<QuizDomainOption>("DATA_SCIENCE");
-  const [studentApplyingTrack, setStudentApplyingTrack] = useState<StudentTrackOption>("INTERNSHIP");
-  const [trainingStages, setTrainingStages] = useState<TrainingStageScore[]>(INITIAL_TRAINING_STAGES);
-  const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<Record<string, TrainingStageScore[]>>({});
-  const [activitySubmissions, setActivitySubmissions] = useState<ActivitySubmission[]>([]);
-  const [selectedActivityToLog, setSelectedActivityToLog] = useState<string>("T22-KAG-1");
+  const [studentTargetDomain, setStudentTargetDomain] =
+    useState<QuizDomainOption>("DATA_SCIENCE");
+  const [studentApplyingTrack, setStudentApplyingTrack] =
+    useState<StudentTrackOption>("INTERNSHIP");
+  const [trainingStages, setTrainingStages] = useState<TrainingStageScore[]>(
+    INITIAL_TRAINING_STAGES,
+  );
+  const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<
+    Record<string, TrainingStageScore[]>
+  >({});
+  const [activitySubmissions, setActivitySubmissions] = useState<
+    ActivitySubmission[]
+  >([]);
+  const [selectedActivityToLog, setSelectedActivityToLog] =
+    useState<string>("T22-KAG-1");
   const [activityProofUrl, setActivityProofUrl] = useState<string>("");
-  const [activityEvidenceLabel, setActivityEvidenceLabel] = useState<string>("");
-  const [activityCompletedDate, setActivityCompletedDate] = useState<string>("2026-11-15");
+  const [activityEvidenceLabel, setActivityEvidenceLabel] =
+    useState<string>("");
+  const [activityCompletedDate, setActivityCompletedDate] =
+    useState<string>("2026-11-15");
   const [activityAlert, setActivityAlert] = useState<string | null>(null);
   const [coordTargetRoll, setCoordTargetRoll] = useState<string>("21F3001013");
-  const [coordFeedback, setCoordFeedback] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
-  const coordCsvInputRef = useRef<HTMLInputElement | null>(null);  const [isWorkingProf, setIsWorkingProf] = useState<boolean>(false);
+  const [coordFeedback, setCoordFeedback] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
+  const coordCsvInputRef = useRef<HTMLInputElement | null>(null);
+  const [isWorkingProf, setIsWorkingProf] = useState<boolean>(false);
   const [yearsExp, setYearsExp] = useState("2.0");
-  const [workDomain, setWorkDomain] = useState<WorkDomainOption>("DATA_SCIENCE");
+  const [workDomain, setWorkDomain] =
+    useState<WorkDomainOption>("DATA_SCIENCE");
   const [presentCompany, setPresentCompany] = useState("");
   const [workLocation, setWorkLocation] = useState("");
   const [currentCtc, setCurrentCtc] = useState("");
-  const [regAlert, setRegAlert] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [regAlert, setRegAlert] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
 
   // Increment 1: Developer Handles & BS Marksheet
   const [linkedinId, setLinkedinId] = useState("aarav-sharma-iitm");
   const [githubUsername, setGithubUsername] = useState("aarav-ds-iitm");
   const [kaggleUsername, setKaggleUsername] = useState("aaravml");
-  const [handlesSavedBanner, setHandlesSavedBanner] = useState<string | null>(null);
+  const [handlesSavedBanner, setHandlesSavedBanner] = useState<string | null>(
+    null,
+  );
 
   const [marksheet, setMarksheet] = useState<MarksheetRecord | null>(null);
   const [marksheetDriveUrl, setMarksheetDriveUrl] = useState<string>("");
@@ -1235,13 +1521,22 @@ export default function App() {
   const [newResumeDriveUrl, setNewResumeDriveUrl] = useState("");
   const [newTarget, setNewTarget] = useState("");
   const [vaultAlert, setVaultAlert] = useState<string | null>(null);
-  const [previewSubmission, setPreviewSubmission] = useState<ActivitySubmission | null>(null);
-  const [driveDocPreview, setDriveDocPreview] = useState<{ title: string; subtitle: string; url: string } | null>(null);
+  const [previewSubmission, setPreviewSubmission] =
+    useState<ActivitySubmission | null>(null);
+  const [driveDocPreview, setDriveDocPreview] = useState<{
+    title: string;
+    subtitle: string;
+    url: string;
+  } | null>(null);
 
   // Increment 2: Question Bank Database + Random 15-Question Quiz Engine
-  const [questionBank, setQuestionBank] = useState<BankQuestionItem[]>(buildInitialQuestionBank);
+  const [questionBank, setQuestionBank] = useState<BankQuestionItem[]>(
+    buildInitialQuestionBank,
+  );
   const [tracks, setTracks] = useState<TrainingTrack[]>(INITIAL_TRACKS);
-  const [activeTrackId, setActiveTrackId] = useState<string>(INITIAL_TRACKS[0].id);
+  const [activeTrackId, setActiveTrackId] = useState<string>(
+    INITIAL_TRACKS[0].id,
+  );
   const [drawnQuestions, setDrawnQuestions] = useState<BankQuestionItem[]>([]);
   const [isQuizActive, setIsQuizActive] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(QUIZ_DURATION_SECONDS);
@@ -1262,26 +1557,39 @@ export default function App() {
   const [qbOpt3, setQbOpt3] = useState("");
   const [qbCorrectIdx, setQbCorrectIdx] = useState<number>(0);
 
-  const [bulkQDomain, setBulkQDomain] = useState<QuizDomainOption>("DATA_SCIENCE");
+  const [bulkQDomain, setBulkQDomain] =
+    useState<QuizDomainOption>("DATA_SCIENCE");
   const [bulkQTrack, setBulkQTrack] = useState<QuizTrackOption>("INTERNSHIP");
   const [bulkQMode, setBulkQMode] = useState<"APPEND" | "REPLACE">("APPEND");
   const [bulkSheetUrl, setBulkSheetUrl] = useState<string>("");
-  const [bulkQStatus, setBulkQStatus] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [bulkQStatus, setBulkQStatus] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
   const [bulkImporting, setBulkImporting] = useState<boolean>(false);
 
   const parseQuestionRows = (
     rows: string[][],
     defaultDomain: QuizDomainOption,
-    defaultTrack: QuizTrackOption
+    defaultTrack: QuizTrackOption,
   ) => {
     const parsed: typeof questionBank = [];
     const errors: string[] = [];
     if (!rows.length) return { parsed, errors: ["Spreadsheet is empty."] };
 
-    const firstRowLower = rows[0].map((c) => String(c || "").trim().toLowerCase());
+    const firstRowLower = rows[0].map((c) =>
+      String(c || "")
+        .trim()
+        .toLowerCase(),
+    );
     const hasHeader =
-      firstRowLower.some((c) => c.includes("question") || c.includes("prompt")) &&
-      firstRowLower.some((c) => c.includes("option") || c.includes("answer") || c.includes("correct"));
+      firstRowLower.some(
+        (c) => c.includes("question") || c.includes("prompt"),
+      ) &&
+      firstRowLower.some(
+        (c) =>
+          c.includes("option") || c.includes("answer") || c.includes("correct"),
+      );
 
     const colIdx = {
       prompt: -1,
@@ -1296,13 +1604,54 @@ export default function App() {
 
     if (hasHeader) {
       firstRowLower.forEach((h, idx) => {
-        if (colIdx.prompt === -1 && (h.includes("question") || h.includes("prompt"))) colIdx.prompt = idx;
-        else if (colIdx.optA === -1 && (h === "a" || h.includes("option a") || h.includes("option_a") || h.includes("opt1") || h.includes("option 1"))) colIdx.optA = idx;
-        else if (colIdx.optB === -1 && (h === "b" || h.includes("option b") || h.includes("option_b") || h.includes("opt2") || h.includes("option 2"))) colIdx.optB = idx;
-        else if (colIdx.optC === -1 && (h === "c" || h.includes("option c") || h.includes("option_c") || h.includes("opt3") || h.includes("option 3"))) colIdx.optC = idx;
-        else if (colIdx.optD === -1 && (h === "d" || h.includes("option d") || h.includes("option_d") || h.includes("opt4") || h.includes("option 4"))) colIdx.optD = idx;
-        else if (colIdx.correct === -1 && (h.includes("correct") || h.includes("answer") || h === "ans")) colIdx.correct = idx;
-        else if (colIdx.domain === -1 && h.includes("domain")) colIdx.domain = idx;
+        if (
+          colIdx.prompt === -1 &&
+          (h.includes("question") || h.includes("prompt"))
+        )
+          colIdx.prompt = idx;
+        else if (
+          colIdx.optA === -1 &&
+          (h === "a" ||
+            h.includes("option a") ||
+            h.includes("option_a") ||
+            h.includes("opt1") ||
+            h.includes("option 1"))
+        )
+          colIdx.optA = idx;
+        else if (
+          colIdx.optB === -1 &&
+          (h === "b" ||
+            h.includes("option b") ||
+            h.includes("option_b") ||
+            h.includes("opt2") ||
+            h.includes("option 2"))
+        )
+          colIdx.optB = idx;
+        else if (
+          colIdx.optC === -1 &&
+          (h === "c" ||
+            h.includes("option c") ||
+            h.includes("option_c") ||
+            h.includes("opt3") ||
+            h.includes("option 3"))
+        )
+          colIdx.optC = idx;
+        else if (
+          colIdx.optD === -1 &&
+          (h === "d" ||
+            h.includes("option d") ||
+            h.includes("option_d") ||
+            h.includes("opt4") ||
+            h.includes("option 4"))
+        )
+          colIdx.optD = idx;
+        else if (
+          colIdx.correct === -1 &&
+          (h.includes("correct") || h.includes("answer") || h === "ans")
+        )
+          colIdx.correct = idx;
+        else if (colIdx.domain === -1 && h.includes("domain"))
+          colIdx.domain = idx;
         else if (colIdx.track === -1 && h.includes("track")) colIdx.track = idx;
       });
     }
@@ -1329,37 +1678,56 @@ export default function App() {
       const rawAns = (cells[ansIdx] || "").trim();
 
       if (!prompt || opts.some((o) => !o) || !rawAns) {
-        errors.push(`Row ${rIdx + (hasHeader ? 2 : 1)}: Missing question, one of the 4 options, or correct answer.`);
+        errors.push(
+          `Row ${rIdx + (hasHeader ? 2 : 1)}: Missing question, one of the 4 options, or correct answer.`,
+        );
         return;
       }
 
       let correctIndex = -1;
       const ansUpper = rawAns.toUpperCase();
-      if (ansUpper === "A" || ansUpper === "OPTION A" || ansUpper === "1") correctIndex = 0;
-      else if (ansUpper === "B" || ansUpper === "OPTION B" || ansUpper === "2") correctIndex = 1;
-      else if (ansUpper === "C" || ansUpper === "OPTION C" || ansUpper === "3") correctIndex = 2;
-      else if (ansUpper === "D" || ansUpper === "OPTION D" || ansUpper === "4") correctIndex = 3;
+      if (ansUpper === "A" || ansUpper === "OPTION A" || ansUpper === "1")
+        correctIndex = 0;
+      else if (ansUpper === "B" || ansUpper === "OPTION B" || ansUpper === "2")
+        correctIndex = 1;
+      else if (ansUpper === "C" || ansUpper === "OPTION C" || ansUpper === "3")
+        correctIndex = 2;
+      else if (ansUpper === "D" || ansUpper === "OPTION D" || ansUpper === "4")
+        correctIndex = 3;
       else {
-        const matchedOptIdx = opts.findIndex((o) => o.toLowerCase() === rawAns.toLowerCase());
+        const matchedOptIdx = opts.findIndex(
+          (o) => o.toLowerCase() === rawAns.toLowerCase(),
+        );
         if (matchedOptIdx >= 0) correctIndex = matchedOptIdx;
       }
 
       if (correctIndex < 0 || correctIndex > 3) {
-        errors.push(`Row ${rIdx + (hasHeader ? 2 : 1)}: Invalid correct answer "${rawAns}" (use A/B/C/D, 1-4, or exact option text).`);
+        errors.push(
+          `Row ${rIdx + (hasHeader ? 2 : 1)}: Invalid correct answer "${rawAns}" (use A/B/C/D, 1-4, or exact option text).`,
+        );
         return;
       }
 
       let rowDomain: QuizDomainOption = defaultDomain;
       if (colIdx.domain >= 0 && cells[colIdx.domain]) {
         const dVal = cells[colIdx.domain].toUpperCase();
-        if (dVal.includes("SOFTWARE") || dVal === "SD" || dVal === "SDE") rowDomain = "SOFTWARE_DEVELOPMENT";
-        else if (dVal.includes("DATA") || dVal === "DS") rowDomain = "DATA_SCIENCE";
+        if (dVal.includes("SOFTWARE") || dVal === "SD" || dVal === "SDE")
+          rowDomain = "SOFTWARE_DEVELOPMENT";
+        else if (dVal.includes("DATA") || dVal === "DS")
+          rowDomain = "DATA_SCIENCE";
       }
 
       let rowTrack: QuizTrackOption = defaultTrack;
       if (colIdx.track >= 0 && cells[colIdx.track]) {
         const tVal = cells[colIdx.track].toUpperCase();
-        if (tVal.includes("FULL") || tVal.includes("SOFTWARE") || tVal === "FT" || tVal === "FTE" || tVal === "PLACEMENT" || tVal === "SDE") {
+        if (
+          tVal.includes("FULL") ||
+          tVal.includes("SOFTWARE") ||
+          tVal === "FT" ||
+          tVal === "FTE" ||
+          tVal === "PLACEMENT" ||
+          tVal === "SDE"
+        ) {
           rowTrack = "SOFTWARE_DEVELOPMENT";
         } else if (tVal.includes("INTERN")) {
           rowTrack = "INTERNSHIP";
@@ -1379,18 +1747,28 @@ export default function App() {
     return { parsed, errors };
   };
 
-  const applyImportedQuestions = (parsed: typeof questionBank, errors: string[], sourceLabel: string) => {
+  const applyImportedQuestions = (
+    parsed: typeof questionBank,
+    errors: string[],
+    sourceLabel: string,
+  ) => {
     if (!parsed.length) {
       setBulkQStatus({
         type: "ERR",
-        text: errors[0] || "No valid questions found. Verify columns: Question, Option A, Option B, Option C, Option D, Correct Answer.",
+        text:
+          errors[0] ||
+          "No valid questions found. Verify columns: Question, Option A, Option B, Option C, Option D, Correct Answer.",
       });
       return;
     }
     setQuestionBank((prev) => {
       if (bulkQMode === "REPLACE") {
-        const affectedCombos = new Set(parsed.map((q) => `${q.domain}::${q.track}`));
-        const kept = prev.filter((q) => !affectedCombos.has(`${q.domain}::${q.track}`));
+        const affectedCombos = new Set(
+          parsed.map((q) => `${q.domain}::${q.track}`),
+        );
+        const kept = prev.filter(
+          (q) => !affectedCombos.has(`${q.domain}::${q.track}`),
+        );
         return [...kept, ...parsed];
       }
       return [...prev, ...parsed];
@@ -1409,11 +1787,13 @@ export default function App() {
       user?.role || "TRAINING_COORDINATOR",
       "QUIZ_BANK_BULK_IMPORT",
       `${parsed.length} Qs loaded (${bulkQMode}) from ${sourceLabel}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
-  const handleQuestionBankFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleQuestionBankFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setBulkImporting(true);
@@ -1422,8 +1802,15 @@ export default function App() {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<string[]>(firstSheet, { header: 1, defval: "" });
-      const { parsed, errors } = parseQuestionRows(rows, bulkQDomain, bulkQTrack);
+      const rows = XLSX.utils.sheet_to_json<string[]>(firstSheet, {
+        header: 1,
+        defval: "",
+      });
+      const { parsed, errors } = parseQuestionRows(
+        rows,
+        bulkQDomain,
+        bulkQTrack,
+      );
       applyImportedQuestions(parsed, errors, file.name);
     } catch {
       setBulkQStatus({
@@ -1440,14 +1827,19 @@ export default function App() {
     e.preventDefault();
     const rawUrl = bulkSheetUrl.trim();
     if (!rawUrl) {
-      setBulkQStatus({ type: "ERR", text: "Paste a Google Sheets share link or direct CSV/XLSX spreadsheet URL." });
+      setBulkQStatus({
+        type: "ERR",
+        text: "Paste a Google Sheets share link or direct CSV/XLSX spreadsheet URL.",
+      });
       return;
     }
     setBulkImporting(true);
     setBulkQStatus(null);
     try {
       let fetchUrl = rawUrl;
-      const gsheetMatch = rawUrl.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      const gsheetMatch = rawUrl.match(
+        /docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/,
+      );
       if (gsheetMatch) {
         const sheetId = gsheetMatch[1];
         const gidMatch = rawUrl.match(/[?#&]gid=(\d+)/);
@@ -1462,9 +1854,20 @@ export default function App() {
       const buffer = await res.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<string[]>(firstSheet, { header: 1, defval: "" });
-      const { parsed, errors } = parseQuestionRows(rows, bulkQDomain, bulkQTrack);
-      applyImportedQuestions(parsed, errors, gsheetMatch ? "Google Spreadsheet Link" : "Spreadsheet URL");
+      const rows = XLSX.utils.sheet_to_json<string[]>(firstSheet, {
+        header: 1,
+        defval: "",
+      });
+      const { parsed, errors } = parseQuestionRows(
+        rows,
+        bulkQDomain,
+        bulkQTrack,
+      );
+      applyImportedQuestions(
+        parsed,
+        errors,
+        gsheetMatch ? "Google Spreadsheet Link" : "Spreadsheet URL",
+      );
       if (parsed.length) setBulkSheetUrl("");
     } catch (err: unknown) {
       const msg =
@@ -1491,30 +1894,41 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
   };
-  const [qbBanner, setQbBanner] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [qbBanner, setQbBanner] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
 
   // Increment 2: Final Stage Examiner Interview Evaluation State
-  const [evalSkillsets, setEvalSkillsets] = useState("Python, SQL, FastAPI, Machine Learning");
+  const [evalSkillsets, setEvalSkillsets] = useState(
+    "Python, SQL, FastAPI, Machine Learning",
+  );
   const [progRating, setProgRating] = useState<number>(4);
   const [dsRating, setDsRating] = useState<number>(4);
   const [commRating, setCommRating] = useState<number>(4);
   const [isPlacementReady, setIsPlacementReady] = useState<boolean>(true);
-  const [performingExceptionallyGood, setPerformingExceptionallyGood] = useState<boolean>(false);
+  const [performingExceptionallyGood, setPerformingExceptionallyGood] =
+    useState<boolean>(false);
   const [remedialTasksText, setRemedialTasksText] = useState(
-    "1. Solve 25 medium DSA graph & DP problems\n2. Complete 2 mock system design interviews"
+    "1. Solve 25 medium DSA graph & DP problems\n2. Complete 2 mock system design interviews",
   );
   const [examinerNotes, setExaminerNotes] = useState("");
-  const [evalBanner, setEvalBanner] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
-  const [evaluations, setEvaluations] = useState<ExaminerEvaluationRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem("iitm_os_examiner_evaluations_v1");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
-  });
+  const [evalBanner, setEvalBanner] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
+  const [evaluations, setEvaluations] = useState<ExaminerEvaluationRecord[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem("iitm_os_examiner_evaluations_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return [];
+    },
+  );
   const [examinerSlots, setExaminerSlots] = useState<
     Array<{
       id: string;
@@ -1538,7 +1952,10 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("iitm_examiner_slots_v1", JSON.stringify(examinerSlots));
+      localStorage.setItem(
+        "iitm_examiner_slots_v1",
+        JSON.stringify(examinerSlots),
+      );
     } catch {}
   }, [examinerSlots]);
 
@@ -1558,15 +1975,24 @@ export default function App() {
     const syncLatestSnapshot = async () => {
       try {
         const rollParam = encodeURIComponent(resolveActiveStudentRoll());
-        const res = await fetch(`${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${rollParam}`);
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${rollParam}`,
+        );
         if (!res.ok) return;
         const data = await res.json();
         const snap = data?.snapshot || {};
-        if (Array.isArray(snap.evaluations)) setEvaluations(dedupeEvaluationsByRoll(snap.evaluations));
-        if (Array.isArray(snap.oneOnOneSlots) && snap.oneOnOneSlots.length > 0) {
+        if (Array.isArray(snap.evaluations))
+          setEvaluations(dedupeEvaluationsByRoll(snap.evaluations));
+        if (
+          Array.isArray(snap.oneOnOneSlots) &&
+          snap.oneOnOneSlots.length > 0
+        ) {
           setOneOnOneSlots(snap.oneOnOneSlots);
         }
-        if (Array.isArray(snap.examinerSlots) && snap.examinerSlots.length > 0) {
+        if (
+          Array.isArray(snap.examinerSlots) &&
+          snap.examinerSlots.length > 0
+        ) {
           setExaminerSlots(snap.examinerSlots);
         }
         if (Array.isArray(snap.questionBank) && snap.questionBank.length > 0) {
@@ -1577,8 +2003,12 @@ export default function App() {
         }
       } catch {}
     };
-    const onFocus = () => { void syncLatestSnapshot(); };
-    const onVisible = () => { if (document.visibilityState === "visible") void syncLatestSnapshot(); };
+    const onFocus = () => {
+      void syncLatestSnapshot();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncLatestSnapshot();
+    };
     const pollId = window.setInterval(() => {
       if (document.visibilityState === "visible") void syncLatestSnapshot();
     }, 8000);
@@ -1590,38 +2020,46 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
-  const [oneOnOneSlots, setOneOnOneSlots] = useState<OneOnOneSlotRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem("iitm_os_one_on_one_slots_v1");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [
-      {
-        id: "SLOT-1001",
-        studentEmail: "22f3001842@ds.study.iitm.ac.in",
-        studentName: "Aarav Sharma",
-        date: "2026-11-22",
-        slotTime: "10:30 AM - 11:00 AM IST",
-        instructor: "Dr. R. Subramanian",
-        status: "SCHEDULED",
-      },
-    ];
-  });
-  const [selectedSlotIdForEval, setSelectedSlotIdForEval] = useState<string>("");
-  const [slotUploadAlert, setSlotUploadAlert] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [oneOnOneSlots, setOneOnOneSlots] = useState<OneOnOneSlotRecord[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem("iitm_os_one_on_one_slots_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return [
+        {
+          id: "SLOT-1001",
+          studentEmail: "22f3001842@ds.study.iitm.ac.in",
+          studentName: "Aarav Sharma",
+          date: "2026-11-22",
+          slotTime: "10:30 AM - 11:00 AM IST",
+          instructor: "Dr. R. Subramanian",
+          status: "SCHEDULED",
+        },
+      ];
+    },
+  );
+  const [selectedSlotIdForEval, setSelectedSlotIdForEval] =
+    useState<string>("");
+  const [slotUploadAlert, setSlotUploadAlert] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
   const [slotPasteText, setSlotPasteText] = useState("");
-  const [slotProgressFilter, setSlotProgressFilter] = useState<"ALL" | "SCHEDULED" | "COMPLETED">("ALL");
-  const [examinerSlotScope, setExaminerSlotScope] = useState<"MINE" | "ALL">("MINE");
+  const [slotProgressFilter, setSlotProgressFilter] = useState<
+    "ALL" | "SCHEDULED" | "COMPLETED"
+  >("ALL");
+  const [examinerSlotScope, setExaminerSlotScope] = useState<"MINE" | "ALL">(
+    "MINE",
+  );
   const [manualSlotEmail, setManualSlotEmail] = useState("");
   const [manualSlotName, setManualSlotName] = useState("");
   const [manualSlotDate, setManualSlotDate] = useState("");
   const [manualSlotTime, setManualSlotTime] = useState("");
   const [manualSlotInstructor, setManualSlotInstructor] = useState("");
-
-
 
   // Increment 3: Recruitment, Job Postings & Application Eligibility Engine
   const [jobs, setJobs] = useState<JobDriveItem[]>(() => {
@@ -1634,20 +2072,31 @@ export default function App() {
     } catch {}
     return INITIAL_JOBS;
   });
-  const [newWorkMode, setNewWorkMode] = useState<"HYBRID" | "ONSITE" | "REMOTE">("HYBRID");
+  const [newWorkMode, setNewWorkMode] = useState<
+    "HYBRID" | "ONSITE" | "REMOTE"
+  >("HYBRID");
   const [newOpeningsCount, setNewOpeningsCount] = useState("4");
-  const [newApplicationDeadline, setNewApplicationDeadline] = useState("2026-12-15");
+  const [newApplicationDeadline, setNewApplicationDeadline] =
+    useState("2026-12-15");
   const [newSelectionRounds, setNewSelectionRounds] = useState(
-    "Resume Shortlist → Online Coding/Aptitude Test → 2 Technical Rounds → HR"
+    "Resume Shortlist → Online Coding/Aptitude Test → 2 Technical Rounds → HR",
   );
-  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState("Python, SQL, Problem Solving");
+  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState(
+    "Python, SQL, Problem Solving",
+  );
   const [newMaxBacklogs, setNewMaxBacklogs] = useState("0");
   const [newJdText, setNewJdText] = useState("");
   const [newJdPdfName, setNewJdPdfName] = useState("");
   const [newJdPdfDataUrl, setNewJdPdfDataUrl] = useState("");
-  const [activeJdModalJob, setActiveJdModalJob] = useState<JobDriveItem | null>(null);
-  const [opportunityTrackFilter, setOpportunityTrackFilter] = useState<"ALL" | "INTERNSHIP" | "FULL_TIME">("ALL");
-  const [opportunityDomainFilter, setOpportunityDomainFilter] = useState<"ALL" | QuizDomainOption>("ALL");
+  const [activeJdModalJob, setActiveJdModalJob] = useState<JobDriveItem | null>(
+    null,
+  );
+  const [opportunityTrackFilter, setOpportunityTrackFilter] = useState<
+    "ALL" | "INTERNSHIP" | "FULL_TIME"
+  >("ALL");
+  const [opportunityDomainFilter, setOpportunityDomainFilter] = useState<
+    "ALL" | QuizDomainOption
+  >("ALL");
   const [opportunitySearchQuery, setOpportunitySearchQuery] = useState("");
   const [_recruiterCandidateDossier, setRecruiterCandidateDossier] = useState<{
     loading: boolean;
@@ -1656,59 +2105,84 @@ export default function App() {
     inlineDoc: { title: string; url: string } | null;
   } | null>(null);
 
-  const handleOpenRecruiterCandidateDossier = async (studentRoll: string, studentName: string) => {
+  const handleOpenRecruiterCandidateDossier = async (
+    studentRoll: string,
+    studentName: string,
+  ) => {
     const cleanRoll = (studentRoll || "").trim().toUpperCase();
-    setRecruiterCandidateDossier({ loading: true, error: null, data: null, inlineDoc: null });
+    setRecruiterCandidateDossier({
+      loading: true,
+      error: null,
+      data: null,
+      inlineDoc: null,
+    });
     try {
       const res = await apiFetch(
-        `/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`
+        `/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`,
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.detail || `HTTP ${res.status}`);
       }
       const data = await res.json();
-      setRecruiterCandidateDossier({ loading: false, error: null, data, inlineDoc: null });
+      setRecruiterCandidateDossier({
+        loading: false,
+        error: null,
+        data,
+        inlineDoc: null,
+      });
     } catch (err: any) {
       setRecruiterCandidateDossier({
         loading: false,
-        error: err?.message || `Unable to load dossier for ${studentName} (${cleanRoll})`,
+        error:
+          err?.message ||
+          `Unable to load dossier for ${studentName} (${cleanRoll})`,
         data: null,
         inlineDoc: null,
       });
     }
   };
 
-  const [recruiterWorkspaceView, setRecruiterWorkspaceView] = useState<"MY_DRIVES" | "POST_DRIVE" | "ATS_PIPELINE">("MY_DRIVES");
+  const [recruiterWorkspaceView, setRecruiterWorkspaceView] = useState<
+    "MY_DRIVES" | "POST_DRIVE" | "ATS_PIPELINE"
+  >("MY_DRIVES");
   const recruiterShowAllDrives = false;
 
   useEffect(() => {
     try {
-      localStorage.setItem("iitm_os_one_on_one_slots_v1", JSON.stringify(oneOnOneSlots));
+      localStorage.setItem(
+        "iitm_os_one_on_one_slots_v1",
+        JSON.stringify(oneOnOneSlots),
+      );
       localStorage.setItem("iitm_os_jobs_v1", JSON.stringify(jobs));
     } catch {}
   }, [oneOnOneSlots, jobs]);
-  const [applications, setApplications] = useState<JobApplicationRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem("iitm_os_applications_v1");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
-  });
-  const [selectedResumeIdForApply, setSelectedResumeIdForApply] = useState<string>("res-1");
-  const [interviews, setInterviews] = useState<InterviewScheduleRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem("iitm_os_interviews_v1");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return INITIAL_INTERVIEWS;
-  });
+  const [applications, setApplications] = useState<JobApplicationRecord[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem("iitm_os_applications_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return [];
+    },
+  );
+  const [selectedResumeIdForApply, setSelectedResumeIdForApply] =
+    useState<string>("res-1");
+  const [interviews, setInterviews] = useState<InterviewScheduleRecord[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem("iitm_os_interviews_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return INITIAL_INTERVIEWS;
+    },
+  );
   const [offers, setOffers] = useState<OfferLetterRecord[]>(() => {
     try {
       const raw = localStorage.getItem("iitm_os_offers_v1");
@@ -1719,20 +2193,32 @@ export default function App() {
     } catch {}
     return INITIAL_OFFERS;
   });
-  const [helpdeskTickets, setHelpdeskTickets] = useState<HelpdeskTicketRecord[]>([]);
+  const [helpdeskTickets, setHelpdeskTickets] = useState<
+    HelpdeskTicketRecord[]
+  >([]);
   const [hdCategory, setHdCategory] = useState<string>("PLACEMENT");
-  const [hdPriority, setHdPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("MEDIUM");
+  const [hdPriority, setHdPriority] = useState<
+    "LOW" | "MEDIUM" | "HIGH" | "URGENT"
+  >("MEDIUM");
   const [hdSubject, setHdSubject] = useState<string>("");
   const [hdDescription, setHdDescription] = useState<string>("");
   const [hdFilterStatus, setHdFilterStatus] = useState<string>("ALL");
-  const [hdReplyDrafts, setHdReplyDrafts] = useState<Record<string, string>>({});
-  const [jobAlert, setJobAlert] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [hdReplyDrafts, setHdReplyDrafts] = useState<Record<string, string>>(
+    {},
+  );
+  const [jobAlert, setJobAlert] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
 
   // Recruiter New Job Form
   const [newJobCode, setNewJobCode] = useState("DRV-2026-SWIGGY");
   const [newCompany, setNewCompany] = useState("Swiggy");
-  const [newJobTitle, setNewJobTitle] = useState("Data Science Intern — Logistics");
-  const [newRoleType, setNewRoleType] = useState<JobRoleTypeOption>("INTERNSHIP");
+  const [newJobTitle, setNewJobTitle] = useState(
+    "Data Science Intern — Logistics",
+  );
+  const [newRoleType, setNewRoleType] =
+    useState<JobRoleTypeOption>("INTERNSHIP");
   const [newJobDomain, setNewJobDomain] = useState<QuizDomainOption | "">("");
   const [newLocation, setNewLocation] = useState("Bengaluru");
   const [newCompensation, setNewCompensation] = useState("₹60,000 / month");
@@ -1747,13 +2233,16 @@ export default function App() {
       actor: "system@iitm.ac.in",
       role: "ADMIN",
       action: "PLATFORM_INITIALIZED",
-      resource: "Increment 1 (Registration/Vault), Increment 2 (80-Q Bank/Examiner), Increment 3 (4 Drives/Eligibility Engine)",
+      resource:
+        "Increment 1 (Registration/Vault), Increment 2 (80-Q Bank/Examiner), Increment 3 (4 Drives/Eligibility Engine)",
       status: "SUCCESS",
     },
   ]);
 
   const [dbHydrated, setDbHydrated] = useState<boolean>(false);
-  const [dbSyncStatus, setDbSyncStatus] = useState<"SYNCED" | "SYNCING" | "LOCAL_FALLBACK">("SYNCING");
+  const [dbSyncStatus, setDbSyncStatus] = useState<
+    "SYNCED" | "SYNCING" | "LOCAL_FALLBACK"
+  >("SYNCING");
   const [authToken, setAuthToken] = useState<string | null>(() => {
     try {
       return getAccessToken();
@@ -1794,10 +2283,11 @@ export default function App() {
           mappedRole === "ADMIN"
             ? "GOVERNANCE"
             : mappedRole === "RECRUITER"
-            ? "RECRUITER_COMPANY"
-            : mappedRole === "TRAINING_COORDINATOR" || mappedRole === "EXAMINER"
-            ? "TRAINING"
-            : "IDENTITY"
+              ? "RECRUITER_COMPANY"
+              : mappedRole === "TRAINING_COORDINATOR" ||
+                  mappedRole === "EXAMINER"
+                ? "TRAINING"
+                : "IDENTITY",
         );
       } catch {
         // Keep offline session if backend is unreachable
@@ -1822,7 +2312,10 @@ export default function App() {
         if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
         setRegistrations(
           rows
-            .filter((r: Record<string, string>) => fromBackendRole(r.role) !== "ADMIN")
+            .filter(
+              (r: Record<string, string>) =>
+                fromBackendRole(r.role) !== "ADMIN",
+            )
             .map((r: Record<string, string>) => ({
               id: r.user_id,
               fullName: r.full_name,
@@ -1830,14 +2323,20 @@ export default function App() {
               role: fromBackendRole(r.role) as Exclude<Role, "ADMIN">,
               orgOrDept: r.organization_or_dept || "IITM BS Portal",
               password: "••••••••",
-              status: (r.approval_status as RegistrationApprovalStatus) || "PENDING",
-              submittedAt: r.created_at ? new Date(r.created_at).toLocaleString("en-IN") : "PostgreSQL",
-            }))
+              status:
+                (r.approval_status as RegistrationApprovalStatus) || "PENDING",
+              submittedAt: r.created_at
+                ? new Date(r.created_at).toLocaleString("en-IN")
+                : "PostgreSQL",
+            })),
         );
 
-        const auditRes = await fetch(`${API_BASE_URL}/api/v1/audit-logs?limit=150`, {
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
+        const auditRes = await fetch(
+          `${API_BASE_URL}/api/v1/audit-logs?limit=150`,
+          {
+            headers: { Authorization: `Bearer ${authToken}` },
+          },
+        );
         if (auditRes.ok) {
           const auditRows = await auditRes.json();
           if (!cancelled && Array.isArray(auditRows) && auditRows.length > 0) {
@@ -1845,14 +2344,16 @@ export default function App() {
               auditRows.map((a: Record<string, unknown>) => ({
                 id: String(a.id || `AUD-${Math.random()}`),
                 timestamp: a.created_at
-                  ? new Date(String(a.created_at)).toLocaleTimeString("en-IN", { hour12: false })
+                  ? new Date(String(a.created_at)).toLocaleTimeString("en-IN", {
+                      hour12: false,
+                    })
                   : "PostgreSQL",
                 actor: String(a.actor_id || "system@iitm.ac.in"),
                 role: fromBackendRole(String(a.actor_role || "ADMIN")),
                 action: String(a.action || "AUDIT_EVENT"),
                 resource: `${String(a.entity_type || "Entity")} • ${String(a.entity_id || "")}`,
                 status: "SUCCESS" as const,
-              }))
+              })),
             );
           }
         }
@@ -1873,7 +2374,10 @@ export default function App() {
     const uPrefix = (user.email || "").split("@")[0].toLowerCase();
     const mySlots = oneOnOneSlots.filter((s) => {
       const inst = (s.instructor || "").toLowerCase();
-      return (uName && (inst.includes(uName) || uName.includes(inst))) || (uPrefix && inst.includes(uPrefix));
+      return (
+        (uName && (inst.includes(uName) || uName.includes(inst))) ||
+        (uPrefix && inst.includes(uPrefix))
+      );
     });
     const slot =
       mySlots.find((s) => s.id === selectedSlotIdForEval) ||
@@ -1885,7 +2389,13 @@ export default function App() {
         setCoordTargetRoll(derivedRoll);
       }
     }
-  }, [user?.role, user?.name, user?.email, selectedSlotIdForEval, oneOnOneSlots]);
+  }, [
+    user?.role,
+    user?.name,
+    user?.email,
+    selectedSlotIdForEval,
+    oneOnOneSlots,
+  ]);
 
   const resolveActiveStudentRoll = (): string => {
     if (user?.role === "STUDENT" && user.email) {
@@ -1907,8 +2417,8 @@ export default function App() {
       try {
         const res = await apiFetch(
           `/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(
-            rollToFetch
-          )}&scope_student_only=${isStudentUser ? "true" : "false"}`
+            rollToFetch,
+          )}&scope_student_only=${isStudentUser ? "true" : "false"}`,
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -1916,16 +2426,26 @@ export default function App() {
 
         const snap = data.snapshot || {};
         const snapByRoll: Record<string, TrainingStageScore[]> =
-          snap.trainingStagesByRoll && typeof snap.trainingStagesByRoll === "object"
+          snap.trainingStagesByRoll &&
+          typeof snap.trainingStagesByRoll === "object"
             ? snap.trainingStagesByRoll
             : {};
         if (Object.keys(snapByRoll).length > 0) {
           setTrainingStagesByRoll(snapByRoll);
         }
-        if (Array.isArray(data.trainingStages) && data.trainingStages.length > 0) {
+        if (
+          Array.isArray(data.trainingStages) &&
+          data.trainingStages.length > 0
+        ) {
           setTrainingStages(data.trainingStages);
-          setTrainingStagesByRoll((prev) => ({ ...prev, [rollToFetch]: data.trainingStages }));
-        } else if (Array.isArray(snapByRoll[rollToFetch]) && snapByRoll[rollToFetch].length > 0) {
+          setTrainingStagesByRoll((prev) => ({
+            ...prev,
+            [rollToFetch]: data.trainingStages,
+          }));
+        } else if (
+          Array.isArray(snapByRoll[rollToFetch]) &&
+          snapByRoll[rollToFetch].length > 0
+        ) {
           setTrainingStages(snapByRoll[rollToFetch]);
         } else {
           setTrainingStages(INITIAL_TRAINING_STAGES);
@@ -1933,15 +2453,19 @@ export default function App() {
         if (Array.isArray(data.activitySubmissions)) {
           setActivitySubmissions(data.activitySubmissions);
         }
-        if (Array.isArray(snap.registrations) && snap.registrations.length > 0 && user?.role !== "ADMIN") {
+        if (
+          Array.isArray(snap.registrations) &&
+          snap.registrations.length > 0 &&
+          user?.role !== "ADMIN"
+        ) {
           setRegistrations(
             snap.registrations.filter(
               (r: RegistrationRequestRecord) =>
                 r.id !== "REG-101" &&
                 r.id !== "REG-104" &&
                 r.email?.toLowerCase() !== "22f3001013@ds.study.iitm.ac.in" &&
-                r.email?.toLowerCase() !== "22f3001234@ds.study.iitm.ac.in"
-            )
+                r.email?.toLowerCase() !== "22f3001234@ds.study.iitm.ac.in",
+            ),
           );
         }
         if (Array.isArray(snap.jobs) && snap.jobs.length > 0) {
@@ -1956,10 +2480,16 @@ export default function App() {
         if (Array.isArray(snap.evaluations)) {
           setEvaluations(dedupeEvaluationsByRoll(snap.evaluations));
         }
-        if (Array.isArray(snap.oneOnOneSlots) && snap.oneOnOneSlots.length > 0) {
+        if (
+          Array.isArray(snap.oneOnOneSlots) &&
+          snap.oneOnOneSlots.length > 0
+        ) {
           setOneOnOneSlots(snap.oneOnOneSlots);
         }
-        if (Array.isArray(snap.examinerSlots) && snap.examinerSlots.length > 0) {
+        if (
+          Array.isArray(snap.examinerSlots) &&
+          snap.examinerSlots.length > 0
+        ) {
           const seenKeys = new Set<string>();
           const normalized = snap.examinerSlots
             .map((s: any) => {
@@ -1976,7 +2506,11 @@ export default function App() {
             })
             .filter((s: any) => {
               if (/^\d+(\.\d+)?$/.test(s.date)) return false;
-              const k = `${String(s.instructor || "").trim().toLowerCase()}::${s.date}::${String(s.slotTime || "").trim().toLowerCase()}`;
+              const k = `${String(s.instructor || "")
+                .trim()
+                .toLowerCase()}::${s.date}::${String(s.slotTime || "")
+                .trim()
+                .toLowerCase()}`;
               if (seenKeys.has(k) && s.status === "OPEN") return false;
               seenKeys.add(k);
               return true;
@@ -1995,23 +2529,36 @@ export default function App() {
         if (Array.isArray(data.helpdeskTickets)) {
           setHelpdeskTickets(data.helpdeskTickets);
         }
-        const regList = Array.isArray(snap.registrations) ? snap.registrations : registrations;
+        const regList = Array.isArray(snap.registrations)
+          ? snap.registrations
+          : registrations;
         const matchedStudentReg = regList.find(
           (r: any) =>
             r.role === "STUDENT" &&
-            (String(r.email || "").trim().toLowerCase() === String(user?.email || "").trim().toLowerCase() ||
-              String(r.rollNumber || "").trim().toUpperCase() === rollToFetch)
+            (String(r.email || "")
+              .trim()
+              .toLowerCase() ===
+              String(user?.email || "")
+                .trim()
+                .toLowerCase() ||
+              String(r.rollNumber || "")
+                .trim()
+                .toUpperCase() === rollToFetch),
         );
         if (matchedStudentReg) {
-          if (matchedStudentReg.fullName) setFullName(matchedStudentReg.fullName);
-          if (matchedStudentReg.applyingTrack) setStudentApplyingTrack(matchedStudentReg.applyingTrack);
-          if (matchedStudentReg.targetDomain) setStudentTargetDomain(matchedStudentReg.targetDomain);
+          if (matchedStudentReg.fullName)
+            setFullName(matchedStudentReg.fullName);
+          if (matchedStudentReg.applyingTrack)
+            setStudentApplyingTrack(matchedStudentReg.applyingTrack);
+          if (matchedStudentReg.targetDomain)
+            setStudentTargetDomain(matchedStudentReg.targetDomain);
         }
         if (data.studentProfile && typeof data.studentProfile === "object") {
           const prof = data.studentProfile;
           if (prof.fullName) setFullName(prof.fullName);
           if (prof.cgpa) setCgpaInput(String(prof.cgpa));
-          if (typeof prof.activeBacklogs === "number") setActiveBacklogs(prof.activeBacklogs);
+          if (typeof prof.activeBacklogs === "number")
+            setActiveBacklogs(prof.activeBacklogs);
           if (prof.programLevel) setProgramLevel(prof.programLevel);
           if (prof.degreeType) setDegreeType(prof.degreeType);
           if (prof.applyingTrack) setStudentApplyingTrack(prof.applyingTrack);
@@ -2023,7 +2570,11 @@ export default function App() {
           if (prof.kaggleUrl) setKaggleUsername(prof.kaggleUrl);
         }
         setResumes(Array.isArray(snap.resumes) ? snap.resumes : []);
-        setMarksheet(snap.marksheet && typeof snap.marksheet === "object" ? snap.marksheet : null);
+        setMarksheet(
+          snap.marksheet && typeof snap.marksheet === "object"
+            ? snap.marksheet
+            : null,
+        );
         loadedRollRef.current = rollToFetch;
         setDbSyncStatus("SYNCED");
       } catch {
@@ -2064,7 +2615,9 @@ export default function App() {
             studentProfile: {
               studentRoll: rollToSave,
               fullName,
-              iitmEmail: user?.email || `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
+              iitmEmail:
+                user?.email ||
+                `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
               personalEmail,
               mobileNumber,
               cgpa: cgpaInput,
@@ -2153,11 +2706,12 @@ export default function App() {
       role: Role,
       action: string,
       resource: string,
-      status: "SUCCESS" | "BLOCKED" = "SUCCESS"
+      status: "SUCCESS" | "BLOCKED" = "SUCCESS",
     ) => {
       const entry: AuditEntry = {
         id: `AUD-${Math.floor(1000 + Math.random() * 9000)}`,
-        timestamp: new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
+        timestamp:
+          new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
         actor,
         role,
         action,
@@ -2166,12 +2720,18 @@ export default function App() {
       };
       setAuditLogs((prev) => [entry, ...prev]);
     },
-    []
+    [],
   );
 
   const activeTrack =
     (user?.role === "STUDENT"
-      ? tracks.find((t) => t.domain === studentTargetDomain && (studentApplyingTrack === "BOTH" ? true : t.track === studentApplyingTrack))
+      ? tracks.find(
+          (t) =>
+            t.domain === studentTargetDomain &&
+            (studentApplyingTrack === "BOTH"
+              ? true
+              : t.track === studentApplyingTrack),
+        )
       : tracks.find((t) => t.id === activeTrackId)) || tracks[0];
 
   const finalizeQuizAttempt = useCallback(
@@ -2189,7 +2749,7 @@ export default function App() {
           user.role,
           "BRULE_12_BLOCKED",
           `${activeTrack.code} (Attempt #${activeTrack.attemptsUsed + 1})`,
-          "BLOCKED"
+          "BLOCKED",
         );
         return;
       }
@@ -2203,7 +2763,7 @@ export default function App() {
       if (reason === "NORMAL") {
         correctCount = drawnQuestions.reduce(
           (acc, q) => (quizAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
-          0
+          0,
         );
         scorePct = Math.round((correctCount / totalQ) * 100);
         passed = scorePct >= activeTrack.passThresholdPct;
@@ -2218,8 +2778,8 @@ export default function App() {
                 attemptsUsed: nextAttemptNum,
                 bestScorePct: Math.max(t.bestScorePct ?? 0, scorePct),
               }
-            : t
-        )
+            : t,
+        ),
       );
 
       if (reason === "TAB_SWITCH_VIOLATION") {
@@ -2228,7 +2788,7 @@ export default function App() {
           user.role,
           "ASSESSMENT_TAB_VIOLATION",
           `${activeTrack.code} • Attempt ${nextAttemptNum}/${activeTrack.maxAttempts} auto-failed (0%)`,
-          "BLOCKED"
+          "BLOCKED",
         );
         setQuizBanner({
           type: "BLOCKED",
@@ -2245,7 +2805,7 @@ export default function App() {
           user.role,
           "ASSESSMENT_TIMEOUT",
           `${activeTrack.code} • 30:00 timer expired on Attempt ${nextAttemptNum}/${activeTrack.maxAttempts}`,
-          "BLOCKED"
+          "BLOCKED",
         );
         setQuizBanner({
           type: "FAIL",
@@ -2261,24 +2821,34 @@ export default function App() {
         user.role,
         passed ? "ASSESSMENT_PASSED" : "ASSESSMENT_FAILED",
         `${activeTrack.code} • ${correctCount}/${totalQ} correct (${scorePct}%) on Attempt ${nextAttemptNum}/${activeTrack.maxAttempts}`,
-        "SUCCESS"
+        "SUCCESS",
       );
 
       if (passed) {
-        const activeStudentRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
+        const activeStudentRoll = normalizeStudentRoll(
+          resolveActiveStudentRoll() || user.email,
+        );
         const alreadyHasBadge = badges.some((b) => {
           const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
-          return b.courseCode === activeTrack.code && (!bRoll || bRoll === activeStudentRoll);
+          return (
+            b.courseCode === activeTrack.code &&
+            (!bRoll || bRoll === activeStudentRoll)
+          );
         });
         if (!alreadyHasBadge) {
-          const hash = Math.random().toString(36).substring(2, 10).toUpperCase();
+          const hash = Math.random()
+            .toString(36)
+            .substring(2, 10)
+            .toUpperCase();
           const code = `BADGE-IITM-${activeTrack.code.replace(/-/g, "")}-${hash}`;
           const newBadge: SkillBadgeItem = {
             code,
             courseCode: activeTrack.code,
             skillName: activeTrack.skillTag,
             scorePct,
-            issuedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
+            issuedAt:
+              new Date().toLocaleTimeString("en-IN", { hour12: false }) +
+              " IST",
             studentRoll: activeStudentRoll,
             studentEmail: user.email,
           };
@@ -2288,7 +2858,7 @@ export default function App() {
             user.role,
             "BADGE_ISSUED",
             `${code} (${activeTrack.skillTag})`,
-            "SUCCESS"
+            "SUCCESS",
           );
         }
         setQuizBanner({
@@ -2303,7 +2873,7 @@ export default function App() {
         });
       }
     },
-    [activeTrack, appendAudit, badges, drawnQuestions, quizAnswers, user]
+    [activeTrack, appendAudit, badges, drawnQuestions, quizAnswers, user],
   );
 
   useEffect(() => {
@@ -2358,7 +2928,9 @@ export default function App() {
     setAuthError(null);
     const normalized = email.trim().toLowerCase();
     if (!normalized) {
-      setAuthError("Please enter your institutional or corporate email address.");
+      setAuthError(
+        "Please enter your institutional or corporate email address.",
+      );
       return;
     }
 
@@ -2366,9 +2938,15 @@ export default function App() {
       const validDomain = ALLOWED_DOMAINS.some((d) => normalized.endsWith(d));
       if (!validDomain) {
         setAuthError(
-          "Domain Guard Rejected: Students must authenticate with @ds.study.iitm.ac.in or @es.study.iitm.ac.in."
+          "Domain Guard Rejected: Students must authenticate with @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
         );
-        appendAudit(normalized, "STUDENT", "SSO_DOMAIN_REJECTED", "IAM Domain Filter", "BLOCKED");
+        appendAudit(
+          normalized,
+          "STUDENT",
+          "SSO_DOMAIN_REJECTED",
+          "IAM Domain Filter",
+          "BLOCKED",
+        );
         return;
       }
     } else if (selectedRole === "RECRUITER") {
@@ -2377,16 +2955,31 @@ export default function App() {
         ALLOWED_DOMAINS.some((d) => normalized.endsWith(d))
       ) {
         setAuthError(
-          "Domain Guard Rejected: Recruiters must use an official corporate domain (public email providers are blocked)."
+          "Domain Guard Rejected: Recruiters must use an official corporate domain (public email providers are blocked).",
         );
-        appendAudit(normalized, "RECRUITER", "RECRUITER_PUBLIC_DOMAIN_BLOCKED", "IAM Domain Filter", "BLOCKED");
+        appendAudit(
+          normalized,
+          "RECRUITER",
+          "RECRUITER_PUBLIC_DOMAIN_BLOCKED",
+          "IAM Domain Filter",
+          "BLOCKED",
+        );
         return;
       }
-    } else if (selectedRole === "ADMIN" && normalized !== "placement.admin@iitm.ac.in") {
+    } else if (
+      selectedRole === "ADMIN" &&
+      normalized !== "placement.admin@iitm.ac.in"
+    ) {
       setAuthError(
-        "Admin Access Denied: Only authorized Placement Admin accounts (placement.admin@iitm.ac.in) may sign in as ADMIN."
+        "Admin Access Denied: Only authorized Placement Admin accounts (placement.admin@iitm.ac.in) may sign in as ADMIN.",
       );
-      appendAudit(normalized, "ADMIN", "ADMIN_UNAUTHORIZED_EMAIL", "IAM Admin Guard", "BLOCKED");
+      appendAudit(
+        normalized,
+        "ADMIN",
+        "ADMIN_UNAUTHORIZED_EMAIL",
+        "IAM Admin Guard",
+        "BLOCKED",
+      );
       return;
     }
 
@@ -2421,24 +3014,52 @@ export default function App() {
           resolvedRole === "ADMIN"
             ? "GOVERNANCE"
             : resolvedRole === "RECRUITER"
-            ? "RECRUITER_COMPANY"
-            : resolvedRole === "TRAINING_COORDINATOR" || resolvedRole === "EXAMINER"
-            ? "TRAINING"
-            : "IDENTITY"
+              ? "RECRUITER_COMPANY"
+              : resolvedRole === "TRAINING_COORDINATOR" ||
+                  resolvedRole === "EXAMINER"
+                ? "TRAINING"
+                : "IDENTITY",
         );
-        setUser({ email: data.email, role: resolvedRole, name: data.full_name });
-        appendAudit(data.email, resolvedRole, "USER_LOGIN_JWT", "PostgreSQL IAM + 30m Sliding JWT", "SUCCESS");
+        setUser({
+          email: data.email,
+          role: resolvedRole,
+          name: data.full_name,
+        });
+        appendAudit(
+          data.email,
+          resolvedRole,
+          "USER_LOGIN_JWT",
+          "PostgreSQL IAM + 30m Sliding JWT",
+          "SUCCESS",
+        );
         return;
       }
 
       const errBody = await res.json().catch(() => ({}));
-      const detail = typeof errBody.detail === "string" ? errBody.detail : "Authentication failed. Please verify your credentials.";
+      const detail =
+        typeof errBody.detail === "string"
+          ? errBody.detail
+          : "Authentication failed. Please verify your credentials.";
       setAuthError(detail);
-      appendAudit(normalized, selectedRole, "IAM_LOGIN_REJECTED", detail, "BLOCKED");
+      appendAudit(
+        normalized,
+        selectedRole,
+        "IAM_LOGIN_REJECTED",
+        detail,
+        "BLOCKED",
+      );
       return;
     } catch {
-      setAuthError("Authentication service unavailable. Please verify backend connectivity and try again.");
-      appendAudit(normalized, selectedRole, "IAM_BACKEND_UNREACHABLE", "Backend Unavailable", "BLOCKED");
+      setAuthError(
+        "Authentication service unavailable. Please verify backend connectivity and try again.",
+      );
+      appendAudit(
+        normalized,
+        selectedRole,
+        "IAM_BACKEND_UNREACHABLE",
+        "Backend Unavailable",
+        "BLOCKED",
+      );
       return;
     }
   };
@@ -2455,7 +3076,8 @@ export default function App() {
     const normalized = email.trim().toLowerCase();
     const cleanName = regFullName.trim();
     let cleanOrg = regOrgOrDept.trim();
-    let examinerDetailsPayload: ExaminerOnboardingDetails | undefined = undefined;
+    let examinerDetailsPayload: ExaminerOnboardingDetails | undefined =
+      undefined;
 
     if (selectedRole === "EXAMINER") {
       const cleanMobile = examinerDraft.mobileNumber.trim();
@@ -2480,13 +3102,15 @@ export default function App() {
         !cleanSpecs
       ) {
         setAuthError(
-          "Please complete all mandatory Examiner fields (Name, Email, Password, Mobile, Organization, Designation, Experience, LinkedIn URL, and Technical Specializations)."
+          "Please complete all mandatory Examiner fields (Name, Email, Password, Mobile, Organization, Designation, Experience, LinkedIn URL, and Technical Specializations).",
         );
         return;
       }
 
       if (!cleanLinkedin.toLowerCase().includes("linkedin.com")) {
-        setAuthError("Please enter a valid LinkedIn profile URL (https://www.linkedin.com/in/...).");
+        setAuthError(
+          "Please enter a valid LinkedIn profile URL (https://www.linkedin.com/in/...).",
+        );
         return;
       }
 
@@ -2495,7 +3119,7 @@ export default function App() {
         const parsedCv = parseGoogleDriveLink(cleanCvDrive);
         if (!parsedCv.isValid) {
           setAuthError(
-            "Invalid CV / Faculty ID Google Drive Link: Please paste a valid drive.google.com share link ('Anyone with the link can view') or leave it blank."
+            "Invalid CV / Faculty ID Google Drive Link: Please paste a valid drive.google.com share link ('Anyone with the link can view') or leave it blank.",
           );
           return;
         }
@@ -2504,18 +3128,24 @@ export default function App() {
 
       if (!examinerDraft.coiAccepted) {
         setAuthError(
-          "Please accept the Conflict-of-Interest & Student Confidentiality Declaration before submitting."
+          "Please accept the Conflict-of-Interest & Student Confidentiality Declaration before submitting.",
         );
         return;
       }
 
-      const categoryLabels: Record<ExaminerOnboardingDetails["category"], string> = {
+      const categoryLabels: Record<
+        ExaminerOnboardingDetails["category"],
+        string
+      > = {
         IITM_FACULTY: "IITM Faculty / Instructor",
         IITM_RESEARCH_TA: "IITM PhD / MS Scholar / TA",
         INDUSTRY_MENTOR: "Industry Mentor / Senior Engineer",
         IITM_ALUMNI: "IITM BS Alumni",
       };
-      const domainLabels: Record<ExaminerOnboardingDetails["evaluationDomain"], string> = {
+      const domainLabels: Record<
+        ExaminerOnboardingDetails["evaluationDomain"],
+        string
+      > = {
         DATA_SCIENCE: "Data Science & ML",
         SOFTWARE_DEVELOPMENT: "Software Development & Systems",
         BOTH: "DS + Software Engineering",
@@ -2529,7 +3159,8 @@ export default function App() {
         designation: cleanDesig,
         yearsExperience: String(expNum),
         linkedinUrl: cleanLinkedin,
-        portfolioOrScholarUrl: (examinerDraft.portfolioOrScholarUrl || "").trim() || undefined,
+        portfolioOrScholarUrl:
+          (examinerDraft.portfolioOrScholarUrl || "").trim() || undefined,
         specializations: cleanSpecs,
         cvDriveUrl: normalizedCvUrl,
       };
@@ -2561,51 +3192,70 @@ export default function App() {
         !cleanComp
       ) {
         setAuthError(
-          "Please complete all mandatory Company, Location, and Recruiter fields (Company Name, Size, Website, HQ Location, Hiring Locations, Company Overview, Designation, Mobile, LinkedIn URL, Target Roles, and Compensation Band)."
+          "Please complete all mandatory Company, Location, and Recruiter fields (Company Name, Size, Website, HQ Location, Hiring Locations, Company Overview, Designation, Mobile, LinkedIn URL, Target Roles, and Compensation Band).",
         );
         return;
       }
 
-      const personalDomains = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "rediffmail.com"];
+      const personalDomains = [
+        "gmail.com",
+        "yahoo.com",
+        "hotmail.com",
+        "outlook.com",
+        "rediffmail.com",
+      ];
       const emailDomain = normalized.split("@")[1] || "";
       if (personalDomains.includes(emailDomain)) {
         setAuthError(
-          "Corporate Domain Required: Please register using your official company work email (not @gmail.com / @yahoo.com / @outlook.com)."
+          "Corporate Domain Required: Please register using your official company work email (not @gmail.com / @yahoo.com / @outlook.com).",
         );
         return;
       }
 
       if (!cleanLinkedin.toLowerCase().includes("linkedin.com")) {
-        setAuthError("Please enter a valid LinkedIn profile URL (https://www.linkedin.com/in/...).");
+        setAuthError(
+          "Please enter a valid LinkedIn profile URL (https://www.linkedin.com/in/...).",
+        );
         return;
       }
 
       if (!/^https?:\/\//i.test(cleanWebsite)) {
-        setAuthError("Please enter a valid Company Website URL starting with https:// or http://.");
+        setAuthError(
+          "Please enter a valid Company Website URL starting with https:// or http://.",
+        );
         return;
       }
 
       if (!recruiterDraft.policyAccepted) {
         setAuthError(
-          "Please accept the IITM BS Placement Cell Employer Charter & Offer Policy before submitting."
+          "Please accept the IITM BS Placement Cell Employer Charter & Offer Policy before submitting.",
         );
         return;
       }
 
-      const companyTypeLabels: Record<RecruiterOnboardingDetails["companyType"], string> = {
+      const companyTypeLabels: Record<
+        RecruiterOnboardingDetails["companyType"],
+        string
+      > = {
         PRODUCT: "Product Engineering",
         MNC_ENTERPRISE: "MNC / Enterprise",
         STARTUP: "High-Growth Startup",
         CONSULTING_ANALYTICS: "Consulting & Analytics",
         RESEARCH_PSU: "R&D Lab / PSU",
       };
-      const hiringModeLabels: Record<RecruiterOnboardingDetails["hiringMode"], string> = {
+      const hiringModeLabels: Record<
+        RecruiterOnboardingDetails["hiringMode"],
+        string
+      > = {
         INTERNSHIP: "Internships",
         FULL_TIME: "Full-Time (FTE)",
         BOTH: "Internship + PPO + FTE",
       };
 
-      const workModeLabels: Record<RecruiterOnboardingDetails["workMode"], string> = {
+      const workModeLabels: Record<
+        RecruiterOnboardingDetails["workMode"],
+        string
+      > = {
         HYBRID: "Hybrid",
         ONSITE: "On-Site",
         REMOTE: "Remote",
@@ -2618,8 +3268,10 @@ export default function App() {
         companyName: cleanCompany,
         foundedYear: (recruiterDraft.foundedYear || "").trim() || undefined,
         companyWebsite: cleanWebsite,
-        companyLinkedinUrl: (recruiterDraft.companyLinkedinUrl || "").trim() || undefined,
-        cinOrGstNumber: (recruiterDraft.cinOrGstNumber || "").trim() || undefined,
+        companyLinkedinUrl:
+          (recruiterDraft.companyLinkedinUrl || "").trim() || undefined,
+        cinOrGstNumber:
+          (recruiterDraft.cinOrGstNumber || "").trim() || undefined,
         headquartersLocation: cleanHq,
         hiringLocations: cleanHiringLocs,
         companyOverview: cleanOverview,
@@ -2629,7 +3281,9 @@ export default function App() {
         compensationRange: cleanComp,
       };
     } else if (!cleanName || !normalized || !cleanOrg) {
-      setAuthError("Please complete Full Name, Email, and Department / Organization details.");
+      setAuthError(
+        "Please complete Full Name, Email, and Department / Organization details.",
+      );
       return;
     }
 
@@ -2637,9 +3291,15 @@ export default function App() {
       const validDomain = ALLOWED_DOMAINS.some((d) => normalized.endsWith(d));
       if (!validDomain) {
         setAuthError(
-          "Domain Guard Rejected: Student registration requires @ds.study.iitm.ac.in or @es.study.iitm.ac.in."
+          "Domain Guard Rejected: Student registration requires @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
         );
-        appendAudit(normalized, "STUDENT", "SIGNUP_DOMAIN_REJECTED", "IAM Domain Filter", "BLOCKED");
+        appendAudit(
+          normalized,
+          "STUDENT",
+          "SIGNUP_DOMAIN_REJECTED",
+          "IAM Domain Filter",
+          "BLOCKED",
+        );
         return;
       }
     } else if (selectedRole === "RECRUITER") {
@@ -2647,18 +3307,26 @@ export default function App() {
         BLOCKED_PUBLIC_DOMAINS.some((d) => normalized.endsWith(d)) ||
         ALLOWED_DOMAINS.some((d) => normalized.endsWith(d))
       ) {
-        setAuthError("Recruiter registration requires an official corporate email domain.");
-        appendAudit(normalized, "RECRUITER", "SIGNUP_DOMAIN_REJECTED", "IAM Domain Filter", "BLOCKED");
+        setAuthError(
+          "Recruiter registration requires an official corporate email domain.",
+        );
+        appendAudit(
+          normalized,
+          "RECRUITER",
+          "SIGNUP_DOMAIN_REJECTED",
+          "IAM Domain Filter",
+          "BLOCKED",
+        );
         return;
       }
     }
 
     const existing = registrations.find(
-      (r) => r.email.toLowerCase() === normalized
+      (r) => r.email.toLowerCase() === normalized,
     );
     if (existing) {
       setAuthError(
-        `An account with email ${normalized} already exists (Status: ${existing.status}). It cannot be registered again unless deleted by Placement Admin.`
+        `An account with email ${normalized} already exists (Status: ${existing.status}). It cannot be registered again unless deleted by Placement Admin.`,
       );
       return;
     }
@@ -2680,11 +3348,13 @@ export default function App() {
         const created = await res.json();
         if (created.user_id) backendUserId = created.user_id;
       } else {
-        const errBody = await res.json().catch(() => ({ detail: "Registration rejected by server." }));
+        const errBody = await res
+          .json()
+          .catch(() => ({ detail: "Registration rejected by server." }));
         setAuthError(
           typeof errBody.detail === "string"
             ? errBody.detail
-            : `An account with email ${normalized} already exists. Duplicate registration is blocked unless deleted by Placement Admin.`
+            : `An account with email ${normalized} already exists. Duplicate registration is blocked unless deleted by Placement Admin.`,
         );
         return;
       }
@@ -2700,40 +3370,53 @@ export default function App() {
       orgOrDept: cleanOrg,
       password: password || "123456",
       status: "PENDING",
-      submittedAt: new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
+      submittedAt:
+        new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
       examinerProfileDetails: examinerDetailsPayload,
-      recruiterProfileDetails: typeof recruiterDetailsPayload !== "undefined" ? recruiterDetailsPayload : undefined,
+      recruiterProfileDetails:
+        typeof recruiterDetailsPayload !== "undefined"
+          ? recruiterDetailsPayload
+          : undefined,
     };
 
-    setRegistrations((prev) => [newRecord, ...prev.filter((r) => r.email.toLowerCase() !== normalized)]);
+    setRegistrations((prev) => [
+      newRecord,
+      ...prev.filter((r) => r.email.toLowerCase() !== normalized),
+    ]);
     appendAudit(
       normalized,
       selectedRole,
       "REGISTRATION_SUBMITTED",
       `${newRecord.id} (${selectedRole}) persisted in PostgreSQL -> Awaiting Admin Approval`,
-      "SUCCESS"
+      "SUCCESS",
     );
     setAuthError(null);
     setAuthNotice(
-      `Registration saved in PostgreSQL for ${cleanName} (${selectedRole}). Sign-in will unlock once approved by Placement Admin.`
+      `Registration saved in PostgreSQL for ${cleanName} (${selectedRole}). Sign-in will unlock once approved by Placement Admin.`,
     );
     resetNonStudentDrafts();
     setEmail(normalized);
     setAuthMode("SIGN_IN");
   };
 
-  const handleRegistrationDecision = async (regId: string, decision: "APPROVED" | "REJECTED") => {
+  const handleRegistrationDecision = async (
+    regId: string,
+    decision: "APPROVED" | "REJECTED",
+  ) => {
     if (!user || user.role !== "ADMIN") return;
     if (authToken && regId.includes("-") && regId.length >= 32) {
       try {
-        await fetch(`${API_BASE_URL}/api/v1/admin/registrations/${encodeURIComponent(regId)}/decision`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${authToken}`,
+        await fetch(
+          `${API_BASE_URL}/api/v1/admin/registrations/${encodeURIComponent(regId)}/decision`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authToken}`,
+            },
+            body: JSON.stringify({ decision }),
           },
-          body: JSON.stringify({ decision }),
-        });
+        );
       } catch {
         // Continue with state sync fallback
       }
@@ -2745,7 +3428,7 @@ export default function App() {
         if (r.id !== regId) return r;
         target = { ...r, status: decision, reviewedBy: user.email };
         return target;
-      })
+      }),
     );
     if (target) {
       appendAudit(
@@ -2753,19 +3436,21 @@ export default function App() {
         "ADMIN",
         `REGISTRATION_${decision}`,
         `${target.id} (${target.email} • ${target.role})`,
-        "SUCCESS"
+        "SUCCESS",
       );
     }
   };
 
-
   const resolveStudentRegMeta = (emailOrRoll: string) => {
-    const clean = String(emailOrRoll || "").trim().toLowerCase();
+    const clean = String(emailOrRoll || "")
+      .trim()
+      .toLowerCase();
     const roll = clean.includes("@") ? clean.split("@")[0] : clean;
     const reg = registrations.find(
       (r) =>
         r.role === "STUDENT" &&
-        (r.email.toLowerCase() === clean || r.email.toLowerCase().startsWith(`${roll}@`))
+        (r.email.toLowerCase() === clean ||
+          r.email.toLowerCase().startsWith(`${roll}@`)),
     );
     if (!reg) return null;
     if (reg.studentProfileDetails) {
@@ -2774,22 +3459,25 @@ export default function App() {
     const raw = String(reg.orgOrDept || "");
     const parts = raw.split("•").map((s) => s.trim());
     const progToken = (parts[0] || "").toUpperCase();
-    const level: ProgramLevelOption = progToken.startsWith("BS ") || progToken === "BS"
-      ? "BS"
-      : progToken.startsWith("BSC")
-      ? "BSC"
-      : progToken.startsWith("FOUNDATION")
-      ? "FOUNDATION"
-      : "DIPLOMA";
+    const level: ProgramLevelOption =
+      progToken.startsWith("BS ") || progToken === "BS"
+        ? "BS"
+        : progToken.startsWith("BSC")
+          ? "BSC"
+          : progToken.startsWith("FOUNDATION")
+            ? "FOUNDATION"
+            : "DIPLOMA";
     const isDeg = level === "BSC" || level === "BS";
     const trackToken = (parts[1] || "").toUpperCase();
     const track: StudentTrackOption = trackToken.includes("BOTH")
       ? "BOTH"
       : trackToken.includes("FULL_TIME") || trackToken.includes("FULL-TIME")
-      ? "FULL_TIME"
-      : "INTERNSHIP";
+        ? "FULL_TIME"
+        : "INTERNSHIP";
     const domainToken = (parts[2] || "").toUpperCase();
-    const domain: QuizDomainOption = domainToken.includes("SOFTWARE") ? "SOFTWARE_DEVELOPMENT" : "DATA_SCIENCE";
+    const domain: QuizDomainOption = domainToken.includes("SOFTWARE")
+      ? "SOFTWARE_DEVELOPMENT"
+      : "DATA_SCIENCE";
     return {
       reg,
       details: {
@@ -2811,8 +3499,11 @@ export default function App() {
     };
   };
 
-  const evaluateStudentEligibility = (draft: StudentOnboardingDraft): { eligible: boolean; message: string } => {
-    const isBscOrBs = draft.programLevel === "BSC" || draft.programLevel === "BS";
+  const evaluateStudentEligibility = (
+    draft: StudentOnboardingDraft,
+  ): { eligible: boolean; message: string } => {
+    const isBscOrBs =
+      draft.programLevel === "BSC" || draft.programLevel === "BS";
     const hasDsDiploma = isBscOrBs || draft.hasDiplomaDataScience;
     const hasProgDiploma = isBscOrBs || draft.hasDiplomaProgramming;
 
@@ -2850,7 +3541,9 @@ export default function App() {
       return {
         eligible: false,
         message: `Eligibility Check Failed: For ${
-          draft.applyingTrack === "BOTH" ? "Combined Internship + Full-Time Placement" : "Full-Time Placement"
+          draft.applyingTrack === "BOTH"
+            ? "Combined Internship + Full-Time Placement"
+            : "Full-Time Placement"
         }, minimum BSc Pass (BSc / BS level) is mandatory.`,
       };
     }
@@ -2888,7 +3581,9 @@ export default function App() {
       !studentDraft.gender ||
       !studentDraft.stateName
     ) {
-      setAuthError("All fields marked with * are mandatory. Please fill in every required field.");
+      setAuthError(
+        "All fields marked with * are mandatory. Please fill in every required field.",
+      );
       return;
     }
 
@@ -2902,40 +3597,48 @@ export default function App() {
         Number(studentDraft.currentCtc) < 0
       ) {
         setAuthError(
-          "Working Professional details (Years of Experience, Work Domain, Present Company, Location, and Current CTC) are mandatory when 'Yes' is selected."
+          "Working Professional details (Years of Experience, Work Domain, Present Company, Location, and Current CTC) are mandatory when 'Yes' is selected.",
         );
         return;
       }
     }
 
-    const validDomain = ALLOWED_DOMAINS.some((d) => normalizedEmail.endsWith(d));
+    const validDomain = ALLOWED_DOMAINS.some((d) =>
+      normalizedEmail.endsWith(d),
+    );
     if (!validDomain) {
       setAuthError(
-        "Institutional Email must end with @ds.study.iitm.ac.in or @es.study.iitm.ac.in."
+        "Institutional Email must end with @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
       );
-      appendAudit(normalizedEmail, "STUDENT", "STUDENT_REG_DOMAIN_REJECTED", "IAM Domain Guard", "BLOCKED");
+      appendAudit(
+        normalizedEmail,
+        "STUDENT",
+        "STUDENT_REG_DOMAIN_REJECTED",
+        "IAM Domain Guard",
+        "BLOCKED",
+      );
       return;
     }
 
     const existing = registrations.find(
-      (r) => r.email.toLowerCase() === normalizedEmail
+      (r) => r.email.toLowerCase() === normalizedEmail,
     );
     if (existing) {
       setAuthError(
-        `An account with email ${normalizedEmail} already exists (Status: ${existing.status}). Duplicate registration is blocked unless deleted by Placement Admin.`
+        `An account with email ${normalizedEmail} already exists (Status: ${existing.status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
       );
       return;
     }
 
     try {
       const checkRes = await fetch(
-        `${API_BASE_URL}/api/v1/auth/check-email?email=${encodeURIComponent(normalizedEmail)}`
+        `${API_BASE_URL}/api/v1/auth/check-email?email=${encodeURIComponent(normalizedEmail)}`,
       );
       if (checkRes.ok) {
         const checkData = await checkRes.json();
         if (checkData.exists) {
           setAuthError(
-            `An account with email ${normalizedEmail} is already registered in PostgreSQL (Status: ${checkData.approval_status}). Duplicate registration is blocked unless deleted by Placement Admin.`
+            `An account with email ${normalizedEmail} is already registered in PostgreSQL (Status: ${checkData.approval_status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
           );
           return;
         }
@@ -2953,7 +3656,7 @@ export default function App() {
         "STUDENT",
         "ELIGIBILITY_CHECK_FAILED",
         verdict.message,
-        "BLOCKED"
+        "BLOCKED",
       );
       return;
     }
@@ -2963,7 +3666,7 @@ export default function App() {
       "STUDENT",
       "ELIGIBILITY_CHECK_PASSED",
       verdict.message,
-      "SUCCESS"
+      "SUCCESS",
     );
     setOnboardingStep("PAYMENT");
   };
@@ -2974,9 +3677,14 @@ export default function App() {
     const cleanFullName = studentDraft.fullName.trim();
     const rollCode = normalizedEmail.split("@")[0].toUpperCase();
 
-    const isDegreeLevel = studentDraft.programLevel === "BSC" || studentDraft.programLevel === "BS";
-    const resolvedDsDiploma = isDegreeLevel ? true : studentDraft.hasDiplomaDataScience;
-    const resolvedProgDiploma = isDegreeLevel ? true : studentDraft.hasDiplomaProgramming;
+    const isDegreeLevel =
+      studentDraft.programLevel === "BSC" || studentDraft.programLevel === "BS";
+    const resolvedDsDiploma = isDegreeLevel
+      ? true
+      : studentDraft.hasDiplomaDataScience;
+    const resolvedProgDiploma = isDegreeLevel
+      ? true
+      : studentDraft.hasDiplomaProgramming;
     const diplomasLabel = [
       resolvedDsDiploma ? "Diploma in Data Science" : null,
       resolvedProgDiploma ? "Diploma in Programming" : null,
@@ -3018,7 +3726,8 @@ export default function App() {
       password: studentDraft.password,
       status: "PENDING",
       paymentStatus: "PAID",
-      submittedAt: new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
+      submittedAt:
+        new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
       studentProfileDetails: {
         personalEmail: studentDraft.personalEmail.trim().toLowerCase(),
         mobileNumber: studentDraft.mobileNumber.trim(),
@@ -3034,15 +3743,28 @@ export default function App() {
         stateName: studentDraft.stateName,
         category: studentDraft.category,
         isWorkingProf: studentDraft.isWorkingProf,
-        yearsExp: studentDraft.isWorkingProf ? studentDraft.yearsExp : undefined,
-        workDomain: studentDraft.isWorkingProf ? studentDraft.workDomain : undefined,
-        presentCompany: studentDraft.isWorkingProf ? studentDraft.presentCompany : undefined,
-        workLocation: studentDraft.isWorkingProf ? studentDraft.workLocation : undefined,
-        currentCtc: studentDraft.isWorkingProf ? studentDraft.currentCtc : undefined,
+        yearsExp: studentDraft.isWorkingProf
+          ? studentDraft.yearsExp
+          : undefined,
+        workDomain: studentDraft.isWorkingProf
+          ? studentDraft.workDomain
+          : undefined,
+        presentCompany: studentDraft.isWorkingProf
+          ? studentDraft.presentCompany
+          : undefined,
+        workLocation: studentDraft.isWorkingProf
+          ? studentDraft.workLocation
+          : undefined,
+        currentCtc: studentDraft.isWorkingProf
+          ? studentDraft.currentCtc
+          : undefined,
       },
     };
 
-    setRegistrations((prev) => [newRecord, ...prev.filter((r) => r.email.toLowerCase() !== normalizedEmail)]);
+    setRegistrations((prev) => [
+      newRecord,
+      ...prev.filter((r) => r.email.toLowerCase() !== normalizedEmail),
+    ]);
 
     // Pre-populate student dossier fields for when Admin approves login
     setFullName(cleanFullName);
@@ -3069,7 +3791,7 @@ export default function App() {
       "STUDENT",
       "REGISTRATION_PAYMENT_CONFIRMED",
       `${newRecord.id} (${rollCode}) -> Payment Confirmed; Queued for Admin Approval`,
-      "SUCCESS"
+      "SUCCESS",
     );
 
     setPaymentProcessing(false);
@@ -3082,17 +3804,19 @@ export default function App() {
     setAuthMode("SIGN_IN");
     setAuthError(null);
     setAuthNotice(
-      `Registration ${newRecord.id} and payment confirmed for ${cleanFullName}. Your account is now PENDING Placement Admin approval before you can sign in.`
+      `Registration ${newRecord.id} and payment confirmed for ${cleanFullName}. Your account is now PENDING Placement Admin approval before you can sign in.`,
     );
   };
-
 
   const handleSaveRegistration = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     const parsedCgpa = parseFloat(cgpaInput);
     if (isNaN(parsedCgpa) || parsedCgpa < 0 || parsedCgpa > 10) {
-      setRegAlert({ type: "ERR", text: "Enter a valid CGPA between 0.00 and 10.00." });
+      setRegAlert({
+        type: "ERR",
+        text: "Enter a valid CGPA between 0.00 and 10.00.",
+      });
       return;
     }
     if (!fullName.trim() || !mobileNumber.trim() || !personalEmail.trim()) {
@@ -3116,7 +3840,7 @@ export default function App() {
     setRegAlert({
       type: "OK",
       text: `Registration Dossier Saved (${category} • ${degreeType.replace("_", " ")} • Level ${programLevel} • CGPA ${parsedCgpa.toFixed(
-        2
+        2,
       )}).`,
     });
     appendAudit(
@@ -3124,20 +3848,22 @@ export default function App() {
       user.role,
       "STUDENT_REGISTRATION_SAVED",
       `${fullName} | ${category} | ${degreeType} | ${programLevel} | CGPA ${parsedCgpa.toFixed(2)}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleSaveHandles = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    setHandlesSavedBanner("Developer & LinkedIn handles verified and saved to Student Profile.");
+    setHandlesSavedBanner(
+      "Developer & LinkedIn handles verified and saved to Student Profile.",
+    );
     appendAudit(
       user.email,
       user.role,
       "STUDENT_HANDLES_UPDATED",
       `LinkedIn: ${linkedinId || "N/A"} | GitHub: ${githubUsername || "N/A"} | Kaggle: ${kaggleUsername || "N/A"}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
@@ -3147,7 +3873,7 @@ export default function App() {
     const parsedDrive = parseGoogleDriveLink(marksheetDriveUrl);
     if (!parsedDrive.isValid) {
       setMarksheetAlert(
-        "Invalid Google Drive Link: Upload your downloaded IITM BS Scorecard PDF to Google Drive ('Anyone with the link can view') and paste the share URL."
+        "Invalid Google Drive Link: Upload your downloaded IITM BS Scorecard PDF to Google Drive ('Anyone with the link can view') and paste the share URL.",
       );
       return;
     }
@@ -3161,7 +3887,8 @@ export default function App() {
       driveUrl: parsedDrive.viewUrl,
       fileSize: "Google Drive",
       cgpa: parsedCgpa.toFixed(2),
-      uploadedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
+      uploadedAt:
+        new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
     };
     setMarksheet(record);
     setMarksheetDriveUrl("");
@@ -3171,7 +3898,7 @@ export default function App() {
       user.role,
       "BS_SCORECARD_DRIVE_LINKED",
       `${record.fileName} (CGPA ${record.cgpa})`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
@@ -3179,19 +3906,29 @@ export default function App() {
     e.preventDefault();
     if (!user) return;
     if (resumes.length >= 3) {
-      setVaultAlert("BRULE-55 Enforcement: Maximum 3 active resumes allowed per student.");
-      appendAudit(user.email, user.role, "BRULE_55_BLOCKED", "Attempted 4th active resume", "BLOCKED");
+      setVaultAlert(
+        "BRULE-55 Enforcement: Maximum 3 active resumes allowed per student.",
+      );
+      appendAudit(
+        user.email,
+        user.role,
+        "BRULE_55_BLOCKED",
+        "Attempted 4th active resume",
+        "BLOCKED",
+      );
       return;
     }
     const parsedDrive = parseGoogleDriveLink(newResumeDriveUrl);
     if (!parsedDrive.isValid) {
       setVaultAlert(
-        "Invalid Google Drive Link: Upload your PDF resume to Google Drive ('Anyone with the link can view') and paste the drive.google.com link."
+        "Invalid Google Drive Link: Upload your PDF resume to Google Drive ('Anyone with the link can view') and paste the drive.google.com link.",
       );
       return;
     }
     if (!newTarget.trim()) {
-      setVaultAlert("Please specify the target role (e.g., Data Scientist, SDE, Core).");
+      setVaultAlert(
+        "Please specify the target role (e.g., Data Scientist, SDE, Core).",
+      );
       return;
     }
 
@@ -3215,7 +3952,13 @@ export default function App() {
     setNewResumeDriveUrl("");
     setNewTarget("");
     setVaultAlert(null);
-    appendAudit(user.email, user.role, "RESUME_DRIVE_LINKED", `${created.title} (${created.targetRole})`, "SUCCESS");
+    appendAudit(
+      user.email,
+      user.role,
+      "RESUME_DRIVE_LINKED",
+      `${created.title} (${created.targetRole})`,
+      "SUCCESS",
+    );
   };
 
   const handleDeleteResume = (id: string, title: string) => {
@@ -3236,15 +3979,20 @@ export default function App() {
             if (m.id !== moduleId) return m;
             const nextState = !m.completed;
             if (nextState) {
-              appendAudit(user.email, user.role, "MODULE_COMPLETED", `${t.code}: ${m.title}`, "SUCCESS");
+              appendAudit(
+                user.email,
+                user.role,
+                "MODULE_COMPLETED",
+                `${t.code}: ${m.title}`,
+                "SUCCESS",
+              );
             }
             return { ...m, completed: nextState };
           }),
         };
-      })
+      }),
     );
   };
-
 
   // Increment 4: Interviews & Offers State (hydrated from PostgreSQL)
 
@@ -3253,7 +4001,9 @@ export default function App() {
     setRecruiterWorkspaceView("MY_DRIVES");
     if (user?.role === "RECRUITER") {
       const matchedReg = registrations.find(
-        (r) => r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER"
+        (r) =>
+          r.email.toLowerCase() === user.email.toLowerCase() &&
+          r.role === "RECRUITER",
       );
       const derivedCompany = (
         matchedReg?.recruiterProfileDetails?.companyName ||
@@ -3268,19 +4018,32 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("iitm_os_applications_v1", JSON.stringify(applications));
+      localStorage.setItem(
+        "iitm_os_applications_v1",
+        JSON.stringify(applications),
+      );
       localStorage.setItem("iitm_os_interviews_v1", JSON.stringify(interviews));
       localStorage.setItem("iitm_os_offers_v1", JSON.stringify(offers));
     } catch {}
   }, [applications, interviews, offers]);
-  const [placementAlert, setPlacementAlert] = useState<{ type: "OK" | "ERR"; text: string } | null>(null);
+  const [placementAlert, setPlacementAlert] = useState<{
+    type: "OK" | "ERR";
+    text: string;
+  } | null>(null);
 
   const [ivAppId, setIvAppId] = useState<string>("");
-  const [ivRoundType, setIvRoundType] = useState<InterviewRoundOption>("TECHNICAL_1");
-  const [ivMode, setIvMode] = useState<"ONLINE_MEET" | "IN_PERSON">("ONLINE_MEET");
+  const [ivRoundType, setIvRoundType] =
+    useState<InterviewRoundOption>("TECHNICAL_1");
+  const [ivMode, setIvMode] = useState<"ONLINE_MEET" | "IN_PERSON">(
+    "ONLINE_MEET",
+  );
   const [ivDateTime, setIvDateTime] = useState<string>("2026-11-24T14:00");
-  const [ivMeetingLink, setIvMeetingLink] = useState<string>("https://meet.google.com/iitm-placement-panel");
-  const [ivPanelist, setIvPanelist] = useState<string>("Rohan Kulkarni (Staff Engineer)");
+  const [ivMeetingLink, setIvMeetingLink] = useState<string>(
+    "https://meet.google.com/iitm-placement-panel",
+  );
+  const [ivPanelist, setIvPanelist] = useState<string>(
+    "Rohan Kulkarni (Staff Engineer)",
+  );
 
   const [ofrAppId, setOfrAppId] = useState<string>("");
   const [ofrCtcLpa, setOfrCtcLpa] = useState<string>("16.50");
@@ -3290,16 +4053,22 @@ export default function App() {
   const handleScheduleInterview = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    const targetApp = applications.find((a) => a.id === ivAppId) || applications[0];
+    const targetApp =
+      applications.find((a) => a.id === ivAppId) || applications[0];
     const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
     const studentName = targetApp ? targetApp.studentName : fullName;
-    const companyName = targetApp ? targetApp.companyName : "Google Research India";
+    const companyName = targetApp
+      ? targetApp.companyName
+      : "Google Research India";
     const jobTitle = targetApp ? targetApp.jobTitle : "AI/ML Research Fellow";
     const appId = targetApp ? targetApp.id : `APP-${Date.now()}`;
 
     const proposedMs = new Date(ivDateTime).getTime();
     if (Number.isNaN(proposedMs)) {
-      setPlacementAlert({ type: "ERR", text: "Select a valid interview date and time." });
+      setPlacementAlert({
+        type: "ERR",
+        text: "Select a valid interview date and time.",
+      });
       return;
     }
 
@@ -3308,16 +4077,25 @@ export default function App() {
       (iv) =>
         iv.studentRoll === studentRoll &&
         (iv.status === "SCHEDULED" || iv.status === "CONFIRMED") &&
-        Math.abs(new Date(iv.scheduledAt).getTime() - proposedMs) < 45 * 60 * 1000
+        Math.abs(new Date(iv.scheduledAt).getTime() - proposedMs) <
+          45 * 60 * 1000,
     );
     if (conflict) {
       const msg = `BRULE-31 Conflict: ${studentName} already has an active interview (${conflict.companyName} at ${conflict.scheduledAt.replace("T", " ")}) within 45 minutes.`;
       setPlacementAlert({ type: "ERR", text: msg });
-      appendAudit(user.email, user.role, "INTERVIEW_CONFLICT_BLOCKED", msg, "BLOCKED");
+      appendAudit(
+        user.email,
+        user.role,
+        "INTERVIEW_CONFLICT_BLOCKED",
+        msg,
+        "BLOCKED",
+      );
       return;
     }
 
-    const existingForApp = interviews.filter((iv) => iv.applicationId === appId).length;
+    const existingForApp = interviews.filter(
+      (iv) => iv.applicationId === appId,
+    ).length;
     const created: InterviewScheduleRecord = {
       id: `IV-${Math.floor(100 + Math.random() * 900)}`,
       applicationId: appId,
@@ -3336,7 +4114,9 @@ export default function App() {
     setInterviews((prev) => [created, ...prev]);
     if (targetApp && targetApp.status === "APPLIED") {
       setApplications((prev) =>
-        prev.map((a) => (a.id === targetApp.id ? { ...a, status: "SHORTLISTED" } : a))
+        prev.map((a) =>
+          a.id === targetApp.id ? { ...a, status: "SHORTLISTED" } : a,
+        ),
       );
     }
     setPlacementAlert({
@@ -3348,33 +4128,53 @@ export default function App() {
       user.role,
       "INTERVIEW_SCHEDULED",
       `${created.id} — ${companyName} (${created.roundType}) for ${studentRoll}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
-  const handleUpdateInterviewStatus = (ivId: string, nextStatus: InterviewStatusOption) => {
+  const handleUpdateInterviewStatus = (
+    ivId: string,
+    nextStatus: InterviewStatusOption,
+  ) => {
     if (!user) return;
     setInterviews((prev) =>
-      prev.map((iv) => (iv.id === ivId ? { ...iv, status: nextStatus } : iv))
+      prev.map((iv) => (iv.id === ivId ? { ...iv, status: nextStatus } : iv)),
     );
-    setPlacementAlert({ type: "OK", text: `Interview ${ivId} updated to ${nextStatus}.` });
-    appendAudit(user.email, user.role, "INTERVIEW_STATUS_UPDATED", `${ivId} -> ${nextStatus}`, "SUCCESS");
+    setPlacementAlert({
+      type: "OK",
+      text: `Interview ${ivId} updated to ${nextStatus}.`,
+    });
+    appendAudit(
+      user.email,
+      user.role,
+      "INTERVIEW_STATUS_UPDATED",
+      `${ivId} -> ${nextStatus}`,
+      "SUCCESS",
+    );
   };
 
   const handleIssueOfferLetter = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    const targetApp = applications.find((a) => a.id === ofrAppId) || applications[0];
+    const targetApp =
+      applications.find((a) => a.id === ofrAppId) || applications[0];
     const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
     const studentName = targetApp ? targetApp.studentName : fullName;
     const companyName = targetApp ? targetApp.companyName : "Fractal Analytics";
-    const roleTitle = targetApp ? targetApp.jobTitle : "Associate Data Scientist";
-    const roleType: JobRoleTypeOption = targetApp ? targetApp.roleType : "FULL_TIME";
+    const roleTitle = targetApp
+      ? targetApp.jobTitle
+      : "Associate Data Scientist";
+    const roleType: JobRoleTypeOption = targetApp
+      ? targetApp.roleType
+      : "FULL_TIME";
     const appId = targetApp ? targetApp.id : `APP-OFR-${Date.now()}`;
     const parsedCtc = parseFloat(ofrCtcLpa);
 
     if (Number.isNaN(parsedCtc) || parsedCtc <= 0) {
-      setPlacementAlert({ type: "ERR", text: "Enter a valid positive CTC / Stipend annualized value in LPA." });
+      setPlacementAlert({
+        type: "ERR",
+        text: "Enter a valid positive CTC / Stipend annualized value in LPA.",
+      });
       return;
     }
 
@@ -3395,7 +4195,9 @@ export default function App() {
     setOffers((prev) => [newOffer, ...prev]);
     if (targetApp) {
       setApplications((prev) =>
-        prev.map((a) => (a.id === targetApp.id ? { ...a, status: "OFFERED" } : a))
+        prev.map((a) =>
+          a.id === targetApp.id ? { ...a, status: "OFFERED" } : a,
+        ),
       );
     }
     setPlacementAlert({
@@ -3407,11 +4209,14 @@ export default function App() {
       user.role,
       "OFFER_LETTER_ISSUED",
       `${newOffer.offerCode} (${companyName}, ₹${parsedCtc.toFixed(2)} LPA) -> ${studentRoll}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
-  const handleRespondToOffer = (offerId: string, decision: "ACCEPTED" | "DECLINED") => {
+  const handleRespondToOffer = (
+    offerId: string,
+    decision: "ACCEPTED" | "DECLINED",
+  ) => {
     if (!user) return;
     const target = offers.find((o) => o.id === offerId);
     if (!target || target.status !== "ISSUED") return;
@@ -3422,12 +4227,18 @@ export default function App() {
         (o) =>
           o.studentRoll === target.studentRoll &&
           o.roleType === "FULL_TIME" &&
-          o.status === "ACCEPTED"
+          o.status === "ACCEPTED",
       );
       if (alreadyAcceptedFt) {
         const msg = `BRULE-35 Lock: Already accepted full-time offer from ${alreadyAcceptedFt.companyName} (${alreadyAcceptedFt.offerCode}).`;
         setPlacementAlert({ type: "ERR", text: msg });
-        appendAudit(user.email, user.role, "OFFER_ACCEPT_BLOCKED", msg, "BLOCKED");
+        appendAudit(
+          user.email,
+          user.role,
+          "OFFER_ACCEPT_BLOCKED",
+          msg,
+          "BLOCKED",
+        );
         return;
       }
       setIsPlaced(true);
@@ -3439,7 +4250,10 @@ export default function App() {
           return {
             ...o,
             status: decision,
-            remarks: decision === "ACCEPTED" ? "Accepted via IITM BS Placement Portal" : "Declined by candidate",
+            remarks:
+              decision === "ACCEPTED"
+                ? "Accepted via IITM BS Placement Portal"
+                : "Declined by candidate",
           };
         }
         if (
@@ -3456,7 +4270,7 @@ export default function App() {
           };
         }
         return o;
-      })
+      }),
     );
 
     setPlacementAlert({
@@ -3471,7 +4285,7 @@ export default function App() {
       user.role,
       `OFFER_${decision}`,
       `${target.offerCode} (${target.companyName})`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
@@ -3480,7 +4294,10 @@ export default function App() {
     if (!user) return;
     const opts = [qbOpt0.trim(), qbOpt1.trim(), qbOpt2.trim(), qbOpt3.trim()];
     if (!qbPrompt.trim() || opts.some((o) => !o)) {
-      setQbBanner({ type: "ERR", text: "Provide the question prompt and all 4 options." });
+      setQbBanner({
+        type: "ERR",
+        text: "Provide the question prompt and all 4 options.",
+      });
       return;
     }
     const newItem: BankQuestionItem = {
@@ -3502,7 +4319,7 @@ export default function App() {
       type: "OK",
       text: `Added to ${qbDomain.replace("_", " ")} • ${qbTrack.replace(
         "_",
-        " "
+        " ",
       )} Question Bank!`,
     });
     appendAudit(
@@ -3510,7 +4327,7 @@ export default function App() {
       user.role,
       "QUESTION_BANK_ADDED",
       `${qbDomain} / ${qbTrack}: "${newItem.prompt.slice(0, 48)}..."`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
@@ -3532,13 +4349,15 @@ export default function App() {
       user.role,
       "QUESTION_BANK_ADDED",
       `${item.domain} / ${item.track}: "${newItem.prompt.slice(0, 48)}..."`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleUpdateQuestionInBank = (updated: BankQuestionItem) => {
     if (!user) return;
-    setQuestionBank((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+    setQuestionBank((prev) =>
+      prev.map((q) => (q.id === updated.id ? updated : q)),
+    );
     setQbBanner({
       type: "OK",
       text: `Updated question ${updated.id} in ${updated.domain.replace("_", " ")} bank.`,
@@ -3548,7 +4367,7 @@ export default function App() {
       user.role,
       "QUESTION_BANK_UPDATED",
       `Updated ${updated.id} (${updated.domain} / ${updated.track})`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
@@ -3558,7 +4377,10 @@ export default function App() {
       const raw = localStorage.getItem("iitm_os_deleted_qb_ids_v1");
       const arr: string[] = raw ? JSON.parse(raw) : [];
       if (!arr.includes(questionId)) {
-        localStorage.setItem("iitm_os_deleted_qb_ids_v1", JSON.stringify([...arr, questionId]));
+        localStorage.setItem(
+          "iitm_os_deleted_qb_ids_v1",
+          JSON.stringify([...arr, questionId]),
+        );
       }
     } catch {}
     setQuestionBank((prev) => prev.filter((q) => q.id !== questionId));
@@ -3571,17 +4393,21 @@ export default function App() {
       user.role,
       "QUESTION_BANK_DELETED",
       `Deleted question ${questionId}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
-  const handleDownloadQuestionBankCsv = (domainFilter = "ALL", trackFilter = "ALL") => {
+  const handleDownloadQuestionBankCsv = (
+    domainFilter = "ALL",
+    trackFilter = "ALL",
+  ) => {
     const filtered = questionBank.filter((q) => {
       if (domainFilter !== "ALL" && q.domain !== domainFilter) return false;
       if (trackFilter !== "ALL" && q.track !== trackFilter) return false;
       return true;
     });
-    const escapeCsv = (val: string) => `"${String(val || "").replace(/"/g, '""')}"`;
+    const escapeCsv = (val: string) =>
+      `"${String(val || "").replace(/"/g, '""')}"`;
     const letters = ["A", "B", "C", "D"];
     const rows = [
       "ID,Question,Option A,Option B,Option C,Option D,Correct Answer,Domain,Track",
@@ -3596,14 +4422,19 @@ export default function App() {
           escapeCsv(letters[q.correctIndex] || "A"),
           escapeCsv(q.domain),
           escapeCsv(q.track === "INTERNSHIP" ? "INTERNSHIP" : "FULL_TIME"),
-        ].join(",")
+        ].join(","),
       ),
     ];
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([rows.join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    const suffix = domainFilter === "ALL" ? "all_4_banks" : `${domainFilter.toLowerCase()}_${trackFilter.toLowerCase()}`;
+    const suffix =
+      domainFilter === "ALL"
+        ? "all_4_banks"
+        : `${domainFilter.toLowerCase()}_${trackFilter.toLowerCase()}`;
     a.download = `iitm_question_bank_${suffix}.csv`;
     a.click();
     URL.revokeObjectURL(url);
@@ -3619,7 +4450,7 @@ export default function App() {
       return;
     }
     const pool = questionBank.filter(
-      (q) => q.domain === activeTrack.domain && q.track === activeTrack.track
+      (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
     );
     const randomFifteen = drawRandomQuestions(pool, QUESTIONS_PER_QUIZ);
     setDrawnQuestions(randomFifteen);
@@ -3632,13 +4463,15 @@ export default function App() {
       user.role,
       "ASSESSMENT_SESSION_STARTED",
       `${activeTrack.code} • Randomly drew ${randomFifteen.length}/${pool.length} questions (30:00 timer)`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleSubmitQuiz = (e: React.FormEvent) => {
     e.preventDefault();
-    const unanswered = drawnQuestions.some((q) => quizAnswers[q.id] === undefined);
+    const unanswered = drawnQuestions.some(
+      (q) => quizAnswers[q.id] === undefined,
+    );
     if (unanswered) {
       setQuizBanner({
         type: "FAIL",
@@ -3649,16 +4482,20 @@ export default function App() {
     finalizeQuizAttempt("NORMAL");
   };
 
-  const handleSaveExaminerEvaluation = (e: React.FormEvent) => {
+  const handleSaveExaminerEvaluation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+
     const skills = evalSkillsets
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+
     if (skills.length === 0) {
-      setExaminerNotes("");
-    setEvalBanner({ type: "ERR", text: "Specify at least one observed skillset." });
+      setEvalBanner({
+        type: "ERR",
+        text: "Specify at least one observed skillset.",
+      });
       return;
     }
 
@@ -3677,165 +4514,230 @@ export default function App() {
       return;
     }
 
-    const selectedCandidateRoll = resolveActiveStudentRoll();
-    const activeSlot =
-      oneOnOneSlots.find((s) => s.id === selectedSlotIdForEval) ||
-      oneOnOneSlots.find(
-        (s) =>
-          s.status === "SCHEDULED" &&
-          String(s.studentEmail || "").split("@")[0].trim().toUpperCase() === selectedCandidateRoll
-      ) ||
-      oneOnOneSlots.find(
-        (s) => String(s.studentEmail || "").split("@")[0].trim().toUpperCase() === selectedCandidateRoll
-      ) ||
-      oneOnOneSlots.find((s) => s.status === "SCHEDULED");
-    const slotRoll = activeSlot?.studentEmail
-      ? activeSlot.studentEmail.split("@")[0].trim().toUpperCase()
-      : resolveActiveStudentRoll();
-    const evaluatedStudentLabel = activeSlot
-      ? `${activeSlot.studentName} • Roll ${slotRoll} (${activeSlot.studentEmail})`
-      : `${resolveActiveStudentRoll()} • ${user.name}`;
+    const activeSlot = oneOnOneSlots.find(
+      (s) => s.id === selectedSlotIdForEval,
+    );
+
+    if (!activeSlot) {
+      setEvalBanner({
+        type: "ERR",
+        text: "Select an assigned one-on-one session before submitting the evaluation.",
+      });
+      return;
+    }
+
+    if (
+      !["SCHEDULED", "ALLOTTED"].includes(activeSlot.status) ||
+      String(activeSlot.instructorEmail || "")
+        .trim()
+        .toLowerCase() !== user.email.trim().toLowerCase()
+    ) {
+      setEvalBanner({
+        type: "ERR",
+        text: "This session is not approved and assigned to your examiner account.",
+      });
+      return;
+    }
+
+    const slotRoll = String(activeSlot.studentEmail || "")
+      .split("@")[0]
+      .trim()
+      .toUpperCase();
+
+    const cleanRoll = slotRoll.slice(0, 32);
+
+    if (cleanRoll.length < 2) {
+      setEvalBanner({
+        type: "ERR",
+        text: "The assigned session has an invalid student roll number.",
+      });
+      return;
+    }
+
+    const evaluatedStudentLabel = `${activeSlot.studentName} • Roll ${slotRoll} (${activeSlot.studentEmail})`;
+
     const completedStamp =
       new Date().toLocaleDateString("en-IN") +
       " " +
       new Date().toLocaleTimeString("en-IN", { hour12: false }) +
       " IST";
 
-    const cleanRoll = slotRoll.slice(0, 32);
-    const record: ExaminerEvaluationRecord = {
-      id: `EVAL-${Date.now()}`,
-      studentRoll: cleanRoll,
-      examinerEmail: user.email,
-      skillsets: skills,
-      programmingRating: progRating,
-      dataScienceRating: dsRating,
-      communicationRating: commRating,
-      isPlacementReady,
-      performingExceptionallyGood,
-      remedialTasks: tasks,
-      notes: examinerNotes.trim(),
-      evaluatedAt: completedStamp,
-    };
-
-    const nextEvaluations = [
-      record,
-      ...evaluations.filter(
-        (ev) => String(ev.studentRoll || "").trim().toUpperCase() !== cleanRoll
-      ),
-    ];
-    setEvaluations(nextEvaluations);
-    try {
-      localStorage.setItem("iitm_os_examiner_evaluations_v1", JSON.stringify(nextEvaluations));
-    } catch {}
-
-    if (activeSlot) {
-      setOneOnOneSlots((prev) =>
-        prev.map((slot) =>
-          slot.id === activeSlot.id
-            ? {
-                ...slot,
-                status: "COMPLETED",
-                instructorFeedback:
-                  examinerNotes.trim() ||
-                  (isPlacementReady
-                    ? "Cleared 1-on-1 Viva with strong technical & communication readiness."
-                    : "Completed 1-on-1 Viva — please complete the assigned remedial tasks before re-evaluation."),
-                isPlacementReady,
-                programmingRating: progRating,
-                dataScienceRating: dsRating,
-                communicationRating: commRating,
-                remedialTasks: tasks,
-                completedAt: completedStamp,
-              }
-            : slot
-        )
-      );
-      setSelectedSlotIdForEval("");
-    }
-
-    const updatedSlots = activeSlot
-      ? oneOnOneSlots.map((slot) =>
-          slot.id === activeSlot.id
-            ? {
-                ...slot,
-                status: "COMPLETED" as const,
-                instructorFeedback:
-                  examinerNotes.trim() ||
-                  (isPlacementReady
-                    ? "Cleared 1-on-1 Viva with strong technical & communication readiness."
-                    : "Completed 1-on-1 Viva — please complete the assigned remedial tasks before re-evaluation."),
-                isPlacementReady,
-                programmingRating: progRating,
-                dataScienceRating: dsRating,
-                communicationRating: commRating,
-                remedialTasks: tasks,
-                completedAt: completedStamp,
-              }
-            : slot
-        )
-      : oneOnOneSlots;
-    try {
-      localStorage.setItem("iitm_os_one_on_one_slots_v1", JSON.stringify(updatedSlots));
-    } catch {}
-    const updatedEvals = [
-      record,
-      ...evaluations.filter((ev) => String(ev.studentRoll || "").trim().toUpperCase() !== cleanRoll),
-    ];
-
-    void (async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/portal-state/sync`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentRoll: slotRoll || resolveActiveStudentRoll(),
-            trainingStages,
-            activitySubmissions,
-            helpdeskTickets,
-            snapshot: {
-              registrations,
-              jobs,
-              applications,
-              interviews,
-              offers,
-              evaluations: updatedEvals,
-              oneOnOneSlots: updatedSlots,
-              questionBank,
-              auditLogs,
-              resumes,
-              marksheet,
-            },
-          }),
-        });
-        if (res.ok) setDbSyncStatus("SYNCED");
-      } catch {}
-    })();
-
-    if (isPlacementReady) {
-      setTrainingStages((prev) =>
-        prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s))
-      );
-    }
-
     setEvalBanner({
       type: "OK",
-      text: `1-on-1 Viva Completed & Feedback Published for ${evaluatedStudentLabel} (${
-        isPlacementReady ? "Placement Ready" : "Not Ready — Remedial Tasks Assigned"
-      }).`,
+      text: "Submitting evaluation to the server...",
     });
-    appendAudit(
-      user.email,
-      user.role,
-      "EXAMINER_INTERVIEW_EVALUATED",
-      `Prog ${progRating}/5 | DS ${dsRating}/5 | Comm ${commRating}/5 | Ready: ${
-        isPlacementReady ? "Yes" : "No"
-      } | Exceptional: ${performingExceptionallyGood ? "Yes" : "No"}`,
-      "SUCCESS"
-    );
+
+    try {
+      // The dedicated backend endpoint is authoritative for evaluations.
+      const res = await apiFetch(
+        `${API_BASE_URL}/api/v1/training/examiner/evaluations`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            student_roll_number: cleanRoll,
+            slot_id: activeSlot.id,
+            skillsets_observed: skills,
+            programming_rating: progRating,
+            data_science_rating: dsRating,
+            communication_rating: commRating,
+            is_placement_ready: isPlacementReady,
+            performing_exceptionally_good: performingExceptionallyGood,
+            remedial_tasks: tasks,
+            examiner_notes: examinerNotes.trim(),
+          }),
+        },
+      );
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        const detail =
+          typeof errorData.detail === "string"
+            ? errorData.detail
+            : "The server rejected the evaluation.";
+
+        setEvalBanner({
+          type: "ERR",
+          text: `Evaluation was not saved: ${detail}`,
+        });
+        return;
+      }
+
+      // Only update local state after backend confirmation.
+      const record: ExaminerEvaluationRecord = {
+        id: `EVAL-${Date.now()}`,
+        slotId: activeSlot.id,
+        studentRoll: cleanRoll,
+        examinerEmail: user.email,
+        skillsets: skills,
+        programmingRating: progRating,
+        dataScienceRating: dsRating,
+        communicationRating: commRating,
+        isPlacementReady,
+        performingExceptionallyGood,
+        remedialTasks: tasks,
+        notes: examinerNotes.trim(),
+        evaluatedAt: completedStamp,
+      };
+
+      const nextEvaluations = [
+        record,
+        ...evaluations.filter((ev) => ev.slotId !== activeSlot.id),
+      ];
+
+      const updatedSlots = oneOnOneSlots.map((slot) =>
+        slot.id === activeSlot.id
+          ? {
+              ...slot,
+              status: "COMPLETED" as const,
+              instructorFeedback:
+                examinerNotes.trim() ||
+                (isPlacementReady
+                  ? "Cleared 1-on-1 Viva with strong technical & communication readiness."
+                  : "Completed 1-on-1 Viva — please complete the assigned remedial tasks before re-evaluation."),
+              isPlacementReady,
+              programmingRating: progRating,
+              dataScienceRating: dsRating,
+              communicationRating: commRating,
+              remedialTasks: tasks,
+              completedAt: completedStamp,
+            }
+          : slot,
+      );
+
+      setEvaluations(nextEvaluations);
+      setOneOnOneSlots(updatedSlots);
+      setSelectedSlotIdForEval("");
+
+      try {
+        localStorage.setItem(
+          "iitm_os_examiner_evaluations_v1",
+          JSON.stringify(nextEvaluations),
+        );
+        localStorage.setItem(
+          "iitm_os_one_on_one_slots_v1",
+          JSON.stringify(updatedSlots),
+        );
+      } catch {}
+
+      // Preserve the existing generic sync for unrelated portal state.
+      // Do not send normalized evaluations or sessions through this endpoint.
+      const nextTrainingStages = isPlacementReady
+        ? trainingStages.map((s) =>
+            s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s,
+          )
+        : trainingStages;
+
+      if (isPlacementReady) {
+        setTrainingStages(nextTrainingStages);
+      }
+
+      try {
+        const syncRes = await apiFetch(
+          `${API_BASE_URL}/api/v1/portal-state/sync`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              studentRoll: slotRoll || resolveActiveStudentRoll(),
+              trainingStages: nextTrainingStages,
+              activitySubmissions,
+              helpdeskTickets,
+              snapshot: {
+                registrations,
+                jobs,
+                applications,
+                interviews,
+                offers,
+                questionBank,
+                auditLogs,
+                resumes,
+                marksheet,
+              },
+            }),
+          },
+        );
+
+        if (syncRes.ok) setDbSyncStatus("SYNCED");
+      } catch {
+        // The evaluation itself has already been saved successfully.
+      }
+
+      appendAudit(
+        user.email,
+        user.role,
+        "EXAMINER_INTERVIEW_EVALUATED",
+        `Prog ${progRating}/5 | DS ${dsRating}/5 | Comm ${commRating}/5 | Ready: ${
+          isPlacementReady ? "Yes" : "No"
+        } | Exceptional: ${performingExceptionallyGood ? "Yes" : "No"}`,
+        "SUCCESS",
+      );
+
+      setEvalBanner({
+        type: "OK",
+        text: `1-on-1 Viva Completed & Feedback Published for ${evaluatedStudentLabel} (${
+          isPlacementReady
+            ? "Placement Ready"
+            : "Not Ready — Remedial Tasks Assigned"
+        }).`,
+      });
+    } catch (error) {
+      setEvalBanner({
+        type: "ERR",
+        text:
+          error instanceof Error
+            ? `Evaluation submission failed: ${error.message}`
+            : "Evaluation submission failed. Please try again.",
+      });
+    }
   };
 
-  const ingestParsedSlotRows = (rawRows: Record<string, unknown>[], sourceLabel: string) => {
-    const normalizeKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const ingestParsedSlotRows = (
+    rawRows: Record<string, unknown>[],
+    sourceLabel: string,
+  ) => {
+    const normalizeKey = (k: string) =>
+      k.toLowerCase().replace(/[^a-z0-9]/g, "");
     const imported: OneOnOneSlotRecord[] = [];
 
     rawRows.forEach((row, idx) => {
@@ -3844,9 +4746,15 @@ export default function App() {
         mapped[normalizeKey(k)] = String(v ?? "").trim();
       });
 
-      const studentEmail = mapped["studentemail"] || mapped["email"] || mapped["mail"] || "";
+      const studentEmail =
+        mapped["studentemail"] || mapped["email"] || mapped["mail"] || "";
       const studentName = mapped["studentname"] || mapped["student"] || "";
-      let date = mapped["date"] || mapped["slotdate"] || mapped["vivadate"] || mapped["availabledate"] || "";
+      let date =
+        mapped["date"] ||
+        mapped["slotdate"] ||
+        mapped["vivadate"] ||
+        mapped["availabledate"] ||
+        "";
       if (/^\d+(\.\d+)?$/.test(date)) {
         const serial = Math.floor(Number(date));
         const utcDays = serial - 25569;
@@ -3864,21 +4772,37 @@ export default function App() {
         const dd = p2.padStart(2, "0");
         date = `${yyyy}-${mm}-${dd}`;
       }
-      const slotTime = mapped["slottime"] || mapped["timeslot"] || mapped["time"] || mapped["slot"] || "";
-      const instructor = mapped["instructor"] || mapped["examiner"] || mapped["examinername"] || mapped["name"] || mapped["mentor"] || mapped["panelist"] || "";
+      const slotTime =
+        mapped["slottime"] ||
+        mapped["timeslot"] ||
+        mapped["time"] ||
+        mapped["slot"] ||
+        "";
+      const instructor =
+        mapped["instructor"] ||
+        mapped["examiner"] ||
+        mapped["examinername"] ||
+        mapped["name"] ||
+        mapped["mentor"] ||
+        mapped["panelist"] ||
+        "";
       const domain = mapped["domain"] || mapped["track"] || "Data Science";
-      const instructorEmail = mapped["examineremail"] || mapped["instructoremail"] || "";
+      const instructorEmail =
+        mapped["examineremail"] || mapped["instructoremail"] || "";
 
       // Mode A: Examiner Availability row (no Student Email / Student Name) -> publish to Examiner Slot Pool (deduplicated)
       if (!studentEmail && !studentName) {
         if (!instructor || !date || !slotTime) return;
         setExaminerSlots((prev) => {
-          const cleanPrev = prev.filter((s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")));
+          const cleanPrev = prev.filter(
+            (s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")),
+          );
           const exists = cleanPrev.some(
             (s) =>
-              s.instructor.trim().toLowerCase() === instructor.trim().toLowerCase() &&
+              s.instructor.trim().toLowerCase() ===
+                instructor.trim().toLowerCase() &&
               s.date.trim() === date.trim() &&
-              s.slotTime.trim().toLowerCase() === slotTime.trim().toLowerCase()
+              s.slotTime.trim().toLowerCase() === slotTime.trim().toLowerCase(),
           );
           if (exists) return cleanPrev;
           return [
@@ -3901,6 +4825,7 @@ export default function App() {
           date,
           slotTime,
           instructor,
+          instructorEmail,
           status: "SCHEDULED",
         });
         return;
@@ -3910,16 +4835,21 @@ export default function App() {
       if (!date || !slotTime || !instructor) return;
       imported.push({
         id: `SLOT-${Date.now()}-${idx + 1}`,
-        studentEmail: studentEmail || `${studentName.toLowerCase().replace(/\s+/g, ".")}@ds.study.iitm.ac.in`,
+        studentEmail:
+          studentEmail ||
+          `${studentName.toLowerCase().replace(/\s+/g, ".")}@ds.study.iitm.ac.in`,
         studentName: studentName || studentEmail.split("@")[0],
         date,
         slotTime,
         instructor,
+        instructorEmail,
         status: "SCHEDULED",
       });
     });
 
-    const poolCount = imported.filter((r) => r.id.startsWith("__POOL__")).length;
+    const poolCount = imported.filter((r) =>
+      r.id.startsWith("__POOL__"),
+    ).length;
     const directAssigned = imported.filter((r) => !r.id.startsWith("__POOL__"));
 
     if (imported.length === 0) {
@@ -3944,10 +4874,14 @@ export default function App() {
         const existingIdx = updated.findIndex(
           (s) =>
             s.studentEmail.toLowerCase() === item.studentEmail.toLowerCase() &&
-            s.status === "SCHEDULED"
+            s.status === "SCHEDULED",
         );
         if (existingIdx >= 0) {
-          updated[existingIdx] = { ...updated[existingIdx], ...item, id: updated[existingIdx].id };
+          updated[existingIdx] = {
+            ...updated[existingIdx],
+            ...item,
+            id: updated[existingIdx].id,
+          };
         } else {
           updated.unshift(item);
         }
@@ -3965,19 +4899,24 @@ export default function App() {
         user.role,
         "ONE_ON_ONE_SLOTS_BULK_UPLOADED",
         `${imported.length} slot(s) imported via ${sourceLabel}`,
-        "SUCCESS"
+        "SUCCESS",
       );
     }
   };
 
-  const handleSpreadsheetSlotFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSpreadsheetSlotFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "", raw: false });
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+        firstSheet,
+        { defval: "", raw: false },
+      );
       ingestParsedSlotRows(rows, file.name);
     } catch {
       setSlotUploadAlert({
@@ -3995,7 +4934,10 @@ export default function App() {
     try {
       const wb = XLSX.read(slotPasteText.trim(), { type: "string" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+        defval: "",
+        raw: false,
+      });
       ingestParsedSlotRows(rows, "Pasted Spreadsheet Table");
       setSlotPasteText("");
     } catch {
@@ -4008,8 +4950,17 @@ export default function App() {
 
   const handleAddSingleSlot = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualSlotEmail.trim() || !manualSlotName.trim() || !manualSlotDate.trim() || !manualSlotTime.trim() || !manualSlotInstructor.trim()) {
-      setSlotUploadAlert({ type: "ERR", text: "Fill in all 5 fields (Email, Student Name, Date, Slot Time, Instructor)." });
+    if (
+      !manualSlotEmail.trim() ||
+      !manualSlotName.trim() ||
+      !manualSlotDate.trim() ||
+      !manualSlotTime.trim() ||
+      !manualSlotInstructor.trim()
+    ) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text: "Fill in all 5 fields (Email, Student Name, Date, Slot Time, Instructor).",
+      });
       return;
     }
     ingestParsedSlotRows(
@@ -4022,7 +4973,7 @@ export default function App() {
           Instructor: manualSlotInstructor.trim(),
         },
       ],
-      "Manual Slot Entry"
+      "Manual Slot Entry",
     );
     setManualSlotEmail("");
     setManualSlotName("");
@@ -4052,21 +5003,26 @@ export default function App() {
     const l1Max = l1Stages.reduce((acc, s) => acc + s.maxMarks, 0);
     const l1Obt = l1Stages.reduce((acc, s) => acc + s.obtainedMarks, 0);
     const l1Pct = l1Max ? (l1Obt / l1Max) * 100 : 0;
-    const l1StagesPassed = l1Stages.every((s) => s.obtainedMarks >= s.minRequired);
+    const l1StagesPassed = l1Stages.every(
+      (s) => s.obtainedMarks >= s.minRequired,
+    );
     const l1Passed = l1StagesPassed && l1Pct >= 80;
 
     const l2Stages = trainingStages.filter((s) => s.level === 2);
     const l2Max = l2Stages.reduce((acc, s) => acc + s.maxMarks, 0);
     const l2Obt = l2Stages.reduce((acc, s) => acc + s.obtainedMarks, 0);
     const l2Pct = l2Max ? (l2Obt / l2Max) * 100 : 0;
-    const l2StagesPassed = l2Stages.every((s) => s.obtainedMarks >= s.minRequired);
+    const l2StagesPassed = l2Stages.every(
+      (s) => s.obtainedMarks >= s.minRequired,
+    );
     const l2Passed = l2StagesPassed && l2Pct >= 60;
 
     const l3TechTest = trainingStages.find((s) => s.id === "L3-S1")!;
     const l3AiMock = trainingStages.find((s) => s.id === "L3-S2")!;
     const l3OneOnOne = trainingStages.find((s) => s.id === "L3-S3")!;
     const l3PreSessionPassed =
-      l3TechTest.obtainedMarks >= l3TechTest.minRequired && l3AiMock.statusText === "Hire";
+      l3TechTest.obtainedMarks >= l3TechTest.minRequired &&
+      l3AiMock.statusText === "Hire";
 
     // Filter valid activity submissions (within 1-year validity)
     const oneYearAgo = new Date();
@@ -4076,32 +5032,35 @@ export default function App() {
     const validSubmittedIds = new Set(
       activitySubmissions
         .filter((sub) => {
-          const subRoll = (sub.studentEmail || "").split("@")[0].trim().toUpperCase();
+          const subRoll = (sub.studentEmail || "")
+            .split("@")[0]
+            .trim()
+            .toUpperCase();
           return (
             subRoll === activeRollForPoints &&
             sub.reviewStatus === "APPROVED" &&
             new Date(sub.completedDate) >= oneYearAgo
           );
         })
-        .map((sub) => sub.activityId)
+        .map((sub) => sub.activityId),
     );
 
     const table1Points = ACTIVITY_CATALOG.filter(
-      (a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id)
+      (a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id),
     ).reduce((sum, a) => sum + a.points, 0);
 
     const table2Points = ACTIVITY_CATALOG.filter(
       (a) =>
         a.table === "TABLE_2" &&
         a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id)
+        validSubmittedIds.has(a.id),
     ).reduce((sum, a) => sum + a.points, 0);
 
     const table3Points = ACTIVITY_CATALOG.filter(
       (a) =>
         a.table === "TABLE_3" &&
         a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id)
+        validSubmittedIds.has(a.id),
     ).reduce((sum, a) => sum + a.points, 0);
 
     const requiredTotalPoints = studentApplyingTrack === "INTERNSHIP" ? 25 : 50;
@@ -4111,7 +5070,9 @@ export default function App() {
         : table1Points + table2Points + table3Points;
 
     const internshipPointsMet =
-      table1Points >= 10 && table2Points >= 15 && table1Points + table2Points >= 25;
+      table1Points >= 10 &&
+      table2Points >= 15 &&
+      table1Points + table2Points >= 25;
     const fullTimePointsMet =
       table1Points >= 10 &&
       table2Points >= 15 &&
@@ -4119,34 +5080,51 @@ export default function App() {
       table1Points + table2Points + table3Points >= 50;
 
     const meetsTableMinimums =
-      studentApplyingTrack === "INTERNSHIP" ? internshipPointsMet : fullTimePointsMet;
+      studentApplyingTrack === "INTERNSHIP"
+        ? internshipPointsMet
+        : fullTimePointsMet;
 
-    const matchingDomainTracks = tracks.filter((t) => t.domain === studentTargetDomain);
-    const internshipTrackObj = matchingDomainTracks.find((t) => t.track === "INTERNSHIP");
-    const fullTimeTrackObj = matchingDomainTracks.find((t) => t.track !== "INTERNSHIP");
+    const matchingDomainTracks = tracks.filter(
+      (t) => t.domain === studentTargetDomain,
+    );
+    const internshipTrackObj = matchingDomainTracks.find(
+      (t) => t.track === "INTERNSHIP",
+    );
+    const fullTimeTrackObj = matchingDomainTracks.find(
+      (t) => t.track !== "INTERNSHIP",
+    );
 
     const hasInternshipBadge = internshipTrackObj
-      ? badges.some((b) => b.courseCode === internshipTrackObj.code && b.scorePct >= 75)
+      ? badges.some(
+          (b) => b.courseCode === internshipTrackObj.code && b.scorePct >= 75,
+        )
       : false;
     const hasFullTimeBadge = fullTimeTrackObj
-      ? badges.some((b) => b.courseCode === fullTimeTrackObj.code && b.scorePct >= 75)
+      ? badges.some(
+          (b) => b.courseCode === fullTimeTrackObj.code && b.scorePct >= 75,
+        )
       : false;
 
     const domainTrackQuizPassed =
       studentApplyingTrack === "INTERNSHIP"
         ? hasInternshipBadge
         : studentApplyingTrack === "FULL_TIME"
-        ? hasFullTimeBadge
-        : hasInternshipBadge || hasFullTimeBadge;
+          ? hasFullTimeBadge
+          : hasInternshipBadge || hasFullTimeBadge;
 
-    const eligibleForOneOnOne = l1Passed && l2Passed && l3PreSessionPassed && meetsTableMinimums;
+    const eligibleForOneOnOne =
+      l1Passed && l2Passed && l3PreSessionPassed && meetsTableMinimums;
     const studentEval = evaluations.find(
-      (ev) => String(ev.studentRoll || "").trim().toUpperCase() === activeRollForPoints
+      (ev) =>
+        String(ev.studentRoll || "")
+          .trim()
+          .toUpperCase() === activeRollForPoints,
     );
     const oneOnOneCleared = studentEval
       ? Boolean(studentEval.isPlacementReady)
       : l3OneOnOne.statusText === "Yes";
-    const overallPlacementReady = eligibleForOneOnOne && domainTrackQuizPassed && oneOnOneCleared;
+    const overallPlacementReady =
+      eligibleForOneOnOne && domainTrackQuizPassed && oneOnOneCleared;
 
     return {
       l1Obt,
@@ -4176,7 +5154,7 @@ export default function App() {
     const parsedDrive = parseGoogleDriveLink(activityProofUrl);
     if (!parsedDrive.isValid) {
       setActivityAlert(
-        "Invalid Google Drive Link: Please upload your PDF or JPG to Google Drive (@ds.study.iitm.ac.in), enable 'Anyone with the link can view', and paste the drive.google.com share URL."
+        "Invalid Google Drive Link: Please upload your PDF or JPG to Google Drive (@ds.study.iitm.ac.in), enable 'Anyone with the link can view', and paste the drive.google.com share URL.",
       );
       return;
     }
@@ -4212,14 +5190,14 @@ export default function App() {
       user?.role || "STUDENT",
       "GDRIVE_EVIDENCE_SUBMITTED",
       `${item.title} -> Google Drive Link submitted for Training Coordinator review`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleCoordinatorReviewActivity = (
     submissionId: string,
     decision: "APPROVED" | "REJECTED",
-    note?: string
+    note?: string,
   ) => {
     setActivitySubmissions((prev) =>
       prev.map((sub) =>
@@ -4233,22 +5211,22 @@ export default function App() {
                   ? "Evidence verified by IIC Training Coordinator"
                   : "Evidence unclear or invalid — re-upload valid PDF/JPG"),
             }
-          : sub
-      )
+          : sub,
+      ),
     );
     appendAudit(
       user?.email || "coordinator@iitm.ac.in",
       "TRAINING_COORDINATOR",
       `ACTIVITY_${decision}`,
       `Submission ${submissionId} marked ${decision}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleCoordinatorUpdateStageScore = (
     stageId: string,
     newMarksOrOutcome: string,
-    incrementAttempt: boolean
+    incrementAttempt: boolean,
   ) => {
     setCoordFeedback(null);
     const stage = trainingStages.find((s) => s.id === stageId);
@@ -4284,8 +5262,8 @@ export default function App() {
                 attemptsUsed: nextAttempt,
                 statusText: parsed >= s.minRequired ? "PASSED" : "BELOW_CUTOFF",
               }
-            : s
-        )
+            : s,
+        ),
       );
       setCoordFeedback({
         type: "OK",
@@ -4296,7 +5274,7 @@ export default function App() {
         "TRAINING_COORDINATOR",
         "TRAINING_STAGE_UPDATED",
         `${coordTargetRoll} • ${stage.id}: ${parsed}/${stage.maxMarks} (Attempt ${nextAttempt}/2)`,
-        "SUCCESS"
+        "SUCCESS",
       );
     } else if (stage.evaluationType === "AI_MOCK") {
       const outcome = newMarksOrOutcome === "Hire" ? "Hire" : "No-Hire";
@@ -4308,8 +5286,8 @@ export default function App() {
                 attemptsUsed: nextAttempt,
                 statusText: outcome,
               }
-            : s
-        )
+            : s,
+        ),
       );
       setCoordFeedback({
         type: "OK",
@@ -4320,7 +5298,7 @@ export default function App() {
         "TRAINING_COORDINATOR",
         "AI_MOCK_OUTCOME_UPDATED",
         `${coordTargetRoll} • ${stage.id}: ${outcome} (Attempt ${nextAttempt}/2)`,
-        "SUCCESS"
+        "SUCCESS",
       );
     }
   };
@@ -4339,7 +5317,9 @@ export default function App() {
       `${coordTargetRoll},L3-S1,1,20`,
       `${coordTargetRoll},L3-S2,1,Hire`,
     ];
-    const blob = new Blob([[header, ...sampleRows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([[header, ...sampleRows].join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -4348,7 +5328,9 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleBatchTrainingCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBatchTrainingCsvUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     setCoordFeedback(null);
     const file = e.target.files?.[0];
     if (!file) return;
@@ -4362,18 +5344,26 @@ export default function App() {
         .filter(Boolean);
 
       if (lines.length < 2) {
-        setCoordFeedback({ type: "ERR", text: "CSV file is empty. Include header and at least one score row." });
+        setCoordFeedback({
+          type: "ERR",
+          text: "CSV file is empty. Include header and at least one score row.",
+        });
         return;
       }
 
-      const updatesByRoll = new Map<string, Map<string, { attemptNo: number; rawVal: string }>>();
+      const updatesByRoll = new Map<
+        string,
+        Map<string, { attemptNo: number; rawVal: string }>
+      >();
       const errors: string[] = [];
       let appliedCount = 0;
 
       for (let i = 1; i < lines.length; i++) {
         const cols = lines[i].split(",").map((c) => c.trim());
         if (cols.length < 4) {
-          errors.push(`Row ${i + 1}: Expected 4 columns (roll_no,stage_id,attempt_no,score_or_outcome).`);
+          errors.push(
+            `Row ${i + 1}: Expected 4 columns (roll_no,stage_id,attempt_no,score_or_outcome).`,
+          );
           continue;
         }
         const [rawRoll, stageId, attemptStr, rawVal] = cols;
@@ -4382,20 +5372,28 @@ export default function App() {
           errors.push(`Row ${i + 1}: Missing roll_no.`);
           continue;
         }
-        const stage = INITIAL_TRAINING_STAGES.find((s) => s.id === stageId.toUpperCase());
+        const stage = INITIAL_TRAINING_STAGES.find(
+          (s) => s.id === stageId.toUpperCase(),
+        );
         if (!stage || stage.evaluationType === "ONE_ON_ONE") {
-          errors.push(`Row ${i + 1}: Unknown or Examiner-only stage '${stageId}'.`);
+          errors.push(
+            `Row ${i + 1}: Unknown or Examiner-only stage '${stageId}'.`,
+          );
           continue;
         }
         const attemptNo = Number(attemptStr);
         if (![1, 2].includes(attemptNo)) {
-          errors.push(`Row ${i + 1} (${rollNo}): Attempt ${attemptStr} violates max 2 attempts rule.`);
+          errors.push(
+            `Row ${i + 1} (${rollNo}): Attempt ${attemptStr} violates max 2 attempts rule.`,
+          );
           continue;
         }
         if (stage.evaluationType === "MARKS") {
           const score = Number(rawVal);
           if (Number.isNaN(score) || score < 0 || score > stage.maxMarks) {
-            errors.push(`Row ${i + 1} (${stage.id}): Score '${rawVal}' out of range 0-${stage.maxMarks}.`);
+            errors.push(
+              `Row ${i + 1} (${stage.id}): Score '${rawVal}' out of range 0-${stage.maxMarks}.`,
+            );
             continue;
           }
         }
@@ -4408,7 +5406,7 @@ export default function App() {
 
       const applyStageUpdates = (
         baseStages: TrainingStageScore[],
-        stageMap: Map<string, { attemptNo: number; rawVal: string }>
+        stageMap: Map<string, { attemptNo: number; rawVal: string }>,
       ): TrainingStageScore[] =>
         baseStages.map((st) => {
           const upd = stageMap.get(st.id);
@@ -4422,7 +5420,8 @@ export default function App() {
               statusText: score >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
             };
           }
-          const outcome = upd.rawVal.toLowerCase() === "hire" ? "Hire" : "No-Hire";
+          const outcome =
+            upd.rawVal.toLowerCase() === "hire" ? "Hire" : "No-Hire";
           return {
             ...st,
             attemptsUsed: upd.attemptNo,
@@ -4434,12 +5433,13 @@ export default function App() {
       const persistedRolls: string[] = [];
       for (const [rollNo, stageMap] of updatesByRoll.entries()) {
         try {
-          const bootRes = await fetch(
-            `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(rollNo)}&scope_student_only=true`
+          const bootRes = await apiFetch(
+            `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(rollNo)}&scope_student_only=true`,
           );
           const bootData = bootRes.ok ? await bootRes.json() : {};
           const existingStages: TrainingStageScore[] =
-            Array.isArray(bootData.trainingStages) && bootData.trainingStages.length > 0
+            Array.isArray(bootData.trainingStages) &&
+            bootData.trainingStages.length > 0
               ? bootData.trainingStages
               : INITIAL_TRAINING_STAGES;
           const mergedStages = applyStageUpdates(existingStages, stageMap);
@@ -4448,17 +5448,22 @@ export default function App() {
             setTrainingStages(mergedStages);
           }
 
-          const syncRes = await fetch(`${API_BASE_URL}/api/v1/portal-state/sync`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              studentRoll: rollNo,
-              trainingStages: mergedStages,
-            }),
-          });
+          const syncRes = await apiFetch(
+            `${API_BASE_URL}/api/v1/portal-state/sync`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                studentRoll: rollNo,
+                trainingStages: mergedStages,
+              }),
+            },
+          );
           if (!syncRes.ok) {
             const errTxt = await syncRes.text();
-            errors.push(`Roll ${rollNo}: Backend sync failed (${syncRes.status} ${errTxt})`);
+            errors.push(
+              `Roll ${rollNo}: Backend sync failed (${syncRes.status} ${errTxt})`,
+            );
           } else {
             persistedRolls.push(rollNo);
           }
@@ -4473,7 +5478,10 @@ export default function App() {
       setTrainingStagesByRoll((prev) => {
         const next = { ...prev };
         for (const [rNo, sMap] of updatesByRoll.entries()) {
-          const base = Array.isArray(next[rNo]) && next[rNo].length > 0 ? next[rNo] : INITIAL_TRAINING_STAGES;
+          const base =
+            Array.isArray(next[rNo]) && next[rNo].length > 0
+              ? next[rNo]
+              : INITIAL_TRAINING_STAGES;
           next[rNo] = applyStageUpdates(base, sMap);
         }
         return next;
@@ -4489,7 +5497,7 @@ export default function App() {
         "TRAINING_COORDINATOR",
         "BATCH_TRAINING_CSV_UPLOADED",
         `Applied ${appliedCount} stage updates across ${updatesByRoll.size} student(s) (${errors.length} rejected)`,
-        appliedCount > 0 ? "SUCCESS" : "BLOCKED"
+        appliedCount > 0 ? "SUCCESS" : "BLOCKED",
       );
 
       if (appliedCount > 0) {
@@ -4516,12 +5524,16 @@ export default function App() {
         if (st.attemptsUsed >= st.maxAttempts) return st;
         const nextAttempt = st.attemptsUsed + 1;
         if (st.evaluationType === "MARKS") {
-          const improvedScore = Math.min(st.maxMarks, Math.max(st.minRequired + 1, st.obtainedMarks + 2));
+          const improvedScore = Math.min(
+            st.maxMarks,
+            Math.max(st.minRequired + 1, st.obtainedMarks + 2),
+          );
           return {
             ...st,
             attemptsUsed: nextAttempt,
             obtainedMarks: improvedScore,
-            statusText: improvedScore >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
+            statusText:
+              improvedScore >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
           };
         }
         return {
@@ -4529,7 +5541,7 @@ export default function App() {
           attemptsUsed: nextAttempt,
           statusText: "Hire",
         };
-      })
+      }),
     );
   };
 
@@ -4537,18 +5549,24 @@ export default function App() {
     const progress = computeTrainingAndActivityProgress();
     if (!progress.eligibleForOneOnOne) {
       setActivityAlert(
-        `1-on-1 Session Blocked: Requires Level 1 (80%), Level 2 (60%), Level 3 Test + AI Mock Hire, and minimum ${progress.requiredTotalPoints} Activity Points (${progress.earnedPointsForTrack}/${progress.requiredTotalPoints} earned).`
+        `1-on-1 Session Blocked: Requires Level 1 (80%), Level 2 (60%), Level 3 Test + AI Mock Hire, and minimum ${progress.requiredTotalPoints} Activity Points (${progress.earnedPointsForTrack}/${progress.requiredTotalPoints} earned).`,
       );
       return;
     }
     setTrainingStages((prev) =>
-      prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s))
+      prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s)),
     );
-    const targetRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email) || "22F3001234";
+    const targetRoll =
+      normalizeStudentRoll(resolveActiveStudentRoll() || user?.email) ||
+      "22F3001234";
     setEvaluations((prev) => {
-      const idx = prev.findIndex((e) => normalizeStudentRoll(e.studentRoll) === targetRoll);
+      const idx = prev.findIndex(
+        (e) => normalizeStudentRoll(e.studentRoll) === targetRoll,
+      );
       if (idx >= 0) {
-        return prev.map((e, i) => (i === idx ? { ...e, isPlacementReady: true } : e));
+        return prev.map((e, i) =>
+          i === idx ? { ...e, isPlacementReady: true } : e,
+        );
       }
       return [
         {
@@ -4563,7 +5581,9 @@ export default function App() {
           performingExceptionallyGood: false,
           remedialTasks: [],
           notes: "Cleared 1-on-1 Examiner Readiness Viva.",
-          evaluatedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }),
+          evaluatedAt: new Date().toLocaleTimeString("en-IN", {
+            hour12: false,
+          }),
         },
         ...prev,
       ];
@@ -4573,12 +5593,14 @@ export default function App() {
       "EXAMINER",
       "ONE_ON_ONE_READINESS_APPROVED",
       `1-on-1 Session Readiness = Yes (${progress.earnedPointsForTrack} Activity Pts)`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const getActiveStudentBadges = (): SkillBadgeItem[] => {
-    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email);
+    const activeRoll = normalizeStudentRoll(
+      resolveActiveStudentRoll() || user?.email,
+    );
     if (!activeRoll) return badges;
     return badges.filter((b) => {
       const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
@@ -4586,13 +5608,21 @@ export default function App() {
     });
   };
 
-  const getActiveStudentEvaluation = (): ExaminerEvaluationRecord | undefined => {
-    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user?.email);
+  const getActiveStudentEvaluation = ():
+    | ExaminerEvaluationRecord
+    | undefined => {
+    const activeRoll = normalizeStudentRoll(
+      resolveActiveStudentRoll() || user?.email,
+    );
     if (!activeRoll) return undefined;
-    return evaluations.find((ev) => normalizeStudentRoll(ev.studentRoll) === activeRoll);
+    return evaluations.find(
+      (ev) => normalizeStudentRoll(ev.studentRoll) === activeRoll,
+    );
   };
 
-  const evaluateEligibilityForDrive = (job: JobDriveItem): { eligible: boolean; reasons: string[] } =>
+  const evaluateEligibilityForDrive = (
+    job: JobDriveItem,
+  ): { eligible: boolean; reasons: string[] } =>
     evaluateDriveEligibility(job, {
       cgpa: parseFloat(cgpaInput) || 0,
       activeBacklogs,
@@ -4606,12 +5636,19 @@ export default function App() {
 
   const handleApplyToDrive = (job: JobDriveItem) => {
     if (!user) return;
-    const activeRoll = normalizeStudentRoll(resolveActiveStudentRoll() || user.email);
+    const activeRoll = normalizeStudentRoll(
+      resolveActiveStudentRoll() || user.email,
+    );
     const alreadyAppliedForStudent = applications.some(
-      (a) => a.jobId === job.id && normalizeStudentRoll(a.studentRoll) === activeRoll
+      (a) =>
+        a.jobId === job.id &&
+        normalizeStudentRoll(a.studentRoll) === activeRoll,
     );
     if (alreadyAppliedForStudent) {
-      setJobAlert({ type: "ERR", text: `You have already applied to ${job.companyName} (${job.jobCode}).` });
+      setJobAlert({
+        type: "ERR",
+        text: `You have already applied to ${job.companyName} (${job.jobCode}).`,
+      });
       return;
     }
 
@@ -4626,7 +5663,7 @@ export default function App() {
         user.role,
         "APPLICATION_ELIGIBILITY_BLOCKED",
         `${job.jobCode} • ${elig.reasons.join(" | ")}`,
-        "BLOCKED"
+        "BLOCKED",
       );
       return;
     }
@@ -4634,7 +5671,10 @@ export default function App() {
     const chosenResume =
       resumes.find((r) => r.id === selectedResumeIdForApply) || resumes[0];
     if (!chosenResume) {
-      setJobAlert({ type: "ERR", text: "Upload at least one PDF resume in your vault before applying." });
+      setJobAlert({
+        type: "ERR",
+        text: "Upload at least one PDF resume in your vault before applying.",
+      });
       return;
     }
 
@@ -4650,7 +5690,8 @@ export default function App() {
       studentCgpa: (parseFloat(cgpaInput) || 0).toFixed(2),
       resumeTitle: chosenResume.title,
       status: "APPLIED",
-      appliedAt: new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
+      appliedAt:
+        new Date().toLocaleTimeString("en-IN", { hour12: false }) + " IST",
     };
 
     setApplications((prev) => [newApp, ...prev]);
@@ -4663,15 +5704,21 @@ export default function App() {
       user.role,
       "JOB_APPLICATION_SUBMITTED",
       `${job.jobCode} (${job.companyName}) • Resume: ${chosenResume.title}`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
   const handleJdPdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      setJobAlert({ type: "ERR", text: "Only PDF files (.pdf) are supported for JD upload." });
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      setJobAlert({
+        type: "ERR",
+        text: "Only PDF files (.pdf) are supported for JD upload.",
+      });
       e.target.value = "";
       return;
     }
@@ -4700,7 +5747,10 @@ export default function App() {
     if (!user) return;
     const code = newJobCode.trim().toUpperCase();
     if (!code || !newCompany.trim() || !newJobTitle.trim()) {
-      setJobAlert({ type: "ERR", text: "Job Code, Company Name, and Title are required." });
+      setJobAlert({
+        type: "ERR",
+        text: "Job Code, Company Name, and Title are required.",
+      });
       return;
     }
     if (!newJobDomain) {
@@ -4712,7 +5762,10 @@ export default function App() {
     }
     const minCg = parseFloat(newMinCgpa);
     if (isNaN(minCg) || minCg < 0 || minCg > 10) {
-      setJobAlert({ type: "ERR", text: "Minimum CGPA must be between 0.00 and 10.00." });
+      setJobAlert({
+        type: "ERR",
+        text: "Minimum CGPA must be between 0.00 and 10.00.",
+      });
       return;
     }
 
@@ -4731,7 +5784,8 @@ export default function App() {
     const parsedOpenings = Math.max(1, parseInt(newOpeningsCount, 10) || 1);
     const parsedBacklogs = Math.max(0, parseInt(newMaxBacklogs, 10) || 0);
     const summaryExcerpt = newJdText.trim()
-      ? newJdText.trim().slice(0, 170) + (newJdText.trim().length > 170 ? "..." : "")
+      ? newJdText.trim().slice(0, 170) +
+        (newJdText.trim().length > 170 ? "..." : "")
       : `Official PDF Job Description attached (${newJdPdfName || "JD.pdf"}). Click View Full JD for complete role details.`;
 
     const created: JobDriveItem = {
@@ -4746,7 +5800,9 @@ export default function App() {
       compensation: newCompensation.trim() || "Competitive",
       openingsCount: parsedOpenings,
       applicationDeadline: newApplicationDeadline || "2026-12-31",
-      selectionRounds: newSelectionRounds.trim() || "Resume Shortlist → Technical Interview → HR",
+      selectionRounds:
+        newSelectionRounds.trim() ||
+        "Resume Shortlist → Technical Interview → HR",
       description: summaryExcerpt,
       jdText: newJdText.trim() || undefined,
       jdPdfName: newJdPdfName || undefined,
@@ -4755,7 +5811,8 @@ export default function App() {
       postedAt: new Date().toLocaleDateString("en-IN"),
       minCgpa: minCg,
       maxBacklogs: parsedBacklogs,
-      allowedLevels: newRoleType === "INTERNSHIP" ? ["DIPLOMA", "BSC", "BS"] : ["BSC", "BS"],
+      allowedLevels:
+        newRoleType === "INTERNSHIP" ? ["DIPLOMA", "BSC", "BS"] : ["BSC", "BS"],
       requireExaminerReady: newRequireReady,
       requiredSkillTags: parsedSkills,
     };
@@ -4778,11 +5835,14 @@ export default function App() {
       user.role,
       "JOB_POSTING_CREATED",
       `${created.jobCode} (${created.companyName} • Min CGPA ${created.minCgpa.toFixed(2)})`,
-      "SUCCESS"
+      "SUCCESS",
     );
   };
 
-  const handleUpdateApplicationStatus = (appId: string, nextStatus: AppStatusOption) => {
+  const handleUpdateApplicationStatus = (
+    appId: string,
+    nextStatus: AppStatusOption,
+  ) => {
     if (!user) return;
     let targetApp: JobApplicationRecord | undefined;
     setApplications((prev) =>
@@ -4790,10 +5850,14 @@ export default function App() {
         if (a.id !== appId) return a;
         targetApp = { ...a, status: nextStatus };
         return targetApp;
-      })
+      }),
     );
 
-    if (targetApp && nextStatus === "OFFER_ACCEPTED" && targetApp.roleType === "FULL_TIME") {
+    if (
+      targetApp &&
+      nextStatus === "OFFER_ACCEPTED" &&
+      targetApp.roleType === "FULL_TIME"
+    ) {
       setIsPlaced(true);
     }
 
@@ -4807,21 +5871,63 @@ export default function App() {
             ? " [BRULE-21 Placement Lock Activated]"
             : ""
         }`,
-        "SUCCESS"
+        "SUCCESS",
       );
     }
   };
 
   if (!user) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">Loading IITM Placement Portal...</div>}>
-        <AuthOnboardingPortal ctx={{ authError, authMode, authNotice, eligibilityVerdict, email, examinerDraft, handleConfirmPaymentAndEnterDashboard, handleLogin, handleRegister, handleStudentRegistrationSubmit, onboardingStep, password, paymentProcessing, recruiterDraft, regFullName, regOrgOrDept, resetNonStudentDrafts, resetStudentDraft, selectedRole, setAuthError, setAuthMode, setAuthNotice, setEligibilityVerdict, setEmail, setExaminerDraft, setOnboardingStep, setPassword, setRecruiterDraft, setRegFullName, setRegOrgOrDept, setSelectedRole, setStudentDraft, studentDraft }} />
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
+            Loading IITM Placement Portal...
+          </div>
+        }
+      >
+        <AuthOnboardingPortal
+          ctx={{
+            authError,
+            authMode,
+            authNotice,
+            eligibilityVerdict,
+            email,
+            examinerDraft,
+            handleConfirmPaymentAndEnterDashboard,
+            handleLogin,
+            handleRegister,
+            handleStudentRegistrationSubmit,
+            onboardingStep,
+            password,
+            paymentProcessing,
+            recruiterDraft,
+            regFullName,
+            regOrgOrDept,
+            resetNonStudentDrafts,
+            resetStudentDraft,
+            selectedRole,
+            setAuthError,
+            setAuthMode,
+            setAuthNotice,
+            setEligibilityVerdict,
+            setEmail,
+            setExaminerDraft,
+            setOnboardingStep,
+            setPassword,
+            setRecruiterDraft,
+            setRegFullName,
+            setRegOrgOrDept,
+            setSelectedRole,
+            setStudentDraft,
+            studentDraft,
+          }}
+        />
       </Suspense>
     );
   }
 
   const activePoolSize = questionBank.filter(
-    (q) => q.domain === activeTrack.domain && q.track === activeTrack.track
+    (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
   ).length;
 
   return (
@@ -4834,9 +5940,16 @@ export default function App() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-sm">IITM Career & Placement OS</span>
+                <span className="font-bold text-white text-sm">
+                  IITM Career & Placement OS
+                </span>
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                  Inc 1 • Inc 2 • Inc 3 Live • {dbSyncStatus === "SYNCED" ? "PostgreSQL Synced" : dbSyncStatus === "SYNCING" ? "Syncing DB..." : "Local Mode"}
+                  Inc 1 • Inc 2 • Inc 3 Live •{" "}
+                  {dbSyncStatus === "SYNCED"
+                    ? "PostgreSQL Synced"
+                    : dbSyncStatus === "SYNCING"
+                      ? "Syncing DB..."
+                      : "Local Mode"}
                 </span>
                 {isPlaced && (
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
@@ -4863,7 +5976,9 @@ export default function App() {
             <button
               onClick={() => {
                 if (authToken) {
-                  void apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+                  void apiFetch("/api/v1/auth/logout", {
+                    method: "POST",
+                  }).catch(() => undefined);
                 }
                 clearAccessToken();
                 setAuthToken(null);
@@ -4871,7 +5986,12 @@ export default function App() {
                 setDbHydrated(false);
                 setResumes([]);
                 setMarksheet(null);
-                setRecruiterCandidateDossier({ loading: false, error: null, data: null, inlineDoc: null });
+                setRecruiterCandidateDossier({
+                  loading: false,
+                  error: null,
+                  data: null,
+                  inlineDoc: null,
+                });
                 setPassword("");
                 setUser(null);
               }}
@@ -4927,7 +6047,16 @@ export default function App() {
                 }`}
               >
                 <Briefcase className="w-3.5 h-3.5" />
-                Opportunities ({jobs.filter((j) => j.domain === studentTargetDomain && (studentApplyingTrack === "BOTH" || j.roleType === studentApplyingTrack)).length} Open • {applications.length} Applied)
+                Opportunities (
+                {
+                  jobs.filter(
+                    (j) =>
+                      j.domain === studentTargetDomain &&
+                      (studentApplyingTrack === "BOTH" ||
+                        j.roleType === studentApplyingTrack),
+                  ).length
+                }{" "}
+                Open • {applications.length} Applied)
               </button>
             </>
           ) : user.role === "TRAINING_COORDINATOR" ? (
@@ -4942,7 +6071,12 @@ export default function App() {
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Activity Evidence Verification & 3-Level Progress (
-                {activitySubmissions.filter((s) => s.reviewStatus === "PENDING_COORDINATOR").length} Pending)
+                {
+                  activitySubmissions.filter(
+                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
+                  ).length
+                }{" "}
+                Pending)
               </button>
 
               <button
@@ -4999,21 +6133,28 @@ export default function App() {
                     return `Job Drives & Candidate Shortlisting (${jobs.length} Drives • ${applications.length} ${applications.length === 1 ? "Applicant" : "Applicants"})`;
                   }
                   const matchedReg = registrations.find(
-                    (r) => r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER"
+                    (r) =>
+                      r.email.toLowerCase() === user.email.toLowerCase() &&
+                      r.role === "RECRUITER",
                   );
                   const myCo = (
                     matchedReg?.recruiterProfileDetails?.companyName ||
                     matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
                     newCompany ||
                     ""
-                  ).trim().toLowerCase();
+                  )
+                    .trim()
+                    .toLowerCase();
                   const myJobs = jobs.filter(
                     (j) =>
-                      j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
-                      (myCo && j.companyName.toLowerCase().includes(myCo))
+                      j.postedByEmail?.toLowerCase() ===
+                        user.email.toLowerCase() ||
+                      (myCo && j.companyName.toLowerCase().includes(myCo)),
                   );
                   const myJobIds = new Set(myJobs.map((j) => j.id));
-                  const myAppsCount = applications.filter((a) => myJobIds.has(a.jobId)).length;
+                  const myAppsCount = applications.filter((a) =>
+                    myJobIds.has(a.jobId),
+                  ).length;
                   return `Job Drives & Candidate Shortlisting (${myJobs.length} ${myJobs.length === 1 ? "Drive" : "Drives"} • ${myAppsCount} ${myAppsCount === 1 ? "Applicant" : "Applicants"})`;
                 })()}
               </button>
@@ -5032,16 +6173,24 @@ export default function App() {
                     return `Interviews & Offer Rollout (${interviews.length + offers.length})`;
                   }
                   const matchedReg = registrations.find(
-                    (r) => r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER"
+                    (r) =>
+                      r.email.toLowerCase() === user.email.toLowerCase() &&
+                      r.role === "RECRUITER",
                   );
                   const myCo = (
                     matchedReg?.recruiterProfileDetails?.companyName ||
                     matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
                     newCompany ||
                     ""
-                  ).trim().toLowerCase();
-                  const myIvCount = interviews.filter((iv) => myCo && iv.companyName.toLowerCase().includes(myCo)).length;
-                  const myOfferCount = offers.filter((o) => myCo && o.companyName.toLowerCase().includes(myCo)).length;
+                  )
+                    .trim()
+                    .toLowerCase();
+                  const myIvCount = interviews.filter(
+                    (iv) => myCo && iv.companyName.toLowerCase().includes(myCo),
+                  ).length;
+                  const myOfferCount = offers.filter(
+                    (o) => myCo && o.companyName.toLowerCase().includes(myCo),
+                  ).length;
                   return `Interviews & Offer Rollout (${myIvCount + myOfferCount})`;
                 })()}
               </button>
@@ -5057,7 +6206,10 @@ export default function App() {
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Executive Command, CRUD &amp; Exports ({registrations.length} Users)
+                Executive Command, CRUD &amp; Exports ({
+                  registrations.length
+                }{" "}
+                Users)
               </button>
 
               <button
@@ -5070,7 +6222,12 @@ export default function App() {
               >
                 <Award className="w-3.5 h-3.5" />
                 Examiner Viva &amp; 3-Level Operations (
-                {activitySubmissions.filter((s) => s.reviewStatus === "PENDING_COORDINATOR").length} Pending)
+                {
+                  activitySubmissions.filter(
+                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
+                  ).length
+                }{" "}
+                Pending)
               </button>
 
               <button
@@ -5094,7 +6251,8 @@ export default function App() {
                 }`}
               >
                 <Briefcase className="w-3.5 h-3.5" />
-                All Job Drives &amp; Shortlisting ({jobs.length} Drives • {applications.length} Apps)
+                All Job Drives &amp; Shortlisting ({jobs.length} Drives •{" "}
+                {applications.length} Apps)
               </button>
 
               <button
@@ -5106,7 +6264,8 @@ export default function App() {
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
-                Interviews, Offers &amp; Analytics ({interviews.length + offers.length})
+                Interviews, Offers &amp; Analytics (
+                {interviews.length + offers.length})
               </button>
             </>
           )}
@@ -5120,47 +6279,418 @@ export default function App() {
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
-            Helpdesk &amp; Support ({helpdeskTickets.filter((t) => t.status !== "RESOLVED" && t.status !== "CLOSED").length} Open)
+            Helpdesk &amp; Support (
+            {
+              helpdeskTickets.filter(
+                (t) => t.status !== "RESOLVED" && t.status !== "CLOSED",
+              ).length
+            }{" "}
+            Open)
           </button>
         </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8">
-          {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Company Profile...</div>}>
-              <RecruiterCompanyPortal ctx={{ user, registrations, setRegistrations, editingRecruiterProfile, setEditingRecruiterProfile, recruiterEditDraft, setRecruiterEditDraft, setActiveTab, appendAudit }} />
-            </Suspense>
-          )}
-
-          {(activeTab === "RECRUITMENT" || activeTab === "RECRUITER_DRIVES") && (
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Recruitment & Drives...</div>}>
-              <RecruitmentPortal ctx={{ activeBacklogs, activeJdModalJob, applications, cgpaInput, evaluateEligibilityForDrive, fullName, getActiveStudentBadges, getActiveStudentEvaluation, handleApplyToDrive, handleCreateNewDrive, handleJdPdfUpload, handleOpenRecruiterCandidateDossier, handleUpdateApplicationStatus, interviews, isPlacementReady, jobAlert, jobs, newApplicationDeadline, newCompany, newCompensation, newJdPdfName, newJdText, newJobCode, newJobDomain, newJobTitle, newLocation, newMaxBacklogs, newMinCgpa, newOpeningsCount, newRequireReady, newRequiredSkillsInput, newRoleType, newSelectionRounds, newWorkMode, offers, opportunityDomainFilter, opportunitySearchQuery, opportunityTrackFilter, programLevel, recruiterShowAllDrives, recruiterWorkspaceView, registrations, resolveActiveStudentRoll, resumes, selectedResumeIdForApply, setActiveJdModalJob, setActiveTab, setJobAlert, setNewApplicationDeadline, setNewCompany, setNewCompensation, setNewJdPdfDataUrl, setNewJdPdfName, setNewJdText, setNewJobCode, setNewJobDomain, setNewJobTitle, setNewLocation, setNewMaxBacklogs, setNewMinCgpa, setNewOpeningsCount, setNewRequireReady, setNewRequiredSkillsInput, setNewRoleType, setNewSelectionRounds, setNewWorkMode, setOpportunityDomainFilter, setOpportunitySearchQuery, setOpportunityTrackFilter, setRecruiterWorkspaceView, setSelectedResumeIdForApply, studentApplyingTrack, studentTargetDomain, user }} />
-            </Suspense>
-          )}
-
-          {activeTab === "IDENTITY" && (
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Student Identity & Dossier...</div>}>
-              <IdentityPortal ctx={{ activeBacklogs, category, cgpaInput, currentCtc, degreeType, fullName, gender, githubUsername, handleAddResume, handleDeleteResume, handleSaveHandles, handleSaveRegistration, handleUploadMarksheet, handlesSavedBanner, isWorkingProf, kaggleUsername, linkedinId, marksheet, marksheetAlert, marksheetDriveUrl, mobileNumber, newResumeDriveUrl, newResumeTitle, newTarget, personalEmail, presentCompany, programLevel, regAlert, resolveStudentRegMeta, resumes, setActiveBacklogs, setCategory, setCgpaInput, setCurrentCtc, setDegreeType, setDriveDocPreview, setFullName, setGender, setGithubUsername, setHandlesSavedBanner, setIsWorkingProf, setKaggleUsername, setLinkedinId, setMarksheetDriveUrl, setMobileNumber, setNewResumeDriveUrl, setNewResumeTitle, setNewTarget, setPersonalEmail, setPresentCompany, setProgramLevel, setStateName, setWorkDomain, setWorkLocation, setYearsExp, stateName, studentApplyingTrack, studentTargetDomain, user, vaultAlert, workDomain, workLocation, yearsExp }} />
-            </Suspense>
-          )}
-
-        {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
-          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Training & Vetting Workspace...</div>}>
-            <TrainingAndVettingPortal ctx={{ questionBanksOnly: activeTab === "QUESTION_BANKS", activePoolSize, activeTrack, examinerSlots, setExaminerSlots, registrations, ingestParsedSlotRows, activityAlert, activityCompletedDate, activityProofUrl, activitySubmissions, badges, bulkImporting, bulkQDomain, bulkQMode, bulkQStatus, bulkQTrack, bulkSheetUrl, commRating, computeTrainingAndActivityProgress, coordCsvInputRef, coordFeedback, coordTargetRoll, drawnQuestions, dsRating, evalBanner, evalSkillsets, evaluations, examinerNotes, examinerSlotScope, formatTimer, handleAddQuestionToBank, handleCreateQuestionDirect, handleUpdateQuestionInBank, handleDeleteQuestionFromBank, handleDownloadQuestionBankCsv, handleAddSingleSlot, handleAttemptTrainingStage, handleBatchTrainingCsvUpload, handleCoordinatorReviewActivity, handleCoordinatorUpdateStageScore, handleDownloadSampleQuestionCsv, handleDownloadSampleSlotsCsv, handleDownloadSampleTrainingCsv, handleDownloadFullTrainingReportCsv,
-                handleDownloadExaminerVivaReportCsv,
-                handleDownloadRecruiterDrivesReportCsv,
-                handleDownloadMasterAllDataCsv, trainingStagesByRoll, handleLogActivityPoint, handlePasteSlotRowsSubmit, handleQuestionBankFileUpload, handleQuestionBankSheetUrlImport, handleSaveExaminerEvaluation, handleSimulateOneOnOneSignoff, handleSpreadsheetSlotFileUpload, handleStartRandomQuiz, handleSubmitQuiz, isPlacementReady, isQuizActive, manualSlotDate, manualSlotEmail, manualSlotInstructor, manualSlotName, manualSlotTime, marksheet, oneOnOneSlots, performingExceptionallyGood, progRating, qbBanner, qbCorrectIdx, qbDomain, qbOpt0, qbOpt1, qbOpt2, qbOpt3, qbPrompt, qbTrack, questionBank, quizAnswers, quizBanner, remedialTasksText, resolveActiveStudentRoll, resumes, secondsLeft, selectedActivityToLog, selectedSlotIdForEval, setActiveTrackId, setActivityCompletedDate, setActivityProofUrl, setBulkQDomain, setBulkQMode, setBulkQStatus, setBulkQTrack, setBulkSheetUrl, setCommRating, setCoordTargetRoll, setDrawnQuestions, setDriveDocPreview, setDsRating, setEvalSkillsets, setExaminerNotes, setExaminerSlotScope, setIsPlacementReady, setManualSlotDate, setManualSlotEmail, setManualSlotInstructor, setManualSlotName, setManualSlotTime, setPerformingExceptionallyGood, setPreviewSubmission, setProgRating, setQbCorrectIdx, setQbDomain, setQbOpt0, setQbOpt1, setQbOpt2, setQbOpt3, setQbPrompt, setQbTrack, setQuizAnswers, setQuizBanner, setRemedialTasksText, setSelectedActivityToLog, setSelectedSlotIdForEval, setSlotPasteText, setSlotProgressFilter, setSlotUploadAlert, slotPasteText, slotProgressFilter, slotUploadAlert, studentApplyingTrack, studentTargetDomain, toggleModuleComplete, tracks, trainingStages, user }} />
+        {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Company Profile...
+              </div>
+            }
+          >
+            <RecruiterCompanyPortal
+              ctx={{
+                user,
+                registrations,
+                setRegistrations,
+                editingRecruiterProfile,
+                setEditingRecruiterProfile,
+                recruiterEditDraft,
+                setRecruiterEditDraft,
+                setActiveTab,
+                appendAudit,
+              }}
+            />
           </Suspense>
         )}
 
-          {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Interviews & Offers...</div>}>
-              <PlacementOffersPortal ctx={{ user, registrations, newCompany, jobs, applications, interviews, offers, placementAlert, setPlacementAlert, handleRespondToOffer, handleUpdateInterviewStatus, handleIssueOfferLetter, ofrAppId, setOfrAppId, ofrCtcLpa, setOfrCtcLpa, ofrJoiningDate, setOfrJoiningDate, ofrExpiresAt, setOfrExpiresAt, handleScheduleInterview, ivAppId, setIvAppId, ivRoundType, setIvRoundType, ivDateTime, setIvDateTime, ivMode, setIvMode, ivPanelist, setIvPanelist, ivMeetingLink, setIvMeetingLink }} />
-            </Suspense>
-          )}
+        {(activeTab === "RECRUITMENT" || activeTab === "RECRUITER_DRIVES") && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Recruitment & Drives...
+              </div>
+            }
+          >
+            <RecruitmentPortal
+              ctx={{
+                activeBacklogs,
+                activeJdModalJob,
+                applications,
+                cgpaInput,
+                evaluateEligibilityForDrive,
+                fullName,
+                getActiveStudentBadges,
+                getActiveStudentEvaluation,
+                handleApplyToDrive,
+                handleCreateNewDrive,
+                handleJdPdfUpload,
+                handleOpenRecruiterCandidateDossier,
+                handleUpdateApplicationStatus,
+                interviews,
+                isPlacementReady,
+                jobAlert,
+                jobs,
+                newApplicationDeadline,
+                newCompany,
+                newCompensation,
+                newJdPdfName,
+                newJdText,
+                newJobCode,
+                newJobDomain,
+                newJobTitle,
+                newLocation,
+                newMaxBacklogs,
+                newMinCgpa,
+                newOpeningsCount,
+                newRequireReady,
+                newRequiredSkillsInput,
+                newRoleType,
+                newSelectionRounds,
+                newWorkMode,
+                offers,
+                opportunityDomainFilter,
+                opportunitySearchQuery,
+                opportunityTrackFilter,
+                programLevel,
+                recruiterShowAllDrives,
+                recruiterWorkspaceView,
+                registrations,
+                resolveActiveStudentRoll,
+                resumes,
+                selectedResumeIdForApply,
+                setActiveJdModalJob,
+                setActiveTab,
+                setJobAlert,
+                setNewApplicationDeadline,
+                setNewCompany,
+                setNewCompensation,
+                setNewJdPdfDataUrl,
+                setNewJdPdfName,
+                setNewJdText,
+                setNewJobCode,
+                setNewJobDomain,
+                setNewJobTitle,
+                setNewLocation,
+                setNewMaxBacklogs,
+                setNewMinCgpa,
+                setNewOpeningsCount,
+                setNewRequireReady,
+                setNewRequiredSkillsInput,
+                setNewRoleType,
+                setNewSelectionRounds,
+                setNewWorkMode,
+                setOpportunityDomainFilter,
+                setOpportunitySearchQuery,
+                setOpportunityTrackFilter,
+                setRecruiterWorkspaceView,
+                setSelectedResumeIdForApply,
+                studentApplyingTrack,
+                studentTargetDomain,
+                user,
+              }}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === "IDENTITY" && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Student Identity & Dossier...
+              </div>
+            }
+          >
+            <IdentityPortal
+              ctx={{
+                activeBacklogs,
+                category,
+                cgpaInput,
+                currentCtc,
+                degreeType,
+                fullName,
+                gender,
+                githubUsername,
+                handleAddResume,
+                handleDeleteResume,
+                handleSaveHandles,
+                handleSaveRegistration,
+                handleUploadMarksheet,
+                handlesSavedBanner,
+                isWorkingProf,
+                kaggleUsername,
+                linkedinId,
+                marksheet,
+                marksheetAlert,
+                marksheetDriveUrl,
+                mobileNumber,
+                newResumeDriveUrl,
+                newResumeTitle,
+                newTarget,
+                personalEmail,
+                presentCompany,
+                programLevel,
+                regAlert,
+                resolveStudentRegMeta,
+                resumes,
+                setActiveBacklogs,
+                setCategory,
+                setCgpaInput,
+                setCurrentCtc,
+                setDegreeType,
+                setDriveDocPreview,
+                setFullName,
+                setGender,
+                setGithubUsername,
+                setHandlesSavedBanner,
+                setIsWorkingProf,
+                setKaggleUsername,
+                setLinkedinId,
+                setMarksheetDriveUrl,
+                setMobileNumber,
+                setNewResumeDriveUrl,
+                setNewResumeTitle,
+                setNewTarget,
+                setPersonalEmail,
+                setPresentCompany,
+                setProgramLevel,
+                setStateName,
+                setWorkDomain,
+                setWorkLocation,
+                setYearsExp,
+                stateName,
+                studentApplyingTrack,
+                studentTargetDomain,
+                user,
+                vaultAlert,
+                workDomain,
+                workLocation,
+                yearsExp,
+              }}
+            />
+          </Suspense>
+        )}
+
+        {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Training & Vetting Workspace...
+              </div>
+            }
+          >
+            <TrainingAndVettingPortal
+              ctx={{
+                questionBanksOnly: activeTab === "QUESTION_BANKS",
+                activePoolSize,
+                activeTrack,
+                examinerSlots,
+                setExaminerSlots,
+                registrations,
+                ingestParsedSlotRows,
+                activityAlert,
+                activityCompletedDate,
+                activityProofUrl,
+                activitySubmissions,
+                badges,
+                bulkImporting,
+                bulkQDomain,
+                bulkQMode,
+                bulkQStatus,
+                bulkQTrack,
+                bulkSheetUrl,
+                commRating,
+                computeTrainingAndActivityProgress,
+                coordCsvInputRef,
+                coordFeedback,
+                coordTargetRoll,
+                drawnQuestions,
+                dsRating,
+                evalBanner,
+                evalSkillsets,
+                evaluations,
+                examinerNotes,
+                examinerSlotScope,
+                formatTimer,
+                handleAddQuestionToBank,
+                handleCreateQuestionDirect,
+                handleUpdateQuestionInBank,
+                handleDeleteQuestionFromBank,
+                handleDownloadQuestionBankCsv,
+                handleAddSingleSlot,
+                handleAttemptTrainingStage,
+                handleBatchTrainingCsvUpload,
+                handleCoordinatorReviewActivity,
+                handleCoordinatorUpdateStageScore,
+                handleDownloadSampleQuestionCsv,
+                handleDownloadSampleSlotsCsv,
+                handleDownloadSampleTrainingCsv,
+                handleDownloadFullTrainingReportCsv,
+                handleDownloadExaminerVivaReportCsv,
+                handleDownloadRecruiterDrivesReportCsv,
+                handleDownloadMasterAllDataCsv,
+                trainingStagesByRoll,
+                handleLogActivityPoint,
+                handlePasteSlotRowsSubmit,
+                handleQuestionBankFileUpload,
+                handleQuestionBankSheetUrlImport,
+                handleSaveExaminerEvaluation,
+                handleSimulateOneOnOneSignoff,
+                handleSpreadsheetSlotFileUpload,
+                handleStartRandomQuiz,
+                handleSubmitQuiz,
+                isPlacementReady,
+                isQuizActive,
+                manualSlotDate,
+                manualSlotEmail,
+                manualSlotInstructor,
+                manualSlotName,
+                manualSlotTime,
+                marksheet,
+                oneOnOneSlots,
+                setOneOnOneSlots,
+                performingExceptionallyGood,
+                progRating,
+                qbBanner,
+                qbCorrectIdx,
+                qbDomain,
+                qbOpt0,
+                qbOpt1,
+                qbOpt2,
+                qbOpt3,
+                qbPrompt,
+                qbTrack,
+                questionBank,
+                quizAnswers,
+                quizBanner,
+                remedialTasksText,
+                resolveActiveStudentRoll,
+                resumes,
+                secondsLeft,
+                selectedActivityToLog,
+                selectedSlotIdForEval,
+                setActiveTrackId,
+                setActivityCompletedDate,
+                setActivityProofUrl,
+                setBulkQDomain,
+                setBulkQMode,
+                setBulkQStatus,
+                setBulkQTrack,
+                setBulkSheetUrl,
+                setCommRating,
+                setCoordTargetRoll,
+                setDrawnQuestions,
+                setDriveDocPreview,
+                setDsRating,
+                setEvalSkillsets,
+                setExaminerNotes,
+                setExaminerSlotScope,
+                setIsPlacementReady,
+                setManualSlotDate,
+                setManualSlotEmail,
+                setManualSlotInstructor,
+                setManualSlotName,
+                setManualSlotTime,
+                setPerformingExceptionallyGood,
+                setPreviewSubmission,
+                setProgRating,
+                setQbCorrectIdx,
+                setQbDomain,
+                setQbOpt0,
+                setQbOpt1,
+                setQbOpt2,
+                setQbOpt3,
+                setQbPrompt,
+                setQbTrack,
+                setQuizAnswers,
+                setQuizBanner,
+                setRemedialTasksText,
+                setSelectedActivityToLog,
+                setSelectedSlotIdForEval,
+                setSlotPasteText,
+                setSlotProgressFilter,
+                setSlotUploadAlert,
+                slotPasteText,
+                slotProgressFilter,
+                slotUploadAlert,
+                studentApplyingTrack,
+                studentTargetDomain,
+                toggleModuleComplete,
+                tracks,
+                trainingStages,
+                user,
+              }}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Interviews & Offers...
+              </div>
+            }
+          >
+            <PlacementOffersPortal
+              ctx={{
+                user,
+                registrations,
+                newCompany,
+                jobs,
+                applications,
+                interviews,
+                offers,
+                placementAlert,
+                setPlacementAlert,
+                handleRespondToOffer,
+                handleUpdateInterviewStatus,
+                handleIssueOfferLetter,
+                ofrAppId,
+                setOfrAppId,
+                ofrCtcLpa,
+                setOfrCtcLpa,
+                ofrJoiningDate,
+                setOfrJoiningDate,
+                ofrExpiresAt,
+                setOfrExpiresAt,
+                handleScheduleInterview,
+                ivAppId,
+                setIvAppId,
+                ivRoundType,
+                setIvRoundType,
+                ivDateTime,
+                setIvDateTime,
+                ivMode,
+                setIvMode,
+                ivPanelist,
+                setIvPanelist,
+                ivMeetingLink,
+                setIvMeetingLink,
+              }}
+            />
+          </Suspense>
+        )}
 
         {activeTab === "GOVERNANCE" && user.role === "ADMIN" && (
-          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Executive Command Center...</div>}>
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Executive Command Center...
+              </div>
+            }
+          >
             <AdminGovernancePortal
               ctx={{
                 questionBank,
@@ -5220,12 +6750,44 @@ export default function App() {
           </Suspense>
         )}
 
-          <SharedModals ctx={{ previewSubmission, setPreviewSubmission, driveDocPreview, setDriveDocPreview }} />
-          {activeTab === "HELPDESK" && (
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading Placement Support Helpdesk...</div>}>
-              <HelpdeskPortal ctx={{ user, fullName, helpdeskTickets, setHelpdeskTickets, hdFilterStatus, setHdFilterStatus, hdSubject, setHdSubject, hdCategory, setHdCategory, hdPriority, setHdPriority, hdDescription, setHdDescription, hdReplyDrafts, setHdReplyDrafts }} />
-            </Suspense>
-          )}
+        <SharedModals
+          ctx={{
+            previewSubmission,
+            setPreviewSubmission,
+            driveDocPreview,
+            setDriveDocPreview,
+          }}
+        />
+        {activeTab === "HELPDESK" && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Placement Support Helpdesk...
+              </div>
+            }
+          >
+            <HelpdeskPortal
+              ctx={{
+                user,
+                fullName,
+                helpdeskTickets,
+                setHelpdeskTickets,
+                hdFilterStatus,
+                setHdFilterStatus,
+                hdSubject,
+                setHdSubject,
+                hdCategory,
+                setHdCategory,
+                hdPriority,
+                setHdPriority,
+                hdDescription,
+                setHdDescription,
+                hdReplyDrafts,
+                setHdReplyDrafts,
+              }}
+            />
+          </Suspense>
+        )}
       </main>
     </div>
   );

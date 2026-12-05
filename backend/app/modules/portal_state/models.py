@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, Optional
 
-from sqlalchemy import Boolean, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,9 +10,7 @@ from app.shared.database import Base, TimestampMixin, generate_uuid
 
 class StudentTrainingStageRecord(Base, TimestampMixin):
     __tablename__ = "student_training_stage_records"
-    __table_args__ = (
-        UniqueConstraint("student_roll", "stage_id", name="uq_student_roll_stage_id"),
-    )
+    __table_args__ = (UniqueConstraint("student_roll", "stage_id", name="uq_student_roll_stage_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
     student_roll: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
@@ -48,6 +46,7 @@ class ActivityPointSubmissionRecord(Base, TimestampMixin):
 
 class StudentProfileRecord(Base, TimestampMixin):
     """Normalized per-roll student career & academic profile (FR-03, ENT-05..09)."""
+
     __tablename__ = "student_profile_records"
 
     student_roll: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -75,6 +74,7 @@ class StudentProfileRecord(Base, TimestampMixin):
 
 class StudentResumeRecord(Base, TimestampMixin):
     """Normalized per-roll resume versions with max-3 rule (FR-03.3, BRULE-55, ENT-10)."""
+
     __tablename__ = "student_resume_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
@@ -89,6 +89,7 @@ class StudentResumeRecord(Base, TimestampMixin):
 
 class OneOnOneSlotRecordModel(Base, TimestampMixin):
     """Normalized 1-on-1 evaluation slots (FR-09, BRULE-19..23, ENT-23..24)."""
+
     __tablename__ = "one_on_one_slot_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
@@ -97,6 +98,7 @@ class OneOnOneSlotRecordModel(Base, TimestampMixin):
     date: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     slot_time: Mapped[str] = mapped_column(String(48), nullable=False)
     instructor: Mapped[str] = mapped_column(String(160), index=True, nullable=False)
+    instructor_email: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="SCHEDULED", nullable=False)
     instructor_feedback: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_placement_ready: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
@@ -109,9 +111,15 @@ class OneOnOneSlotRecordModel(Base, TimestampMixin):
 
 class PortalExaminerEvaluationRecord(Base, TimestampMixin):
     """Normalized examiner evaluation records (FR-11, BRULE-24..27, ENT-26)."""
-    __tablename__ = "portal_examiner_evaluation_records"
 
+    __tablename__ = "portal_examiner_evaluation_records"
+    __table_args__ = (UniqueConstraint("slot_id", name="uq_portal_examiner_eval_slot"),)
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    slot_id: Mapped[Optional[str]] = mapped_column(
+        String(48),
+        ForeignKey("one_on_one_slot_records.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     student_roll: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     examiner_email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     skillsets: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
@@ -127,10 +135,9 @@ class PortalExaminerEvaluationRecord(Base, TimestampMixin):
 
 class PortalJobApplicationRecord(Base, TimestampMixin):
     """Normalized ATS job application records (FR-18, BRULE-39..42, ENT-36..37)."""
+
     __tablename__ = "portal_job_application_records"
-    __table_args__ = (
-        UniqueConstraint("job_id", "student_roll", name="uq_portal_job_student_roll"),
-    )
+    __table_args__ = (UniqueConstraint("job_id", "student_roll", name="uq_portal_job_student_roll"),)
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
     job_id: Mapped[str] = mapped_column(String(48), index=True, nullable=False)
@@ -149,6 +156,7 @@ class PortalJobApplicationRecord(Base, TimestampMixin):
 
 class PortalInterviewRecord(Base, TimestampMixin):
     """Normalized interview schedule records (WF-10, INT-09)."""
+
     __tablename__ = "portal_interview_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
@@ -169,6 +177,7 @@ class PortalInterviewRecord(Base, TimestampMixin):
 
 class PortalOfferLetterRecord(Base, TimestampMixin):
     """Normalized offer letter & joining verification records (FR-19, BRULE-43..50, ENT-39..41)."""
+
     __tablename__ = "portal_offer_letter_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
@@ -190,6 +199,7 @@ class PortalOfferLetterRecord(Base, TimestampMixin):
 
 class HelpdeskTicketRecord(Base, TimestampMixin):
     """Normalized support ticket workflow (FR-23, WF-13, ENT-47..48)."""
+
     __tablename__ = "helpdesk_ticket_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
@@ -209,6 +219,7 @@ class HelpdeskTicketRecord(Base, TimestampMixin):
 
 class PortalStateSnapshot(Base, TimestampMixin):
     """Stores supplementary configuration & marksheet metadata."""
+
     __tablename__ = "portal_state_snapshots"
 
     scope_key: Mapped[str] = mapped_column(String(64), primary_key=True)

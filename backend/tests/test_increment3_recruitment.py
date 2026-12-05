@@ -32,8 +32,12 @@ async def test_eligibility_engine_and_application_lifecycle():
                 "email": "22f3001234@ds.study.iitm.ac.in",
                 "full_name": "Aarav Sharma",
                 "role": "STUDENT",
+                "password": "123456",
             },
         )
+
+        assert stu_login.status_code == 200, f"Student login failed: {stu_login.status_code} {stu_login.text}"
+
         stu_headers = {"Authorization": f"Bearer {stu_login.json()['access_token']}"}
 
         # Upload a resume so it attaches to the application
@@ -99,12 +103,18 @@ async def test_eligibility_engine_and_application_lifecycle():
                 "full_name": "Flipkart Campus Hiring",
                 "role": "RECRUITER",
                 "organization_or_dept": "Flipkart Campus Hiring",
+                "password": "123456",
             },
         )
         assert reg_res.status_code == 201
         admin_login = await client.post(
             "/api/v1/auth/sso-login",
-            json={"email": "placement.admin@iitm.ac.in", "full_name": "Placement Admin", "role": "ADMIN"},
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "full_name": "Placement Admin",
+                "password": "123456",
+                "role": "ADMIN",
+            },
         )
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
         approve_res = await client.post(
@@ -120,6 +130,7 @@ async def test_eligibility_engine_and_application_lifecycle():
                 "email": "talent@flipkart.com",
                 "full_name": "Flipkart Campus Hiring",
                 "role": "RECRUITER",
+                "password": "123456",
             },
         )
         assert rec_login.status_code == 200
@@ -146,10 +157,116 @@ async def test_eligibility_engine_and_application_lifecycle():
         )
         assert new_job.status_code == 201
 
+        # Student applies to the recruiter's own Swiggy job
+        owned_job_application = await client.post(
+            f"/api/v1/recruitment/jobs/{new_job.json()['id']}/apply",
+            json={"cover_note": "Interested in logistics analytics"},
+            headers=stu_headers,
+        )
+        assert owned_job_application.status_code == 201
+        owned_app_data = owned_job_application.json()
+
         shortlist_res = await client.patch(
-            f"/api/v1/recruitment/applications/{app_data['id']}/status",
+            f"/api/v1/recruitment/applications/{owned_app_data['id']}/status",
             json={"status": "SHORTLISTED", "recruiter_remarks": "Strong IITM BS profile"},
             headers=rec_headers,
         )
         assert shortlist_res.status_code == 200
         assert shortlist_res.json()["status"] == "SHORTLISTED"
+
+        # 7. Owning recruiter can update their own job
+        own_job_update = await client.patch(
+            f"/api/v1/recruitment/jobs/{new_job.json()['id']}",
+            json={"title": "Updated Data Science Intern"},
+            headers=rec_headers,
+        )
+        assert own_job_update.status_code == 200
+        assert own_job_update.json()["title"] == "Updated Data Science Intern"
+
+        # 8. Register and approve a second recruiter
+        second_reg = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "talent2@zoho.com",
+                "full_name": "Zoho Campus Hiring",
+                "role": "RECRUITER",
+                "password": "123456",
+                "organization_or_dept": "Zoho Campus Hiring",
+            },
+        )
+        assert second_reg.status_code == 201
+
+        second_approve = await client.post(
+            f"/api/v1/admin/registrations/{second_reg.json()['user_id']}/decision",
+            json={"decision": "APPROVED"},
+            headers=admin_headers,
+        )
+        assert second_approve.status_code == 200
+
+        second_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "talent2@zoho.com",
+                "full_name": "Zoho Campus Hiring",
+                "role": "RECRUITER",
+                "password": "123456",
+            },
+        )
+        assert second_login.status_code == 200
+        second_headers = {"Authorization": f"Bearer {second_login.json()['access_token']}"}
+
+        # 8A. Different recruiter cannot update another recruiter's application
+        foreign_app_update = await client.patch(
+            f"/api/v1/recruitment/applications/{owned_app_data['id']}/status",
+            json={"status": "REJECTED", "recruiter_remarks": "Unauthorised attempt"},
+            headers=second_headers,
+        )
+        assert foreign_app_update.status_code == 403
+
+        # 8B. Recruiter cannot update an application for an unowned seeded job
+        unowned_app_update = await client.patch(
+            f"/api/v1/recruitment/applications/{app_data['id']}/status",
+            json={"status": "REJECTED", "recruiter_remarks": "Unauthorised attempt"},
+            headers=second_headers,
+        )
+        assert unowned_app_update.status_code == 403
+
+        # 8A. Recruiter can see applications for their own jobs
+        own_applications = await client.get(
+            "/api/v1/recruitment/applications",
+            headers=rec_headers,
+        )
+        assert own_applications.status_code == 200
+        assert any(a["id"] == owned_app_data["id"] for a in own_applications.json())
+
+        # 8B. Different recruiter cannot see another recruiter's applications
+        foreign_applications = await client.get(
+            "/api/v1/recruitment/applications",
+            headers=second_headers,
+        )
+        assert foreign_applications.status_code == 200
+        assert all(a["id"] != owned_app_data["id"] for a in foreign_applications.json())
+
+        # 8C. Admin can see all applications
+        admin_applications = await client.get(
+            "/api/v1/recruitment/applications",
+            headers=admin_headers,
+        )
+        assert admin_applications.status_code == 200
+        assert any(a["id"] == owned_app_data["id"] for a in admin_applications.json())
+
+        # 9. Different recruiter cannot update the first recruiter's job
+        foreign_job_update = await client.patch(
+            f"/api/v1/recruitment/jobs/{new_job.json()['id']}",
+            json={"title": "Unauthorised Update"},
+            headers=second_headers,
+        )
+        assert foreign_job_update.status_code == 403
+
+        # 10. Admin can still update any recruiter job
+        admin_job_update = await client.patch(
+            f"/api/v1/recruitment/jobs/{new_job.json()['id']}",
+            json={"title": "Admin Approved Update"},
+            headers=admin_headers,
+        )
+        assert admin_job_update.status_code == 200

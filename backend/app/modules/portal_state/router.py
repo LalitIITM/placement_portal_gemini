@@ -1,13 +1,16 @@
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-import re
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit.service import record_audit_event
+from app.modules.iam.models import Role, RoleName, User, UserRole
+from app.modules.iam.security import CurrentPrincipal, get_current_principal, require_roles
 from app.modules.portal_state.models import (
     ActivityPointSubmissionRecord,
     HelpdeskTicketRecord,
@@ -21,24 +24,166 @@ from app.modules.portal_state.models import (
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
-from app.modules.iam.models import RoleName
-from app.modules.iam.security import CurrentPrincipal, get_current_principal
+from app.modules.student.models import Student
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/portal-state", tags=["Portal Persistence"])
 
 DEFAULT_STAGE_ROWS = [
-    {"stage_id": "L1-S1", "level": 1, "stage_num": 1, "title": "Placement Prep", "description": "Video-based communication training", "evaluation_type": "MARKS", "max_marks": 20, "min_required": 14, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L1-S2", "level": 1, "stage_num": 2, "title": "Listening Comprehension I", "description": "Listen to audio and write a paragraph response via LMS", "evaluation_type": "MARKS", "max_marks": 20, "min_required": 14, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L1-S3", "level": 1, "stage_num": 3, "title": "Listening Comprehension II", "description": "Listen and speak to answer given questions", "evaluation_type": "MARKS", "max_marks": 20, "min_required": 14, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L1-S4", "level": 1, "stage_num": 4, "title": "Self-Introduction Video", "description": "Formally dressed video recording", "evaluation_type": "MARKS", "max_marks": 40, "min_required": 28, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L1-S5", "level": 1, "stage_num": 5, "title": "Email Writing", "description": "Write formal/professional corporate emails", "evaluation_type": "MARKS", "max_marks": 20, "min_required": 14, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L2-S1", "level": 2, "stage_num": 1, "title": "Behavioral Assessment", "description": "Scenario-based response & live training assessment", "evaluation_type": "MARKS", "max_marks": 20, "min_required": 14, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L2-S2", "level": 2, "stage_num": 2, "title": "Self-Paced Aptitude Test", "description": "Analytical, quantitative, and logical tests", "evaluation_type": "MARKS", "max_marks": 30, "min_required": 21, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L2-S3", "level": 2, "stage_num": 3, "title": "Project Presentation", "description": "Present a short-term project added in resume", "evaluation_type": "MARKS", "max_marks": 30, "min_required": 21, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L3-S1", "level": 3, "stage_num": 1, "title": "Technical Comprehensive Test", "description": "Test on syllabus and industry-based concepts", "evaluation_type": "MARKS", "max_marks": 25, "min_required": 15, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L3-S2", "level": 3, "stage_num": 2, "title": "Technical AI Mock Interview", "description": "Realistic, AI-evaluated interview simulation", "evaluation_type": "AI_MOCK", "max_marks": 0, "min_required": 0, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "PENDING"},
-    {"stage_id": "L3-S3", "level": 3, "stage_num": 3, "title": "1-on-1 Session with Examiner", "description": "Domain fundamentals, resume deep-dive & placement readiness", "evaluation_type": "ONE_ON_ONE", "max_marks": 0, "min_required": 0, "obtained_marks": 0, "attempts_used": 0, "max_attempts": 2, "status_text": "No"},
+    {
+        "stage_id": "L1-S1",
+        "level": 1,
+        "stage_num": 1,
+        "title": "Placement Prep",
+        "description": "Video-based communication training",
+        "evaluation_type": "MARKS",
+        "max_marks": 20,
+        "min_required": 14,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L1-S2",
+        "level": 1,
+        "stage_num": 2,
+        "title": "Listening Comprehension I",
+        "description": "Listen to audio and write a paragraph response via LMS",
+        "evaluation_type": "MARKS",
+        "max_marks": 20,
+        "min_required": 14,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L1-S3",
+        "level": 1,
+        "stage_num": 3,
+        "title": "Listening Comprehension II",
+        "description": "Listen and speak to answer given questions",
+        "evaluation_type": "MARKS",
+        "max_marks": 20,
+        "min_required": 14,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L1-S4",
+        "level": 1,
+        "stage_num": 4,
+        "title": "Self-Introduction Video",
+        "description": "Formally dressed video recording",
+        "evaluation_type": "MARKS",
+        "max_marks": 40,
+        "min_required": 28,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L1-S5",
+        "level": 1,
+        "stage_num": 5,
+        "title": "Email Writing",
+        "description": "Write formal/professional corporate emails",
+        "evaluation_type": "MARKS",
+        "max_marks": 20,
+        "min_required": 14,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L2-S1",
+        "level": 2,
+        "stage_num": 1,
+        "title": "Behavioral Assessment",
+        "description": "Scenario-based response & live training assessment",
+        "evaluation_type": "MARKS",
+        "max_marks": 20,
+        "min_required": 14,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L2-S2",
+        "level": 2,
+        "stage_num": 2,
+        "title": "Self-Paced Aptitude Test",
+        "description": "Analytical, quantitative, and logical tests",
+        "evaluation_type": "MARKS",
+        "max_marks": 30,
+        "min_required": 21,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L2-S3",
+        "level": 2,
+        "stage_num": 3,
+        "title": "Project Presentation",
+        "description": "Present a short-term project added in resume",
+        "evaluation_type": "MARKS",
+        "max_marks": 30,
+        "min_required": 21,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L3-S1",
+        "level": 3,
+        "stage_num": 1,
+        "title": "Technical Comprehensive Test",
+        "description": "Test on syllabus and industry-based concepts",
+        "evaluation_type": "MARKS",
+        "max_marks": 25,
+        "min_required": 15,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L3-S2",
+        "level": 3,
+        "stage_num": 2,
+        "title": "Technical AI Mock Interview",
+        "description": "Realistic, AI-evaluated interview simulation",
+        "evaluation_type": "AI_MOCK",
+        "max_marks": 0,
+        "min_required": 0,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "PENDING",
+    },
+    {
+        "stage_id": "L3-S3",
+        "level": 3,
+        "stage_num": 3,
+        "title": "1-on-1 Session with Examiner",
+        "description": "Domain fundamentals, resume deep-dive & placement readiness",
+        "evaluation_type": "ONE_ON_ONE",
+        "max_marks": 0,
+        "min_required": 0,
+        "obtained_marks": 0,
+        "attempts_used": 0,
+        "max_attempts": 2,
+        "status_text": "No",
+    },
 ]
 
 DEMO_STAGE_OVERRIDES = {
@@ -55,8 +200,7 @@ DEMO_STAGE_OVERRIDES = {
     "L3-S3": (0, 0, "No"),
 }
 
-DEFAULT_ACTIVITIES = [
-]
+DEFAULT_ACTIVITIES = []
 
 
 class TrainingStageDTO(BaseModel):
@@ -138,15 +282,35 @@ class PortalSyncPayload(BaseModel):
     snapshot: dict[str, Any] = Field(default_factory=dict)
 
 
+class DirectExaminerSlotDTO(BaseModel):
+    student_email: Optional[str] = Field(None, max_length=255)
+    student_roll_number: Optional[str] = Field(None, max_length=32)
+    instructor_email: str = Field(..., min_length=3, max_length=255)
+    date: str = Field(..., min_length=10, max_length=32)
+    slot_time: str = Field(..., min_length=1, max_length=48)
+
+
+class BulkExaminerSlotRequest(BaseModel):
+    slots: list[DirectExaminerSlotDTO] = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+    )
+
+
 async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTrainingStageRecord]:
     normalized_roll = roll.strip().upper() or "21F3001013"
     rows = (
-        await db.execute(
-            select(StudentTrainingStageRecord)
-            .where(StudentTrainingStageRecord.student_roll == normalized_roll)
-            .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+        (
+            await db.execute(
+                select(StudentTrainingStageRecord)
+                .where(StudentTrainingStageRecord.student_roll == normalized_roll)
+                .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     if not rows:
         is_demo_roll = normalized_roll in {"21F3001013", "22F3001234"}
         rows_to_insert = []
@@ -166,16 +330,22 @@ async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTraini
         await db.execute(stmt)
         await db.flush()
         rows = (
-            await db.execute(
-                select(StudentTrainingStageRecord)
-                .where(StudentTrainingStageRecord.student_roll == normalized_roll)
-                .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+            (
+                await db.execute(
+                    select(StudentTrainingStageRecord)
+                    .where(StudentTrainingStageRecord.student_roll == normalized_roll)
+                    .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     return list(rows)
 
 
-async def _ensure_activities(db: AsyncSession, roll: Optional[str] = None) -> list[ActivityPointSubmissionRecord]:
+async def _ensure_activities(
+    db: AsyncSession, roll: Optional[str] = None
+) -> list[ActivityPointSubmissionRecord]:
     any_row = (await db.execute(select(ActivityPointSubmissionRecord).limit(1))).scalar_one_or_none()
     if any_row is None:
         for item in DEFAULT_ACTIVITIES:
@@ -246,30 +416,50 @@ async def get_portal_bootstrap_state(
 
     # Normalized resumes per student roll
     resume_rows = (
-        await db.execute(
-            select(StudentResumeRecord)
-            .where(StudentResumeRecord.student_roll == normalized_roll)
-            .order_by(StudentResumeRecord.is_primary.desc(), StudentResumeRecord.created_at.desc())
+        (
+            await db.execute(
+                select(StudentResumeRecord)
+                .where(StudentResumeRecord.student_roll == normalized_roll)
+                .order_by(StudentResumeRecord.is_primary.desc(), StudentResumeRecord.created_at.desc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
-    # Normalized 1-on-1 evaluation slots
-    slot_rows = (
-        await db.execute(
-            select(OneOnOneSlotRecordModel).order_by(OneOnOneSlotRecordModel.date.asc())
+    slot_stmt = select(OneOnOneSlotRecordModel).order_by(OneOnOneSlotRecordModel.date.asc())
+
+    if scope_student_only:
+        slot_stmt = slot_stmt.where(
+            OneOnOneSlotRecordModel.student_email.ilike(f"{normalized_roll.lower()}@%")
         )
-    ).scalars().all()
+    elif principal.active_role == RoleName.EXAMINER:
+        examiner_email = principal.user.email.strip().lower()
+        slot_stmt = slot_stmt.where(OneOnOneSlotRecordModel.instructor_email == examiner_email)
+
+    slot_rows = (await db.execute(slot_stmt)).scalars().all()
 
     # Normalized examiner evaluations
-    eval_stmt = select(PortalExaminerEvaluationRecord).order_by(PortalExaminerEvaluationRecord.created_at.desc())
+    eval_stmt = select(PortalExaminerEvaluationRecord).order_by(
+        PortalExaminerEvaluationRecord.created_at.desc()
+    )
+
     if scope_student_only:
         eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.student_roll == normalized_roll)
+    elif principal.active_role == RoleName.EXAMINER:
+        examiner_email = principal.user.email.strip().lower()
+        eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.examiner_email == examiner_email)
+
     eval_rows = (await db.execute(eval_stmt)).scalars().all()
 
     # Normalized ATS applications
     app_stmt = select(PortalJobApplicationRecord).order_by(PortalJobApplicationRecord.created_at.desc())
+    app_rows = (await db.execute(app_stmt)).scalars().all()
     if scope_student_only:
-        app_stmt = app_stmt.where(PortalJobApplicationRecord.student_roll == normalized_roll)
+        eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.student_roll == normalized_roll)
+    elif principal.active_role == RoleName.EXAMINER:
+        examiner_email = principal.user.email.strip().lower()
+        eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.examiner_email == examiner_email)
     app_rows = (await db.execute(app_stmt)).scalars().all()
 
     # Normalized interviews & offers
@@ -299,11 +489,34 @@ async def get_portal_bootstrap_state(
     global_payload.pop("resumes", None)
     global_payload.pop("marksheet", None)
 
+    # Remove student-specific data from the shared snapshot.
+    # These collections are rebuilt below from the authenticated student's records.
+    for key in (
+        "oneOnOneSlots",
+        "evaluations",
+        "applications",
+        "interviews",
+        "offers",
+        "helpdeskTickets",
+    ):
+        global_payload.pop(key, None)
+        # Students may see slot availability, but not another student's identity.
+    if principal.active_role == RoleName.STUDENT:
+        examiner_slots = global_payload.get("examinerSlots", [])
+        if isinstance(examiner_slots, list):
+            global_payload["examinerSlots"] = [
+                {
+                    key: value
+                    for key, value in slot.items()
+                    if key not in {"requestedByEmail", "requestedByName"}
+                }
+                if isinstance(slot, dict)
+                else slot
+                for slot in examiner_slots
+            ]
     roll_docs_key = f"STUDENT_DOCS::{normalized_roll}"
     roll_docs_row = (
-        await db.execute(
-            select(PortalStateSnapshot).where(PortalStateSnapshot.scope_key == roll_docs_key)
-        )
+        await db.execute(select(PortalStateSnapshot).where(PortalStateSnapshot.scope_key == roll_docs_key))
     ).scalar_one_or_none()
 
     resumes_payload = [
@@ -337,6 +550,7 @@ async def get_portal_bootstrap_state(
                 "date": s.date,
                 "slotTime": s.slot_time,
                 "instructor": s.instructor,
+                "instructorEmail": s.instructor_email,
                 "status": s.status,
                 "instructorFeedback": s.instructor_feedback,
                 "isPlacementReady": s.is_placement_ready,
@@ -526,7 +740,11 @@ async def sync_portal_state(
             )
 
     # 1. Training stages (BRULE-09: max 2 attempts)
-    if payload.trainingStages:
+    if payload.trainingStages and principal.active_role in {
+        RoleName.PROGRAM_COORDINATOR,
+        RoleName.ADMIN,
+        RoleName.SUPER_ADMIN,
+    }:
         existing_stages = await _ensure_roll_stages(db, normalized_roll)
         stage_map = {s.stage_id: s for s in existing_stages}
         for st in payload.trainingStages:
@@ -541,74 +759,204 @@ async def sync_portal_state(
                 rec.attempts_used = st.attemptsUsed
                 rec.status_text = st.statusText
 
-    # 2. Activity ledger submissions
+        # 2. Activity ledger submissions
     if payload.activitySubmissions:
-        for sub in payload.activitySubmissions:
-            await db.merge(
-                ActivityPointSubmissionRecord(
-                    id=sub.id,
-                    student_name=sub.studentName,
-                    student_email=sub.studentEmail,
-                    activity_id=sub.activityId,
-                    evidence_file_name=sub.evidenceFileName,
-                    evidence_file_type=sub.evidenceFileType,
-                    evidence_file_size=sub.evidenceFileSize,
-                    proof_url=sub.proofUrl,
-                    completed_date=sub.completedDate,
-                    review_status=sub.reviewStatus,
-                    reviewer_note=sub.reviewerNote,
+        if principal.active_role == RoleName.STUDENT:
+            for sub in payload.activitySubmissions:
+                existing = await db.get(ActivityPointSubmissionRecord, sub.id)
+
+                # Students cannot overwrite existing submissions or reviews.
+                if existing:
+                    continue
+
+                await db.merge(
+                    ActivityPointSubmissionRecord(
+                        id=sub.id,
+                        student_name=principal.user.full_name,
+                        student_email=principal.user.email,
+                        activity_id=sub.activityId,
+                        evidence_file_name=sub.evidenceFileName,
+                        evidence_file_type=sub.evidenceFileType,
+                        evidence_file_size=sub.evidenceFileSize,
+                        proof_url=sub.proofUrl,
+                        completed_date=sub.completedDate,
+                        review_status="PENDING_COORDINATOR",
+                        reviewer_note=None,
+                    )
                 )
-            )
+
+        elif principal.active_role in {
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        }:
+            for sub in payload.activitySubmissions:
+                await db.merge(
+                    ActivityPointSubmissionRecord(
+                        id=sub.id,
+                        student_name=sub.studentName,
+                        student_email=sub.studentEmail,
+                        activity_id=sub.activityId,
+                        evidence_file_name=sub.evidenceFileName,
+                        evidence_file_type=sub.evidenceFileType,
+                        evidence_file_size=sub.evidenceFileSize,
+                        proof_url=sub.proofUrl,
+                        completed_date=sub.completedDate,
+                        review_status=sub.reviewStatus,
+                        reviewer_note=sub.reviewerNote,
+                    )
+                )
 
     # 3. Student Career & Academic Profile
     if payload.studentProfile:
         p = payload.studentProfile
-        await db.merge(
-            StudentProfileRecord(
-                student_roll=normalized_roll,
-                full_name=p.fullName,
-                iitm_email=p.iitmEmail,
-                personal_email=p.personalEmail,
-                mobile_number=p.mobileNumber,
-                cgpa=p.cgpa,
-                active_backlogs=p.activeBacklogs,
-                program_level=p.programLevel,
-                degree_type=p.degreeType,
-                applying_track=p.applyingTrack,
-                target_domain=p.targetDomain,
-                headline=p.headline,
-                github_url=p.githubUrl,
-                linkedin_url=p.linkedinUrl,
-                kaggle_url=p.kaggleUrl,
-                portfolio_url=p.portfolioUrl,
-                skills=p.skills,
-                projects=p.projects,
-                experiences=p.experiences,
-                is_suspended=p.isSuspended,
-                no_show_count=p.noShowCount,
+
+        if principal.active_role in {
+            RoleName.STUDENT,
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        }:
+            existing_profile = await db.get(StudentProfileRecord, normalized_roll)
+
+            if principal.active_role == RoleName.STUDENT:
+                # Preserve administrative fields against student tampering.
+                is_suspended = existing_profile.is_suspended if existing_profile else False
+                no_show_count = existing_profile.no_show_count if existing_profile else 0
+                profile_email = principal.user.email
+            else:
+                is_suspended = p.isSuspended
+                no_show_count = p.noShowCount
+                profile_email = p.iitmEmail
+
+            await db.merge(
+                StudentProfileRecord(
+                    student_roll=normalized_roll,
+                    full_name=p.fullName,
+                    iitm_email=profile_email,
+                    personal_email=p.personalEmail,
+                    mobile_number=p.mobileNumber,
+                    cgpa=p.cgpa,
+                    active_backlogs=p.activeBacklogs,
+                    program_level=p.programLevel,
+                    degree_type=p.degreeType,
+                    applying_track=p.applyingTrack,
+                    target_domain=p.targetDomain,
+                    headline=p.headline,
+                    github_url=p.githubUrl,
+                    linkedin_url=p.linkedinUrl,
+                    kaggle_url=p.kaggleUrl,
+                    portfolio_url=p.portfolioUrl,
+                    skills=p.skills,
+                    projects=p.projects,
+                    experiences=p.experiences,
+                    is_suspended=is_suspended,
+                    no_show_count=no_show_count,
+                )
             )
-        )
 
     # 4. Helpdesk Tickets
     if payload.helpdeskTickets:
-        for t in payload.helpdeskTickets:
-            await db.merge(
-                HelpdeskTicketRecord(
-                    id=t.id,
-                    ticket_number=t.ticketNumber,
-                    raised_by_email=t.raisedByEmail,
-                    raised_by_name=t.raisedByName,
-                    raised_by_role=t.raisedByRole,
-                    category=t.category,
-                    priority=t.priority,
-                    subject=t.subject,
-                    description=t.description,
-                    status=t.status,
-                    assigned_to=t.assignedTo,
-                    escalation_count=t.escalationCount,
-                    comments=t.comments,
-                )
+        staff_roles = {
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        }
+
+        is_student = principal.active_role == RoleName.STUDENT
+        is_staff = principal.active_role in staff_roles
+
+        if not (is_student or is_staff):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorised to manage helpdesk tickets.",
             )
+
+        for t in payload.helpdeskTickets:
+            existing = await db.get(HelpdeskTicketRecord, t.id)
+
+            if existing is None:
+                # A new ticket is always created under the authenticated identity.
+                duplicate_number = (
+                    await db.execute(
+                        select(HelpdeskTicketRecord).where(
+                            HelpdeskTicketRecord.ticket_number == t.ticketNumber
+                        )
+                    )
+                ).scalar_one_or_none()
+
+                if duplicate_number:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="This helpdesk ticket number already exists.",
+                    )
+
+                db.add(
+                    HelpdeskTicketRecord(
+                        id=t.id,
+                        ticket_number=t.ticketNumber,
+                        raised_by_email=principal.user.email,
+                        raised_by_name=principal.user.full_name or principal.user.email,
+                        raised_by_role=principal.active_role.value,
+                        category=t.category,
+                        priority=t.priority,
+                        subject=t.subject,
+                        description=t.description,
+                        status="OPEN",
+                        assigned_to=None,
+                        escalation_count=0,
+                        comments=[],
+                    )
+                )
+                continue
+
+            # Students may only modify tickets they created.
+            if is_student and (
+                existing.raised_by_email.strip().lower() != principal.user.email.strip().lower()
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorised to modify this ticket.",
+                )
+
+            # Allow only newly appended comments. Never trust client-supplied
+            # comment authors, roles, or timestamps.
+            old_comments = list(existing.comments or [])
+            incoming_comments = t.comments or []
+
+            new_comments = []
+            if (
+                len(incoming_comments) >= len(old_comments)
+                and incoming_comments[: len(old_comments)] == old_comments
+            ):
+                for comment in incoming_comments[len(old_comments) :]:
+                    if not isinstance(comment, dict):
+                        continue
+
+                    comment_text = str(comment.get("text", "")).strip()
+                    if not comment_text:
+                        continue
+
+                    new_comments.append(
+                        {
+                            "author": principal.user.full_name or principal.user.email,
+                            "role": principal.active_role.value,
+                            "text": comment_text,
+                            "createdAt": datetime.now(timezone.utc).isoformat(),
+                        }
+                    )
+
+            existing.comments = old_comments + new_comments
+            existing.subject = t.subject
+            existing.description = t.description
+            existing.category = t.category
+
+            if is_staff:
+                existing.priority = t.priority
+                existing.status = t.status
+                existing.assigned_to = t.assignedTo
+                existing.escalation_count = max(0, t.escalationCount)
 
     if payload.snapshot:
         snap_copy = dict(payload.snapshot)
@@ -619,6 +967,7 @@ async def sync_portal_state(
         apps_list = snap_copy.pop("applications", None)
         interviews_list = snap_copy.pop("interviews", None)
         offers_list = snap_copy.pop("offers", None)
+        helpdesk_tickets = snap_copy.pop("helpdeskTickets", None)
 
         # 5. Normalized Resumes per roll (BRULE-55: max 3 active resume versions)
         if isinstance(roll_resumes, list):
@@ -644,68 +993,15 @@ async def sync_portal_state(
                     )
                 )
 
-        # 6. Normalized 1-on-1 Evaluation Slots (BRULE-21: prevent evaluator slot double-booking)
-        if isinstance(slots_list, list):
-            seen_active_slots: dict[tuple[str, str, str], str] = {}
-            for s in slots_list:
-                status_val = str(s.get("status", "SCHEDULED")).upper()
-                if status_val == "SCHEDULED":
-                    key = (
-                        str(s.get("instructor", "")).strip().lower(),
-                        str(s.get("date", "")).strip(),
-                        str(s.get("slotTime", "")).strip(),
-                    )
-                    student_email = str(s.get("studentEmail", "")).strip().lower()
-                    if key[0] and key[1] and key[2]:
-                        prev_student = seen_active_slots.get(key)
-                        if prev_student and prev_student != student_email:
-                            raise HTTPException(
-                                status_code=409,
-                                detail=f"Evaluator slot collision for {s.get('instructor')} on {s.get('date')} ({s.get('slotTime')}) (BRULE-21).",
-                            )
-                        seen_active_slots[key] = student_email
-            for s in slots_list:
-                await db.merge(
-                    OneOnOneSlotRecordModel(
-                        id=str(s.get("id")),
-                        student_email=str(s.get("studentEmail", "")),
-                        student_name=str(s.get("studentName", "")),
-                        date=str(s.get("date", "")),
-                        slot_time=str(s.get("slotTime", "")),
-                        instructor=str(s.get("instructor", "")),
-                        status=str(s.get("status", "SCHEDULED")),
-                        instructor_feedback=s.get("instructorFeedback"),
-                        is_placement_ready=s.get("isPlacementReady"),
-                        programming_rating=s.get("programmingRating"),
-                        data_science_rating=s.get("dataScienceRating"),
-                        communication_rating=s.get("communicationRating"),
-                        remedial_tasks=s.get("remedialTasks") or [],
-                        completed_at=s.get("completedAt"),
-                    )
-                )
+        # 6. Normalized 1-on-1 Evaluation Slots
+        # These records are managed only by the dedicated booking,
+        # approval and examiner-evaluation endpoints.
+        # Ignore client-supplied oneOnOneSlots during generic state sync.
 
         # 7. Normalized Examiner Evaluations
-        if isinstance(evals_list, list):
-            for e in evals_list:
-                raw_eval_roll = str(e.get("studentRoll", "")).strip().upper()
-                roll_match = re.search(r"\b\d{2}[A-Z]\d{7}\b", raw_eval_roll)
-                clean_eval_roll = roll_match.group(0) if roll_match else raw_eval_roll[:32]
-                await db.merge(
-                    PortalExaminerEvaluationRecord(
-                        id=str(e.get("id")),
-                        student_roll=clean_eval_roll,
-                        examiner_email=str(e.get("examinerEmail", "")),
-                        skillsets=e.get("skillsets") or [],
-                        programming_rating=int(e.get("programmingRating", 0)),
-                        data_science_rating=int(e.get("dataScienceRating", 0)),
-                        communication_rating=int(e.get("communicationRating", 0)),
-                        is_placement_ready=bool(e.get("isPlacementReady", False)),
-                        performing_exceptionally_good=bool(e.get("performingExceptionallyGood", False)),
-                        remedial_tasks=e.get("remedialTasks") or [],
-                        notes=str(e.get("notes", "")),
-                        evaluated_at=str(e.get("evaluatedAt", "")),
-                    )
-                )
+        # Evaluation records are managed only by the dedicated
+        # /training/examiner/evaluations endpoint.
+        # Ignore client-supplied evaluations during generic state sync.
 
         # 8. Normalized ATS Job Applications (BRULE-49: placed full-time students locked from new applications)
         if isinstance(apps_list, list):
@@ -720,13 +1016,17 @@ async def sync_portal_state(
                         accepted_ft_rolls.add(str(o.get("studentRoll", "")).strip().upper())
                         accepted_offer_app_ids.add(str(o.get("applicationId", "")).strip())
             existing_accepted_offers = (
-                await db.execute(
-                    select(PortalOfferLetterRecord).where(
-                        PortalOfferLetterRecord.status.in_(["ACCEPTED", "OFFER_ACCEPTED"]),
-                        PortalOfferLetterRecord.role_type == "FULL_TIME",
+                (
+                    await db.execute(
+                        select(PortalOfferLetterRecord).where(
+                            PortalOfferLetterRecord.status.in_(["ACCEPTED", "OFFER_ACCEPTED"]),
+                            PortalOfferLetterRecord.role_type == "FULL_TIME",
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             for eo in existing_accepted_offers:
                 accepted_ft_rolls.add(eo.student_roll.strip().upper())
                 accepted_offer_app_ids.add(eo.application_id.strip())
@@ -828,39 +1128,68 @@ async def sync_portal_state(
             )
         ).scalar_one_or_none()
 
-        # Preserve already-booked examinerSlots so stale student tabs cannot overwrite or double-book a slot
+        # Only authorised staff may modify the shared examiner slot pool.
+        staff_roles = {
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        }
+
         existing_ex_slots = (
             snap_row.payload.get("examinerSlots", [])
             if snap_row and isinstance(snap_row.payload, dict)
             else []
         )
+
         incoming_ex_slots = snap_copy.get("examinerSlots")
-        if isinstance(incoming_ex_slots, list) and isinstance(existing_ex_slots, list):
-            existing_by_id = {str(s.get("id")): s for s in existing_ex_slots if isinstance(s, dict) and s.get("id")}
+
+        if principal.active_role not in staff_roles:
+            # Preserve the authoritative pool; ignore client-supplied changes.
+            if isinstance(existing_ex_slots, list):
+                snap_copy["examinerSlots"] = existing_ex_slots
+            else:
+                snap_copy.pop("examinerSlots", None)
+
+        elif isinstance(incoming_ex_slots, list):
+            existing_by_id = {
+                str(s.get("id")): s for s in existing_ex_slots if isinstance(s, dict) and s.get("id")
+            }
+
             merged_ex_slots = []
             seen_ids = set()
+
             for inc in incoming_ex_slots:
                 if not isinstance(inc, dict):
                     continue
+
                 sid = str(inc.get("id", ""))
                 seen_ids.add(sid)
                 prev = existing_by_id.get(sid)
-                if prev and str(prev.get("status", "OPEN")).upper() in {"REQUESTED", "ALLOTTED"} and prev.get("requestedByEmail"):
+
+                if (
+                    prev
+                    and str(prev.get("status", "OPEN")).upper() in {"REQUESTED", "ALLOTTED"}
+                    and prev.get("requestedByEmail")
+                ):
                     prev_email = str(prev.get("requestedByEmail", "")).strip().lower()
                     inc_email = str(inc.get("requestedByEmail", "")).strip().lower()
                     inc_status = str(inc.get("status", "OPEN")).upper()
+
                     if inc_status in {"REQUESTED", "ALLOTTED"} and inc_email and inc_email != prev_email:
                         raise HTTPException(
                             status_code=409,
                             detail="This 1-on-1 slot has already been booked by another student.",
                         )
-                    # Keep the authoritative booked state from DB
+
                     merged_ex_slots.append(prev)
                 else:
                     merged_ex_slots.append(inc)
+
             for prev in existing_ex_slots:
                 if isinstance(prev, dict) and str(prev.get("id", "")) not in seen_ids:
                     merged_ex_slots.append(prev)
+
             snap_copy["examinerSlots"] = merged_ex_slots
 
         if snap_row is None:
@@ -873,20 +1202,20 @@ async def sync_portal_state(
 
 
 class BookExaminerSlotRequest(BaseModel):
-    studentEmail: str
-    studentName: str
+    pass
 
 
 @router.post("/examiner-slots/{slot_id}/book")
 async def book_examiner_slot(
     slot_id: str,
     body: BookExaminerSlotRequest,
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.STUDENT)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Atomically books an OPEN examiner slot for a single student; rejects if already booked by another student."""
-    student_email = body.studentEmail.strip()
+    """Atomically books an OPEN examiner slot for the authenticated student."""
+    student_email = principal.user.email.strip()
     student_email_lower = student_email.lower()
-    student_name = body.studentName.strip() or student_email.split("@")[0].upper()
+    student_name = (principal.user.full_name or "").strip() or student_email.split("@")[0].upper()
 
     snap_row = (
         await db.execute(
@@ -930,14 +1259,18 @@ async def book_examiner_slot(
 
     # Also check normalized OneOnOneSlotRecordModel table so an already-scheduled slot cannot be double-booked
     existing_scheduled = (
-        await db.execute(
-            select(OneOnOneSlotRecordModel).where(
-                OneOnOneSlotRecordModel.date == str(target.get("date", "")).strip(),
-                OneOnOneSlotRecordModel.slot_time == str(target.get("slotTime", "")).strip(),
-                OneOnOneSlotRecordModel.instructor == str(target.get("instructor", "")).strip(),
+        (
+            await db.execute(
+                select(OneOnOneSlotRecordModel).where(
+                    OneOnOneSlotRecordModel.date == str(target.get("date", "")).strip(),
+                    OneOnOneSlotRecordModel.slot_time == str(target.get("slotTime", "")).strip(),
+                    OneOnOneSlotRecordModel.instructor == str(target.get("instructor", "")).strip(),
+                )
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if existing_scheduled is not None:
         target["status"] = "ALLOTTED"
         target["requestedByEmail"] = existing_scheduled.student_email
@@ -958,18 +1291,485 @@ async def book_examiner_slot(
     payload["examinerSlots"] = slots
     snap_row.payload = payload
     await db.flush()
-    return {"status": "booked", "slot": target, "examinerSlots": slots}
+    # Return the student's own booking details, but hide other students' identities.
+    safe_slots = [
+        {key: value for key, value in slot.items() if key not in {"requestedByEmail", "requestedByName"}}
+        if isinstance(slot, dict)
+        else slot
+        for slot in slots
+    ]
+
+    return {
+        "status": "booked",
+        "slot": target,
+        "examinerSlots": safe_slots,
+    }
+
+
+@router.post("/examiner-slots/{slot_id}/approve")
+async def approve_examiner_slot(
+    slot_id: str,
+    principal: CurrentPrincipal = Depends(
+        require_roles(
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        )
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Approve a student's requested examiner slot and create its normalized record."""
+
+    # Lock the shared snapshot so concurrent approvals cannot allot the same slot.
+    snap_row = (
+        await db.execute(
+            select(PortalStateSnapshot)
+            .where(PortalStateSnapshot.scope_key == "GLOBAL_PORTAL_STATE")
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+
+    if snap_row is None or not isinstance(snap_row.payload, dict):
+        raise HTTPException(
+            status_code=404,
+            detail="No examiner slot pool found.",
+        )
+
+    payload = dict(snap_row.payload)
+    slots = list(payload.get("examinerSlots") or [])
+
+    target_idx = next(
+        (i for i, s in enumerate(slots) if isinstance(s, dict) and str(s.get("id")) == slot_id),
+        None,
+    )
+
+    if target_idx is None:
+        raise HTTPException(status_code=404, detail="Examiner slot not found.")
+
+    target = dict(slots[target_idx])
+
+    if str(target.get("status", "")).upper() != "REQUESTED":
+        raise HTTPException(
+            status_code=409,
+            detail="Only requested slots can be approved.",
+        )
+
+    student_email = str(target.get("requestedByEmail") or "").strip().lower()
+    student_name = str(target.get("requestedByName") or "").strip()
+    instructor_email = str(target.get("instructorEmail") or "").strip().lower()
+
+    if not student_email or not instructor_email:
+        raise HTTPException(
+            status_code=422,
+            detail="Student and examiner email must be available before approval.",
+        )
+
+    date = str(target.get("date") or "").strip()
+    slot_time = str(target.get("slotTime") or "").strip()
+    instructor = str(target.get("instructor") or "").strip()
+
+    if not all([date, slot_time, instructor]):
+        raise HTTPException(
+            status_code=422,
+            detail="Slot date, time and examiner are required.",
+        )
+
+    # Prevent duplicate normalized records for this pool slot.
+    existing_by_id = await db.get(OneOnOneSlotRecordModel, slot_id)
+
+    if existing_by_id is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="A normalized record already exists for this slot.",
+        )
+
+    # Prevent the same examiner from being assigned to overlapping slot details.
+    conflicting_slot = (
+        (
+            await db.execute(
+                select(OneOnOneSlotRecordModel)
+                .where(
+                    OneOnOneSlotRecordModel.instructor_email == instructor_email,
+                    OneOnOneSlotRecordModel.date == date,
+                    OneOnOneSlotRecordModel.slot_time == slot_time,
+                    OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
+                )
+                .with_for_update()
+            )
+        )
+        .scalars()
+        .first()
+    )
+
+    if conflicting_slot is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This examiner already has a session assigned for that date and time.",
+        )
+
+    # Create the authoritative normalized record using the pool slot's ID.
+    normalized_slot = OneOnOneSlotRecordModel(
+        id=slot_id,
+        student_email=student_email,
+        student_name=student_name or student_email.split("@")[0].upper(),
+        date=date,
+        slot_time=slot_time,
+        instructor=instructor,
+        instructor_email=instructor_email,
+        status="ALLOTTED",
+    )
+
+    db.add(normalized_slot)
+
+    # Update the shared pool only after the normalized record is prepared.
+    target["status"] = "ALLOTTED"
+    slots[target_idx] = target
+    payload["examinerSlots"] = slots
+    snap_row.payload = payload
+
+    await db.flush()
+
+    return {
+        "status": "approved",
+        "slot": target,
+    }
+
+
+@router.post("/examiner-slots/bulk-allot")
+async def bulk_allot_examiner_slots(
+    request: BulkExaminerSlotRequest,
+    principal: CurrentPrincipal = Depends(
+        require_roles(
+            RoleName.PROGRAM_COORDINATOR,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        )
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    if str(principal.user.approval_status).upper() != "APPROVED":
+        raise HTTPException(status_code=403, detail="Your account must be approved.")
+
+    snapshot = (
+        await db.execute(
+            select(PortalStateSnapshot)
+            .where(PortalStateSnapshot.scope_key == "GLOBAL_PORTAL_STATE")
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="Portal state snapshot not found.")
+
+    planned = []
+    seen_students = set()
+    seen_examiner_slots = set()
+
+    # Validate the complete batch before modifying any session records.
+    for row_number, item in enumerate(request.slots, start=1):
+        student_email = (item.student_email or "").strip().lower()
+        student_roll = (item.student_roll_number or "").strip().upper()
+        examiner_email = item.instructor_email.strip().lower()
+        date_value = item.date.strip()
+        slot_time = item.slot_time.strip()
+
+        if not student_email and not student_roll:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Row {row_number}: student email or roll number is required.",
+            )
+
+        try:
+            parsed_date = datetime.strptime(date_value, "%Y-%m-%d")
+            if parsed_date.strftime("%Y-%m-%d") != date_value:
+                raise ValueError()
+        except ValueError:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Row {row_number}: date must be YYYY-MM-DD.",
+            )
+
+        if not slot_time:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Row {row_number}: slot time is required.",
+            )
+
+        student_stmt = select(Student, User).join(User, Student.user_id == User.id)
+
+        if student_email and student_roll:
+            student_stmt = student_stmt.where(
+                User.email == student_email,
+                Student.roll_number == student_roll,
+            )
+        elif student_email:
+            student_stmt = student_stmt.where(User.email == student_email)
+        else:
+            student_stmt = student_stmt.where(Student.roll_number == student_roll)
+
+        student_result = (await db.execute(student_stmt.with_for_update())).one_or_none()
+
+        if student_result is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Row {row_number}: student not found, or email and roll number do not match.",
+            )
+
+        student, student_user = student_result
+
+        if not student_user.is_active or str(student_user.approval_status).upper() != "APPROVED":
+            raise HTTPException(
+                status_code=403,
+                detail=f"Row {row_number}: student account is inactive or not approved.",
+            )
+
+        has_student_role = (
+            await db.execute(
+                select(UserRole.id)
+                .join(Role, Role.id == UserRole.role_id)
+                .where(
+                    UserRole.user_id == student_user.id,
+                    Role.name == RoleName.STUDENT,
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+
+        if has_student_role is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Row {row_number}: account does not have the STUDENT role.",
+            )
+
+        examiner = (
+            await db.execute(
+                select(User)
+                .join(UserRole, UserRole.user_id == User.id)
+                .join(Role, Role.id == UserRole.role_id)
+                .where(
+                    User.email == examiner_email,
+                    Role.name == RoleName.EXAMINER,
+                )
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+
+        if examiner is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Row {row_number}: registered examiner not found.",
+            )
+
+        if not examiner.is_active or str(examiner.approval_status).upper() != "APPROVED":
+            raise HTTPException(
+                status_code=403,
+                detail=f"Row {row_number}: examiner account is inactive or not approved.",
+            )
+
+        normalized_student_email = student_user.email.strip().lower()
+        normalized_examiner_email = examiner.email.strip().lower()
+
+        if normalized_student_email in seen_students:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Row {row_number}: student appears more than once in this batch.",
+            )
+
+        examiner_key = (
+            normalized_examiner_email,
+            date_value,
+            slot_time.casefold(),
+        )
+
+        if examiner_key in seen_examiner_slots:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Row {row_number}: duplicate examiner date/time in this batch.",
+            )
+
+        seen_students.add(normalized_student_email)
+        seen_examiner_slots.add(examiner_key)
+
+        existing_rows = (
+            (
+                await db.execute(
+                    select(OneOnOneSlotRecordModel)
+                    .where(
+                        OneOnOneSlotRecordModel.student_email == student_user.email,
+                        OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
+                    )
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        if any(str(record.status).upper() in {"REQUESTED", "ALLOTTED"} for record in existing_rows):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Row {row_number}: student already has a requested or approved session.",
+            )
+
+        scheduled = [record for record in existing_rows if str(record.status).upper() == "SCHEDULED"]
+
+        if len(scheduled) > 1:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Row {row_number}: student has multiple scheduled sessions. Resolve them first.",
+            )
+
+        existing = scheduled[0] if scheduled else None
+        if existing is not None:
+            existing_evaluation_id = (
+                await db.execute(
+                    select(PortalExaminerEvaluationRecord.id).where(
+                        PortalExaminerEvaluationRecord.slot_id == existing.id
+                    )
+                )
+            ).scalar_one_or_none()
+
+            if existing_evaluation_id is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Row {row_number}: this scheduled session already has "
+                        "an evaluation and cannot be reassigned."
+                    ),
+                )
+
+        conflicts = (
+            (
+                await db.execute(
+                    select(OneOnOneSlotRecordModel)
+                    .where(
+                        OneOnOneSlotRecordModel.instructor_email == examiner.email,
+                        OneOnOneSlotRecordModel.date == date_value,
+                        OneOnOneSlotRecordModel.slot_time == slot_time,
+                        OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
+                    )
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        if any(conflict.id != (existing.id if existing else None) for conflict in conflicts):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Row {row_number}: examiner already has a session at this date and time.",
+            )
+
+        planned.append(
+            {
+                "existing": existing,
+                "student_email": student_user.email,
+                "student_name": student_user.full_name,
+                "date": date_value,
+                "slot_time": slot_time,
+                "instructor": examiner.full_name,
+                "instructor_email": examiner.email,
+            }
+        )
+
+    # All rows passed validation. Now apply the batch.
+    response_slots = []
+    created_count = 0
+    updated_count = 0
+
+    for item in planned:
+        slot = item["existing"]
+
+        if slot is None:
+            slot = OneOnOneSlotRecordModel(id=f"DIRECT-{uuid.uuid4().hex}")
+            db.add(slot)
+            created_count += 1
+        else:
+            updated_count += 1
+
+            # Clear stale evaluation data before reassignment.
+            slot.instructor_feedback = None
+            slot.is_placement_ready = None
+            slot.programming_rating = None
+            slot.data_science_rating = None
+            slot.communication_rating = None
+            slot.remedial_tasks = []
+            slot.completed_at = None
+
+        slot.student_email = item["student_email"]
+        slot.student_name = item["student_name"]
+        slot.date = item["date"]
+        slot.slot_time = item["slot_time"]
+        slot.instructor = item["instructor"]
+        slot.instructor_email = item["instructor_email"]
+        slot.status = "SCHEDULED"
+
+        response_slots.append(
+            {
+                "id": slot.id,
+                "studentEmail": item["student_email"],
+                "studentName": item["student_name"],
+                "date": item["date"],
+                "slotTime": item["slot_time"],
+                "instructor": item["instructor"],
+                "instructorEmail": item["instructor_email"],
+                "status": "SCHEDULED",
+            }
+        )
+
+    await db.flush()
+
+    await record_audit_event(
+        db,
+        action="ONE_ON_ONE_SLOTS_BULK_ALLOTTED",
+        entity_type="ONE_ON_ONE_SLOT_BULK",
+        entity_id=str(uuid.uuid4()),
+        actor_id=principal.user.id,
+        actor_role=principal.active_role.value,
+        after_state={
+            "created": created_count,
+            "updated": updated_count,
+            "slots": response_slots,
+        },
+    )
+
+    return {
+        "status": "allotted",
+        "created": created_count,
+        "updated": updated_count,
+        "slots": response_slots,
+    }
 
 
 @router.get("/helpdesk", response_model=list[HelpdeskTicketDTO])
 async def list_helpdesk_tickets(
     student_email: Optional[str] = None,
+    principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> list[HelpdeskTicketDTO]:
     stmt = select(HelpdeskTicketRecord).order_by(HelpdeskTicketRecord.created_at.desc())
-    if student_email:
-        stmt = stmt.where(HelpdeskTicketRecord.raised_by_email.ilike(student_email.strip()))
+
+    if principal.active_role == RoleName.STUDENT:
+        # Never trust a student-supplied email filter.
+        stmt = stmt.where(HelpdeskTicketRecord.raised_by_email == principal.user.email)
+    elif principal.active_role in {
+        RoleName.PROGRAM_COORDINATOR,
+        RoleName.PLACEMENT_COORDINATOR,
+        RoleName.ADMIN,
+        RoleName.SUPER_ADMIN,
+    }:
+        # Staff may optionally filter by the ticket creator.
+        if student_email:
+            stmt = stmt.where(HelpdeskTicketRecord.raised_by_email.ilike(student_email.strip()))
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorised to view helpdesk tickets.",
+        )
+
     rows = (await db.execute(stmt)).scalars().all()
+
     return [
         HelpdeskTicketDTO(
             id=t.id,
@@ -991,27 +1791,60 @@ async def list_helpdesk_tickets(
     ]
 
 
-@router.post("/helpdesk", response_model=HelpdeskTicketDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/helpdesk",
+    response_model=HelpdeskTicketDTO,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_helpdesk_ticket(
     ticket: HelpdeskTicketDTO,
+    principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> HelpdeskTicketDTO:
+    if principal.active_role not in {
+        RoleName.STUDENT,
+        RoleName.PROGRAM_COORDINATOR,
+        RoleName.PLACEMENT_COORDINATOR,
+        RoleName.ADMIN,
+        RoleName.SUPER_ADMIN,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorised to create helpdesk tickets.",
+        )
+
     rec = HelpdeskTicketRecord(
         id=ticket.id,
         ticket_number=ticket.ticketNumber,
-        raised_by_email=ticket.raisedByEmail,
-        raised_by_name=ticket.raisedByName,
-        raised_by_role=ticket.raisedByRole,
+        raised_by_email=principal.user.email,
+        raised_by_name=principal.user.full_name or principal.user.email,
+        raised_by_role=principal.active_role.value,
         category=ticket.category,
         priority=ticket.priority,
         subject=ticket.subject,
         description=ticket.description,
-        status=ticket.status or "OPEN",
-        assigned_to=ticket.assignedTo,
-        escalation_count=ticket.escalationCount,
-        comments=ticket.comments,
+        status="OPEN",
+        assigned_to=None,
+        escalation_count=0,
+        comments=[],
     )
+
     db.add(rec)
     await db.flush()
-    ticket.createdAt = datetime.now(timezone.utc).isoformat()
-    return ticket
+
+    return HelpdeskTicketDTO(
+        id=rec.id,
+        ticketNumber=rec.ticket_number,
+        raisedByEmail=rec.raised_by_email,
+        raisedByName=rec.raised_by_name,
+        raisedByRole=rec.raised_by_role,
+        category=rec.category,
+        priority=rec.priority,
+        subject=rec.subject,
+        description=rec.description,
+        status=rec.status,
+        assignedTo=rec.assigned_to,
+        escalationCount=rec.escalation_count,
+        comments=rec.comments,
+        createdAt=rec.created_at.isoformat() if rec.created_at else None,
+    )

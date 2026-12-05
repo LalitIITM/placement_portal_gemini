@@ -156,8 +156,6 @@ async def ensure_base_seed(db: AsyncSession) -> None:
                 db.add(UserRole(user_id=user.id, role_id=existing_roles[RoleName.ADMIN].id, is_primary=False))
             await db.flush()
         else:
-            user.is_active = True
-            user.approval_status = "APPROVED"
             if not user.password_hash:
                 user.password_hash = default_pw_hash
 

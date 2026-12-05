@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
+from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -479,54 +480,47 @@ async def admin_delete_user(
         "full_name": user.full_name,
         "roles": [r.value for r in role_names],
     }
-    from sqlalchemy import text as sa_text
 
     # Delete any child records referencing students.id first
-    student_ids = []
-    try:
-        async with db.begin_nested():
-            s_rows = (
-                await db.execute(sa_text("SELECT id FROM students WHERE user_id = :uid"), {"uid": user_id})
-            ).fetchall()
-            student_ids = [r[0] for r in s_rows]
-    except Exception:
-        pass
-
-    for sid in student_ids:
-        for child_sql in [
-            "DELETE FROM recruitment_applications WHERE student_id = :sid",
-            "DELETE FROM recruitment_interviews WHERE student_id = :sid",
-            "DELETE FROM recruitment_offers WHERE student_id = :sid",
-            "DELETE FROM training_examiner_evaluations WHERE student_id = :sid",
-            "DELETE FROM training_activity_points WHERE student_id = :sid",
-            "DELETE FROM training_stage_progress WHERE student_id = :sid",
-            "DELETE FROM student_resumes WHERE student_id = :sid",
-            "DELETE FROM student_documents WHERE student_id = :sid",
-        ]:
-            try:
-                async with db.begin_nested():
-                    await db.execute(sa_text(child_sql), {"sid": sid})
-            except Exception:
-                pass
-
+    # Clean up user-linked relational records.
+    # Student child records are removed through FK ON DELETE CASCADE.
     cleanup_statements = [
         "UPDATE audit_logs SET actor_id = NULL WHERE actor_id = :uid",
         "UPDATE configuration_settings SET updated_by = NULL WHERE updated_by = :uid",
         "UPDATE user_roles SET assigned_by = NULL WHERE assigned_by = :uid",
         "DELETE FROM students WHERE user_id = :uid",
-        "DELETE FROM recruiters WHERE user_id = :uid",
-        "DELETE FROM examiners WHERE user_id = :uid",
-        "DELETE FROM coordinators WHERE user_id = :uid",
-        "DELETE FROM user_roles WHERE user_id = :uid",
-        "DELETE FROM portal_examiner_evaluation_records WHERE lower(student_roll) = split_part(lower(:uemail), '@', 1)",
-        "DELETE FROM student_training_stage_records WHERE lower(student_roll) = split_part(lower(:uemail), '@', 1)",
     ]
+
     for stmt_sql in cleanup_statements:
-        try:
-            async with db.begin_nested():
-                await db.execute(sa_text(stmt_sql), {"uid": user_id, "uemail": user.email})
-        except Exception:
-            pass
+        await db.execute(sa_text(stmt_sql), {"uid": user_id})
+
+    # Clean up denormalized records only for student accounts.
+    if RoleName.STUDENT in role_names:
+        student_roll = user.email.split("@", 1)[0].strip().upper()
+        student_email = user.email.strip().lower()
+
+        student_cleanup_statements = [
+            "DELETE FROM portal_examiner_evaluation_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
+            "DELETE FROM student_training_stage_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
+            "DELETE FROM student_profile_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM student_resume_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_job_application_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_interview_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_offer_letter_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
+            "DELETE FROM portal_state_snapshots WHERE scope_key = :docs_key",
+        ]
+
+        params = {
+            "student_roll": student_roll,
+            "student_email": student_email,
+            "docs_key": f"STUDENT_DOCS::{student_roll}",
+        }
+
+        for stmt_sql in student_cleanup_statements:
+            await db.execute(sa_text(stmt_sql), params)
 
     await db.delete(user)
     await db.flush()
