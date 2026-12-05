@@ -962,12 +962,12 @@ async def sync_portal_state(
         snap_copy = dict(payload.snapshot)
         roll_resumes = snap_copy.pop("resumes", None)
         roll_marksheet = snap_copy.pop("marksheet", None)
-        slots_list = snap_copy.pop("oneOnOneSlots", None)
-        evals_list = snap_copy.pop("evaluations", None)
+        snap_copy.pop("oneOnOneSlots", None)
+        snap_copy.pop("evaluations", None)
         apps_list = snap_copy.pop("applications", None)
         interviews_list = snap_copy.pop("interviews", None)
         offers_list = snap_copy.pop("offers", None)
-        helpdesk_tickets = snap_copy.pop("helpdeskTickets", None)
+        snap_copy.pop("helpdeskTickets", None)
 
         # 5. Normalized Resumes per roll (BRULE-55: max 3 active resume versions)
         if isinstance(roll_resumes, list):

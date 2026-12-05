@@ -156,7 +156,7 @@ export type QuizDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT";
 
 export type QuizTrackOption = "INTERNSHIP" | "SOFTWARE_DEVELOPMENT";
 
-export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME";
+export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME" | "BOTH";
 
 export type JobRoleTypeOption = "INTERNSHIP" | "FULL_TIME";
 

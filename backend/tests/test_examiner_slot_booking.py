@@ -167,7 +167,6 @@ async def test_single_student_slot_locking():
                 headers=admin_headers,
             )
             assert check_res.status_code == 200
-            saved_slots = check_res.json().get("snapshot", {}).get("examinerSlots", [])
 
             # Login as Student A
             login_a = await client.post(

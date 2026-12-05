@@ -250,8 +250,9 @@ async def test_portal_state_roundtrip_persistence() -> None:
         snap = data["snapshot"]
         assert len(snap["resumes"]) == 1
         assert snap["resumes"][0]["title"] == "ML Engineer Resume"
-        assert len(snap["oneOnOneSlots"]) == 1
-        assert len(snap["evaluations"]) == 1
+        # Normalized slots and evaluations cannot be written through generic sync.
+        assert "oneOnOneSlots" not in snap
+        assert "evaluations" not in snap
         assert len(snap["applications"]) == 1
         assert len(snap["interviews"]) == 1
         assert len(snap["offers"]) == 1
@@ -406,44 +407,124 @@ async def test_brule_55_max_three_resume_versions() -> None:
 
 @pytest.mark.asyncio
 async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
-    """BRULE-21: Prevents double-booking an instructor for the same date and slotTime."""
+    """BRULE-21: Prevents double-booking an examiner for the same date and time."""
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        client.headers.update(await _auth_headers(client))
-        colliding_slots = [
-            {
-                "id": "slot-a",
-                "studentEmail": "23f1000001@ds.study.iitm.ac.in",
-                "studentName": "Student One",
-                "date": "2026-11-26",
-                "slotTime": "11:00 AM - 11:30 AM",
-                "instructor": "Prof. Arvind Rao",
-                "status": "SCHEDULED",
-            },
-            {
-                "id": "slot-b",
-                "studentEmail": "23f1000002@ds.study.iitm.ac.in",
-                "studentName": "Student Two",
-                "date": "2026-11-26",
-                "slotTime": "11:00 AM - 11:30 AM",
-                "instructor": "Prof. Arvind Rao",
-                "status": "SCHEDULED",
-            },
-        ]
-        bad_resp = await client.put(
-            "/api/v1/portal-state/sync",
-            json={"studentRoll": "23F1000001", "snapshot": {"oneOnOneSlots": colliding_slots}},
-        )
-        assert bad_resp.status_code == 409
-        assert "BRULE-21" in bad_resp.json()["detail"]
 
-        # Cancelled slot on same timestamp should not collide
-        colliding_slots[0]["status"] = "CANCELLED"
-        ok_resp = await client.put(
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_headers = await _auth_headers(client)
+
+        # Initialize the global portal-state snapshot required by bulk allotment.
+        snapshot_init = await client.put(
             "/api/v1/portal-state/sync",
-            json={"studentRoll": "23F1000002", "snapshot": {"oneOnOneSlots": colliding_slots}},
+            headers=admin_headers,
+            json={
+                "studentRoll": "23F1000001",
+                "snapshot": {"examinerSlots": []},
+            },
         )
-        assert ok_resp.status_code == 200
+        assert snapshot_init.status_code == 200, snapshot_init.text
+
+        # Create two approved student accounts and initialize their profiles.
+        for roll, name in [
+            ("23F1000001", "Student One"),
+            ("23F1000002", "Student Two"),
+        ]:
+            email = f"{roll.lower()}@ds.study.iitm.ac.in"
+
+            response = await client.post(
+                "/api/v1/admin/users",
+                headers=admin_headers,
+                json={
+                    "email": email,
+                    "full_name": name,
+                    "role": "STUDENT",
+                    "organization_or_dept": "IITM BS DS",
+                    "approval_status": "APPROVED",
+                    "password": "123456",
+                },
+            )
+            assert response.status_code in (200, 201), response.text
+
+            login = await client.post(
+                "/api/v1/auth/sso-login",
+                json={
+                    "email": email,
+                    "password": "123456",
+                    "role": "STUDENT",
+                },
+            )
+            assert login.status_code == 200, login.text
+
+            student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+            workspace = await client.get(
+                "/api/v1/students/me",
+                headers=student_headers,
+            )
+            assert workspace.status_code == 200, workspace.text
+            assert workspace.json()["roll_number"] == roll
+
+        # Register and approve an examiner.
+        examiner_email = "brule21.examiner@test.iitm.ac.in"
+        examiner_password = "ExaminerPass_123!"
+
+        registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": examiner_email,
+                "full_name": "BRULE-21 Test Examiner",
+                "role": "EXAMINER",
+                "password": examiner_password,
+                "organization_or_dept": "Test Panel",
+            },
+        )
+        assert registration.status_code == 201, registration.text
+
+        approval = await client.post(
+            f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approval.status_code == 200, approval.text
+
+        # Book the first student's session.
+        booking_payload = {
+            "slots": [
+                {
+                    "student_roll_number": "23F1000001",
+                    "instructor_email": examiner_email,
+                    "date": "2026-12-10",
+                    "slot_time": "11:00 AM - 11:30 AM",
+                }
+            ]
+        }
+
+        first_booking = await client.post(
+            "/api/v1/portal-state/examiner-slots/bulk-allot",
+            headers=admin_headers,
+            json=booking_payload,
+        )
+        assert first_booking.status_code == 200, first_booking.text
+        assert first_booking.json()["slots"][0]["id"]
+
+        # The same examiner cannot be booked for another student
+        # at the same date and time.
+        second_booking = await client.post(
+            "/api/v1/portal-state/examiner-slots/bulk-allot",
+            headers=admin_headers,
+            json={
+                "slots": [
+                    {
+                        "student_roll_number": "23F1000002",
+                        "instructor_email": examiner_email,
+                        "date": "2026-12-10",
+                        "slot_time": "11:00 AM - 11:30 AM",
+                    }
+                ]
+            },
+        )
+
+        assert second_booking.status_code == 409
+        assert "examiner already has a session" in second_booking.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -1307,8 +1388,15 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
                 "role": "STUDENT",
             },
         )
+
         assert student_login.status_code == 200
         student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+        workspace_resp = await client.get(
+            "/api/v1/students/me",
+            headers=student_headers,
+        )
+        assert workspace_resp.status_code == 200
+        assert workspace_resp.json()["roll_number"] == "21F3001013"
 
         evaluation = {
             "id": "EVAL-SECURITY-001",
@@ -1384,6 +1472,7 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
         examiner_headers = {"Authorization": f"Bearer {examiner_login.json()['access_token']}"}
 
         # Examiner submits an evaluation with a forged email in the payload.
+        # Generic portal sync must ignore examiner-supplied evaluations.
         examiner_sync = await client.put(
             "/api/v1/portal-state/sync",
             headers=examiner_headers,
@@ -1394,7 +1483,6 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
         )
         assert examiner_sync.status_code == 200
 
-        # Database must contain the authenticated examiner's email.
         async with AsyncSessionLocal() as db:
             from sqlalchemy import select
 
@@ -1402,6 +1490,54 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
                 select(PortalExaminerEvaluationRecord).where(
                     PortalExaminerEvaluationRecord.id == "EVAL-SECURITY-001"
                 )
+            )
+            assert result.scalar_one_or_none() is None
+
+        # Admin assigns a session to the authenticated examiner.
+        slot_response = await client.post(
+            "/api/v1/portal-state/examiner-slots/bulk-allot",
+            headers=admin_headers,
+            json={
+                "slots": [
+                    {
+                        "student_roll_number": "21F3001013",
+                        "instructor_email": examiner_email,
+                        "date": "2026-12-10",
+                        "slot_time": "10:00 AM",
+                    }
+                ]
+            },
+        )
+        assert slot_response.status_code == 200, slot_response.text
+        slot_id = slot_response.json()["slots"][0]["id"]
+
+        # Submit through the dedicated endpoint.
+        evaluation_response = await client.post(
+            "/api/v1/training/examiner/evaluations",
+            headers=examiner_headers,
+            json={
+                "student_roll_number": "21F3001013",
+                "slot_id": slot_id,
+                "skillsets_observed": ["Python", "SQL"],
+                "programming_rating": 4,
+                "data_science_rating": 5,
+                "communication_rating": 4,
+                "is_placement_ready": True,
+                "performing_exceptionally_good": False,
+                "remedial_tasks": [],
+                "examiner_notes": "Security regression test",
+            },
+        )
+        assert evaluation_response.status_code == 201, evaluation_response.text
+
+        saved_id = evaluation_response.json()["id"]
+
+        # The saved identity must come from the authenticated examiner.
+        async with AsyncSessionLocal() as db:
+            from sqlalchemy import select
+
+            result = await db.execute(
+                select(PortalExaminerEvaluationRecord).where(PortalExaminerEvaluationRecord.id == saved_id)
             )
             saved = result.scalar_one()
             assert saved.examiner_email == examiner_email
