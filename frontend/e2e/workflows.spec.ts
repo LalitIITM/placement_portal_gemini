@@ -423,25 +423,55 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
     });
     expect(qbRes.status(), await qbRes.text()).toBe(201);
 
-    // 3. Approved EXAMINER conducts 1-on-1 evaluation for student 22F3001013
+    // 3. Admin allots a real 1-on-1 slot to the student and examiner
+    const slotDate = new Date(Date.now() + 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const slotRes = await request.post(
+      `${BACKEND_URL}/api/v1/portal-state/examiner-slots/bulk-allot`,
+      {
+        headers: authHeaders(adminToken),
+        data: {
+          slots: [
+            {
+              student_roll_number: studentRollNumber,
+              instructor_email: examinerEmail,
+              date: slotDate,
+              slot_time: '10:00 AM',
+            },
+          ],
+        },
+      },
+    );
+
+    expect(slotRes.status(), await slotRes.text()).toBe(200);
+
+    const slotBody = await slotRes.json();
+    const slotId = slotBody.slots?.[0]?.id;
+
+    expect(slotId, 'Expected an allotted examiner slot ID').toBeTruthy();
+
+    // 4. Approved EXAMINER conducts evaluation against the allotted slot
     const note = `Strong ML fundamentals and clean 1-on-1 problem solving (${runId})`;
     const evalSubmitRes = await request.post(`${BACKEND_URL}/api/v1/training/examiner/evaluations`, {
       headers: authHeaders(examinerToken),
       data: {
+        slot_id: slotId,
         student_roll_number: studentRollNumber,
-        skillsets_observed: ["Python", "Statistical Modeling", "SQL"],
+        skillsets_observed: ['Python', 'Statistical Modeling', 'SQL'],
         programming_rating: 5,
         data_science_rating: 4,
         communication_rating: 5,
         is_placement_ready: true,
         performing_exceptionally_good: true,
-        remedial_tasks: ["Practice system design trade-offs"],
+        remedial_tasks: ['Practice system design trade-offs'],
         examiner_notes: note,
       },
     });
     expect(evalSubmitRes.status(), await evalSubmitRes.text()).toBe(201);
 
-    // 4. Student retrieves received 1-on-1 evaluations and confirms Examiner verdict & notes synced
+    // 5. Student retrieves received 1-on-1 evaluations and confirms Examiner verdict & notes synced
     const myEvalsRes = await request.get(`${BACKEND_URL}/api/v1/training/examiner/evaluations/me`, {
       headers: authHeaders(studentToken),
     });
