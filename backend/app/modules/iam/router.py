@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic.alias_generators import to_camel
 from sqlalchemy import func, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +17,16 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.modules.audit.service import list_audit_logs, record_audit_event
-from app.modules.iam.models import Role, RoleName, User, UserRole
+from app.modules.iam.models import ExaminerProfile, RecruiterProfile, Role, RoleName, User, UserRole
+from app.modules.student.models import (
+    DegreeType,
+    ProgramLevel,
+    ProgramType,
+    Student,
+    StudentCategory,
+    StudentProfile,
+    WorkDomain,
+)
 from app.modules.iam.security import (
     CurrentPrincipal,
     create_session_token,
@@ -50,6 +61,251 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=255)
     role: RoleName
     organization_or_dept: Optional[str] = Field(default=None, max_length=255)
+    recruiter_profile: Optional["RecruiterProfileDetailsIn"] = None
+    examiner_profile: Optional["ExaminerProfileDetailsIn"] = None
+    student_profile: Optional["StudentSignupProfileIn"] = None
+
+    @model_validator(mode="after")
+    def validate_profile_role(self) -> "RegisterRequest":
+        if self.role != RoleName.STUDENT and self.student_profile is not None:
+            raise ValueError("student_profile is only valid for STUDENT registrations")
+        if self.role != RoleName.RECRUITER and self.recruiter_profile is not None:
+            raise ValueError("recruiter_profile is only valid for RECRUITER registrations")
+        if self.role != RoleName.EXAMINER and self.examiner_profile is not None:
+            raise ValueError("examiner_profile is only valid for EXAMINER registrations")
+        return self
+
+
+class StudentSignupProfileIn(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    roll_number: str = Field(..., min_length=2, max_length=32)
+    program: ProgramType
+    current_level: ProgramLevel
+    degree_type: DegreeType
+    cgpa: Decimal = Field(..., ge=Decimal("0.00"), le=Decimal("10.00"))
+    active_backlogs: int = Field(..., ge=0)
+    gender: str = Field(..., min_length=1, max_length=32)
+    personal_email: EmailStr
+    mobile_number: str = Field(..., min_length=8, max_length=24)
+    state: str = Field(..., min_length=2, max_length=100)
+    category: StudentCategory
+    is_working_professional: bool = False
+    years_of_experience: Optional[Decimal] = Field(default=None, ge=Decimal("0.0"), le=Decimal("50.0"))
+    work_domain: Optional[WorkDomain] = None
+    present_company: Optional[str] = Field(default=None, max_length=160)
+    work_location: Optional[str] = Field(default=None, max_length=120)
+    current_ctc_lpa: Optional[Decimal] = Field(default=None, ge=Decimal("0.0"), le=Decimal("500.0"))
+
+    @model_validator(mode="after")
+    def validate_working_professional_fields(self) -> "StudentSignupProfileIn":
+        if self.is_working_professional:
+            if self.years_of_experience is None:
+                raise ValueError("years_of_experience is required when is_working_professional is True")
+            if self.work_domain is None:
+                raise ValueError("work_domain is required when is_working_professional is True")
+            if not self.present_company or not self.present_company.strip():
+                raise ValueError("present_company is required when is_working_professional is True")
+            if not self.work_location or not self.work_location.strip():
+                raise ValueError("work_location is required when is_working_professional is True")
+            if self.current_ctc_lpa is None:
+                raise ValueError("current_ctc_lpa is required when is_working_professional is True")
+        return self
+
+
+class RecruiterProfileDetailsIn(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    mobile_number: str = Field(..., min_length=8, max_length=24)
+    company_name: str = Field(..., min_length=1, max_length=160)
+    company_type: Literal["PRODUCT", "MNC_ENTERPRISE", "STARTUP", "CONSULTING_ANALYTICS", "RESEARCH_PSU"]
+    company_size: str = Field(..., min_length=1, max_length=80)
+    founded_year: Optional[str] = Field(default=None, max_length=4)
+    company_website: str = Field(..., min_length=1, max_length=255)
+    company_linkedin_url: Optional[str] = Field(default=None, max_length=255)
+    cin_or_gst_number: Optional[str] = Field(default=None, max_length=64)
+    headquarters_location: str = Field(..., min_length=1, max_length=160)
+    hiring_locations: str = Field(..., min_length=1, max_length=500)
+    work_mode: Literal["HYBRID", "ONSITE", "REMOTE", "FLEXIBLE"]
+    company_overview: str = Field(..., min_length=1, max_length=5000)
+    designation: str = Field(..., min_length=1, max_length=160)
+    linkedin_url: str = Field(..., min_length=1, max_length=255)
+    hiring_mode: Literal["INTERNSHIP", "FULL_TIME", "BOTH"]
+    target_roles: str = Field(..., min_length=1, max_length=500)
+    expected_headcount: str = Field(..., min_length=1, max_length=80)
+    compensation_range: str = Field(..., min_length=1, max_length=160)
+    policy_accepted: bool
+
+
+class ExaminerProfileDetailsIn(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    mobile_number: str = Field(..., min_length=8, max_length=24)
+    category: Literal["IITM_FACULTY", "IITM_RESEARCH_TA", "INDUSTRY_MENTOR", "IITM_ALUMNI"]
+    organization: str = Field(..., min_length=1, max_length=255)
+    designation: str = Field(..., min_length=1, max_length=160)
+    years_experience: float = Field(..., ge=0, le=70)
+    linkedin_url: str = Field(..., min_length=1, max_length=255)
+    portfolio_or_scholar_url: Optional[str] = Field(default=None, max_length=255)
+    evaluation_domain: Literal["DATA_SCIENCE", "SOFTWARE_DEVELOPMENT", "BOTH"]
+    specializations: str = Field(..., min_length=1, max_length=500)
+    weekly_viva_capacity: int = Field(..., ge=0, le=100)
+    preferred_time_window: str = Field(..., min_length=1, max_length=120)
+    cv_drive_url: Optional[str] = Field(default=None, max_length=512)
+    coi_accepted: bool
+
+
+class RecruiterProfileDetailsOut(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, from_attributes=True, populate_by_name=True)
+
+    mobile_number: Optional[str]
+    company_name: Optional[str]
+    company_type: Optional[str]
+    company_size: Optional[str]
+    founded_year: Optional[str]
+    company_website: Optional[str]
+    company_linkedin_url: Optional[str]
+    cin_or_gst_number: Optional[str]
+    headquarters_location: Optional[str]
+    hiring_locations: Optional[str]
+    work_mode: Optional[str]
+    company_overview: Optional[str]
+    designation: Optional[str]
+    linkedin_url: Optional[str]
+    hiring_mode: Optional[str]
+    target_roles: Optional[str]
+    expected_headcount: Optional[str]
+    compensation_range: Optional[str]
+    policy_accepted: Optional[bool]
+
+
+class ExaminerProfileDetailsOut(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, from_attributes=True, populate_by_name=True)
+
+    mobile_number: Optional[str]
+    category: Optional[str]
+    organization: Optional[str]
+    designation: Optional[str]
+    years_experience: Optional[float]
+    linkedin_url: Optional[str]
+    portfolio_or_scholar_url: Optional[str]
+    evaluation_domain: Optional[str]
+    specializations: Optional[str]
+    weekly_viva_capacity: Optional[int]
+    preferred_time_window: Optional[str]
+    cv_drive_url: Optional[str]
+    coi_accepted: Optional[bool]
+
+
+RegisterRequest.model_rebuild()
+
+
+async def _ensure_student_record(
+    db: AsyncSession,
+    user: User,
+    profile_details: Optional[StudentSignupProfileIn] = None,
+) -> Student:
+    stmt = select(Student).options(selectinload(Student.profile)).where(Student.user_id == user.id)
+    student = (await db.execute(stmt)).scalar_one_or_none()
+
+    roll_number = (
+        profile_details.roll_number.strip().upper()
+        if profile_details
+        else user.email.split("@", 1)[0].strip().upper()
+    )
+    if not roll_number or len(roll_number) > 32:
+        roll_number = f"STU-{user.id.hex[:12].upper()}"
+
+    if student is None:
+        existing_roll = (
+            await db.execute(select(Student).where(Student.roll_number == roll_number))
+        ).scalar_one_or_none()
+        if existing_roll is not None and existing_roll.user_id != user.id:
+            if profile_details is not None:
+                raise HTTPException(status_code=409, detail="A student already uses this roll number.")
+            roll_number = f"{roll_number[:24]}_{user.id.hex[:6].upper()}"
+
+        program = (
+            profile_details.program
+            if profile_details
+            else (
+                ProgramType.BS_ELECTRONIC_SYSTEMS
+                if user.email.lower().endswith("@es.study.iitm.ac.in")
+                else ProgramType.BS_DATA_SCIENCE
+            )
+        )
+        student = Student(
+            user_id=user.id,
+            roll_number=roll_number,
+            program=program,
+            degree_type=profile_details.degree_type if profile_details else DegreeType.STANDALONE,
+            current_level=profile_details.current_level if profile_details else ProgramLevel.FOUNDATION,
+            cgpa=profile_details.cgpa if profile_details else Decimal("0.00"),
+            active_backlogs=profile_details.active_backlogs if profile_details else 0,
+        )
+        student_profile = None
+        if profile_details is not None:
+            student_profile = StudentProfile()
+            student.profile = student_profile
+        db.add(student)
+        await db.flush()
+    else:
+        student_profile = student.profile
+
+    if profile_details is not None:
+        student.roll_number = roll_number
+        student.program = profile_details.program
+        student.current_level = profile_details.current_level
+        student.degree_type = profile_details.degree_type
+        student.cgpa = profile_details.cgpa
+        student.active_backlogs = profile_details.active_backlogs
+
+        if student_profile is None:
+            student_profile = StudentProfile(student_id=student.id)
+            db.add(student_profile)
+        student_profile.gender = profile_details.gender.strip()
+        student_profile.personal_email = str(profile_details.personal_email).strip().lower()
+        student_profile.phone = profile_details.mobile_number.strip()
+        student_profile.state = profile_details.state.strip()
+        student_profile.category = profile_details.category
+        student_profile.is_working_professional = profile_details.is_working_professional
+        student_profile.years_of_experience = profile_details.years_of_experience
+        student_profile.work_domain = profile_details.work_domain
+        student_profile.present_company = (
+            profile_details.present_company.strip() if profile_details.present_company else None
+        )
+        student_profile.work_location = profile_details.work_location.strip() if profile_details.work_location else None
+        student_profile.current_ctc_lpa = profile_details.current_ctc_lpa
+
+    await db.flush()
+    return student
+
+
+def _registration_response(user: User, role: RoleName) -> "PendingRegistrationOut":
+    recruiter_profile = (
+        RecruiterProfileDetailsOut.model_validate(user.recruiter_profile)
+        if role == RoleName.RECRUITER
+        and user.recruiter_profile is not None
+        and user.recruiter_profile.company_name
+        else None
+    )
+    examiner_profile = (
+        ExaminerProfileDetailsOut.model_validate(user.examiner_profile)
+        if role == RoleName.EXAMINER and user.examiner_profile is not None and user.examiner_profile.category
+        else None
+    )
+    return PendingRegistrationOut(
+        user_id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        role=role,
+        organization_or_dept=user.organization_or_dept,
+        approval_status=user.approval_status,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        recruiter_profile=recruiter_profile,
+        examiner_profile=examiner_profile,
+    )
 
 
 class RegistrationDecisionRequest(BaseModel):
@@ -83,6 +339,8 @@ class PendingRegistrationOut(BaseModel):
     approval_status: str
     is_active: bool
     created_at: datetime
+    recruiter_profile: Optional[RecruiterProfileDetailsOut] = None
+    examiner_profile: Optional[ExaminerProfileDetailsOut] = None
 
 
 class SwitchRoleRequest(BaseModel):
@@ -218,8 +476,16 @@ async def register_account(
         organization_or_dept=payload.organization_or_dept.strip() if payload.organization_or_dept else None,
         password_hash=hash_password(payload.password),
     )
+    if payload.role == RoleName.RECRUITER:
+        profile_fields = payload.recruiter_profile.model_dump() if payload.recruiter_profile else {}
+        user.recruiter_profile = RecruiterProfile(**profile_fields)
+    elif payload.role == RoleName.EXAMINER:
+        profile_fields = payload.examiner_profile.model_dump() if payload.examiner_profile else {}
+        user.examiner_profile = ExaminerProfile(**profile_fields)
     db.add(user)
     await db.flush()
+    if payload.role == RoleName.STUDENT:
+        await _ensure_student_record(db, user, payload.student_profile)
     db.add(UserRole(user_id=user.id, role_id=role_obj.id, is_primary=True))
     await db.flush()
 
@@ -240,16 +506,7 @@ async def register_account(
         user_agent=request.headers.get("user-agent"),
     )
 
-    return PendingRegistrationOut(
-        user_id=str(user.id),
-        email=user.email,
-        full_name=user.full_name,
-        role=payload.role,
-        organization_or_dept=user.organization_or_dept,
-        approval_status=user.approval_status,
-        is_active=user.is_active,
-        created_at=user.created_at,
-    )
+    return _registration_response(user, payload.role)
 
 
 @router.get("/admin/registrations", response_model=list[PendingRegistrationOut])
@@ -260,7 +517,11 @@ async def list_registrations(
 ) -> list[PendingRegistrationOut]:
     stmt = (
         select(User)
-        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .options(
+            selectinload(User.user_roles).selectinload(UserRole.role),
+            selectinload(User.recruiter_profile),
+            selectinload(User.examiner_profile),
+        )
         .order_by(User.created_at.desc())
     )
     if status_filter:
@@ -270,18 +531,7 @@ async def list_registrations(
     results: list[PendingRegistrationOut] = []
     for u in users:
         primary_role = u.user_roles[0].role.name if u.user_roles else RoleName.STUDENT
-        results.append(
-            PendingRegistrationOut(
-                user_id=str(u.id),
-                email=u.email,
-                full_name=u.full_name,
-                role=primary_role,
-                organization_or_dept=u.organization_or_dept,
-                approval_status=u.approval_status,
-                is_active=u.is_active,
-                created_at=u.created_at,
-            )
-        )
+        results.append(_registration_response(u, primary_role))
     return results
 
 
@@ -295,7 +545,11 @@ async def decide_registration(
 ) -> PendingRegistrationOut:
     stmt = (
         select(User)
-        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .options(
+            selectinload(User.user_roles).selectinload(UserRole.role),
+            selectinload(User.recruiter_profile),
+            selectinload(User.examiner_profile),
+        )
         .where(User.id == user_id)
     )
     user = (await db.execute(stmt)).scalar_one_or_none()
@@ -330,16 +584,7 @@ async def decide_registration(
         ip_address=request.client.host if request.client else None,
     )
 
-    return PendingRegistrationOut(
-        user_id=str(user.id),
-        email=user.email,
-        full_name=user.full_name,
-        role=primary_role,
-        organization_or_dept=user.organization_or_dept,
-        approval_status=user.approval_status,
-        is_active=user.is_active,
-        created_at=user.created_at,
-    )
+    return _registration_response(user, primary_role)
 
 
 @router.post("/admin/users", response_model=PendingRegistrationOut, status_code=status.HTTP_201_CREATED)
@@ -373,6 +618,14 @@ async def admin_create_user(
     db.add(user)
     await db.flush()
 
+    if payload.role == RoleName.STUDENT:
+        await _ensure_student_record(db, user)
+
+    if payload.role == RoleName.RECRUITER:
+        user.recruiter_profile = RecruiterProfile()
+    elif payload.role == RoleName.EXAMINER:
+        user.examiner_profile = ExaminerProfile()
+
     db.add(
         UserRole(
             user_id=user.id,
@@ -399,16 +652,7 @@ async def admin_create_user(
         ip_address=request.client.host if request.client else None,
     )
 
-    return PendingRegistrationOut(
-        user_id=str(user.id),
-        email=user.email,
-        full_name=user.full_name,
-        role=payload.role,
-        organization_or_dept=user.organization_or_dept,
-        approval_status=user.approval_status,
-        is_active=user.is_active,
-        created_at=user.created_at,
-    )
+    return _registration_response(user, payload.role)
 
 
 @router.patch("/admin/users/{user_id}", response_model=PendingRegistrationOut)
@@ -421,7 +665,11 @@ async def admin_update_user(
 ) -> PendingRegistrationOut:
     stmt = (
         select(User)
-        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .options(
+            selectinload(User.user_roles).selectinload(UserRole.role),
+            selectinload(User.recruiter_profile),
+            selectinload(User.examiner_profile),
+        )
         .where(User.id == user_id)
     )
     user = (await db.execute(stmt)).scalar_one_or_none()
@@ -477,7 +725,14 @@ async def admin_update_user(
                 is_primary=True,
             )
         )
+        if payload.role == RoleName.RECRUITER and user.recruiter_profile is None:
+            user.recruiter_profile = RecruiterProfile()
+        elif payload.role == RoleName.EXAMINER and user.examiner_profile is None:
+            user.examiner_profile = ExaminerProfile()
         active_role = payload.role
+
+    if active_role == RoleName.STUDENT:
+        await _ensure_student_record(db, user)
 
     await db.flush()
 
@@ -499,16 +754,7 @@ async def admin_update_user(
         ip_address=request.client.host if request.client else None,
     )
 
-    return PendingRegistrationOut(
-        user_id=str(user.id),
-        email=user.email,
-        full_name=user.full_name,
-        role=active_role,
-        organization_or_dept=user.organization_or_dept,
-        approval_status=user.approval_status,
-        is_active=user.is_active,
-        created_at=user.created_at,
-    )
+    return _registration_response(user, active_role)
 
 
 @router.delete("/admin/users/{user_id}", status_code=status.HTTP_200_OK)
@@ -676,6 +922,7 @@ async def google_login(
             )
         )
         await db.flush()
+        await _ensure_student_record(db, user)
 
         await record_audit_event(
             db,
@@ -711,6 +958,8 @@ async def google_login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Google authentication is available only for student accounts.",
         )
+
+    await _ensure_student_record(db, user)
 
     if user.google_sub is None:
         user.google_sub = google_sub

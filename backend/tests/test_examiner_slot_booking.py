@@ -401,6 +401,16 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
         try:
+            snapshot_init = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=admin_headers,
+                json={
+                    "studentRoll": student_a_email.split("@", 1)[0].upper(),
+                    "snapshot": {"examinerSlots": []},
+                },
+            )
+            assert snapshot_init.status_code == 200, snapshot_init.text
+
             # Register and approve the examiner
             registration = await client.post(
                 "/api/v1/auth/register",
@@ -547,6 +557,16 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
         try:
+            snapshot_init = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=admin_headers,
+                json={
+                    "studentRoll": student_a_email.split("@", 1)[0].upper(),
+                    "snapshot": {"examinerSlots": []},
+                },
+            )
+            assert snapshot_init.status_code == 200, snapshot_init.text
+
             # Register and approve one examiner.
             registration = await client.post(
                 "/api/v1/auth/register",

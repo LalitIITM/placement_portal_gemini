@@ -147,6 +147,8 @@ async def test_google_endpoint_creates_pending_student(monkeypatch):
             mock_result(None),
             mock_result(None),
             mock_result(student_role),
+            mock_result(None),
+            mock_result(None),
         ]
     )
     db.flush = AsyncMock()
@@ -215,7 +217,14 @@ async def test_google_endpoint_allows_approved_student(monkeypatch):
     user.user_roles = [UserRole(role=student_role, is_primary=True)]
 
     db = MagicMock()
-    db.execute = AsyncMock(return_value=mock_result(user))
+    db.execute = AsyncMock(
+        side_effect=[
+            mock_result(user),
+            mock_result(None),
+            mock_result(None),
+        ]
+    )
+    db.flush = AsyncMock()
 
     monkeypatch.setattr(
         iam_router,
@@ -237,6 +246,7 @@ async def test_google_endpoint_allows_approved_student(monkeypatch):
         "record_audit_event",
         AsyncMock(),
     )
+    monkeypatch.setattr(db, "add", MagicMock())
 
     response = await iam_router.google_login(
         GoogleLoginRequest(credential="mock-google-token-123456789"),

@@ -1,9 +1,10 @@
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -37,6 +38,68 @@ class User(Base, TimestampMixin):
     user_roles: Mapped[list["UserRole"]] = relationship(
         "UserRole", back_populates="user", foreign_keys="UserRole.user_id", cascade="all, delete-orphan"
     )
+    recruiter_profile: Mapped[Optional["RecruiterProfile"]] = relationship(
+        "RecruiterProfile", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    examiner_profile: Mapped[Optional["ExaminerProfile"]] = relationship(
+        "ExaminerProfile", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class RecruiterProfile(Base, TimestampMixin):
+    __tablename__ = "recruiter_profiles"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_recruiter_profile_user"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    mobile_number: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    company_name: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    company_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    company_size: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    founded_year: Mapped[Optional[str]] = mapped_column(String(4), nullable=True)
+    company_website: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    company_linkedin_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    cin_or_gst_number: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    headquarters_location: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    hiring_locations: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    work_mode: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    company_overview: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    designation: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    linkedin_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    hiring_mode: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    target_roles: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    expected_headcount: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    compensation_range: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    policy_accepted: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+
+    user: Mapped["User"] = relationship("User", back_populates="recruiter_profile")
+
+
+class ExaminerProfile(Base, TimestampMixin):
+    __tablename__ = "examiner_profiles"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_examiner_profile_user"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    mobile_number: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    category: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    organization: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    designation: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    years_experience: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 1), nullable=True)
+    linkedin_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    portfolio_or_scholar_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    evaluation_domain: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    specializations: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    weekly_viva_capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    preferred_time_window: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    cv_drive_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    coi_accepted: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+
+    user: Mapped["User"] = relationship("User", back_populates="examiner_profile")
 
 
 class Role(Base, TimestampMixin):

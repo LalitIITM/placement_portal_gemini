@@ -23,6 +23,7 @@ export interface StudentOnboardingDetails {
   cgpa: string;
   activeBacklogs: number;
   programLevel: ProgramLevelOption;
+  program: ProgramTypeOption;
   degreeType: DegreeTypeOption;
   applyingTrack: StudentTrackOption;
   targetDomain: QuizDomainOption;
@@ -41,12 +42,14 @@ export interface StudentOnboardingDetails {
 
 export interface StudentOnboardingDraft {
   fullName: string;
+  rollNumber: string;
   email: string;
-  password: string;
+  password : string;
   personalEmail: string;
   mobileNumber: string;
   cgpa: string;
   activeBacklogs: number;
+  program: ProgramTypeOption;
   programLevel: ProgramLevelOption;
   hasDiplomaDataScience: boolean;
   hasDiplomaProgramming: boolean;
@@ -117,11 +120,10 @@ export interface RegistrationRequestRecord {
   email: string;
   role: Exclude<Role, "ADMIN">;
   orgOrDept: string;
-  password: string;
   status: RegistrationApprovalStatus;
   submittedAt: string;
   reviewedBy?: string;
-  paymentStatus?: "PAID" | "NOT_REQUIRED";
+  paymentStatus?:"PENDING" | "PAID" | "NOT_REQUIRED";
   studentProfileDetails?: StudentOnboardingDetails;
   examinerProfileDetails?: ExaminerOnboardingDetails;
   recruiterProfileDetails?: RecruiterOnboardingDetails;
@@ -146,6 +148,12 @@ export type CategoryOption =
   | "SC_ST";
 
 export type DegreeTypeOption = "STANDALONE" | "DUAL_DEGREE";
+
+export type ProgramTypeOption =
+  | "BS_DATA_SCIENCE"
+  | "BS_ELECTRONIC_SYSTEMS"
+  | "BS_AEROSPACE"
+  | "BS_DATA_SCIENCE_MANAGEMENT";
 
 export type WorkDomainOption =
   | "DATA_SCIENCE"

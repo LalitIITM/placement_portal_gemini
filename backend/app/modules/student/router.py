@@ -117,7 +117,6 @@ class StudentWorkspaceOut(BaseModel):
     active_backlogs: int
     academic_standing: AcademicStanding
     is_placed: bool
-    graduation_year: int
     profile: dict
     skills: list[dict]
     resumes: list[ResumeOut]
@@ -133,35 +132,15 @@ async def _get_or_create_student(db: AsyncSession, principal: CurrentPrincipal) 
         )
         .where(Student.user_id == principal.user.id)
     )
+
     student = (await db.execute(stmt)).scalar_one_or_none()
+
     if student is None:
-        local_part = principal.user.email.split("@")[0].upper()
-        if len(local_part) <= 12:
-            prefix = local_part
-        else:
-            uid_suffix = str(principal.user.id).replace("-", "").upper()[:4]
-            prefix = f"{local_part[:7]}_{uid_suffix}"
-        
-        prog = (
-            ProgramType.BS_ELECTRONIC_SYSTEMS
-            if principal.user.email.endswith("@es.study.iitm.ac.in")
-            else ProgramType.BS_DATA_SCIENCE
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student profile has not been submitted yet.",
         )
-        student = Student(
-            user_id=principal.user.id,
-            roll_number=prefix,
-            program=prog,
-            degree_type=DegreeType.STANDALONE,
-            current_level=ProgramLevel.DIPLOMA,
-            cgpa=Decimal("8.25"),
-            active_backlogs=0,
-            graduation_year=2027,
-        )
-        db.add(student)
-        await db.flush()
-        db.add(StudentProfile(student_id=student.id))
-        await db.flush()
-        student = (await db.execute(stmt)).scalar_one()
+
     return student
 
 
@@ -180,7 +159,6 @@ def _serialize_workspace(student: Student, principal: CurrentPrincipal) -> Stude
         active_backlogs=student.active_backlogs,
         academic_standing=student.academic_standing,
         is_placed=student.is_placed,
-        graduation_year=student.graduation_year,
         profile={
             "headline": p.headline if p else None,
             "bio": p.bio if p else None,
@@ -509,6 +487,7 @@ async def get_admin_student_dossier(
 ) -> dict:
     """Role-authorized complete student dossier merging Student tables, StudentProfileRecord, StudentResumeRecord & STUDENT_DOCS."""
     from sqlalchemy import func as sql_func
+
     from app.modules.iam.models import User
     from app.modules.portal_state.models import (
         PortalStateSnapshot,
@@ -537,10 +516,10 @@ async def get_admin_student_dossier(
     if user is None and ref_clean:
         # Match by roll number prefix (e.g., 21F3001013 -> 21f3001013@%)
         user = (
-            await db.execute(
-                select(User).where(sql_func.lower(User.email).like(f"{ref_clean.lower()}@%"))
-            )
-        ).scalars().first()
+            (await db.execute(select(User).where(sql_func.lower(User.email).like(f"{ref_clean.lower()}@%"))))
+            .scalars()
+            .first()
+        )
 
     inferred_roll = (
         user.email.split("@")[0].upper()
@@ -563,9 +542,7 @@ async def get_admin_student_dossier(
             selectinload(Student.resumes),
         )
         .where(
-            (Student.user_id == user.id)
-            if user
-            else (sql_func.upper(Student.roll_number) == inferred_roll)
+            (Student.user_id == user.id) if user else (sql_func.upper(Student.roll_number) == inferred_roll)
         )
     )
     student = (await db.execute(stmt)).scalar_one_or_none()
@@ -584,12 +561,16 @@ async def get_admin_student_dossier(
 
     roll_key = (prof_rec.student_roll if prof_rec else inferred_roll).upper()
     resume_recs = (
-        await db.execute(
-            select(StudentResumeRecord).where(
-                sql_func.upper(StudentResumeRecord.student_roll) == roll_key
+        (
+            await db.execute(
+                select(StudentResumeRecord).where(
+                    sql_func.upper(StudentResumeRecord.student_roll) == roll_key
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     roll_docs_row = (
         await db.execute(
@@ -612,7 +593,9 @@ async def get_admin_student_dossier(
                 snap_reg = r_item
                 break
 
-    docs_payload = (roll_docs_row.payload if (roll_docs_row and isinstance(roll_docs_row.payload, dict)) else {})
+    docs_payload = (
+        roll_docs_row.payload if (roll_docs_row and isinstance(roll_docs_row.payload, dict)) else {}
+    )
     marksheet_doc = docs_payload.get("marksheet") if isinstance(docs_payload.get("marksheet"), dict) else {}
     snap_resumes = docs_payload.get("resumes") if isinstance(docs_payload.get("resumes"), list) else []
 
@@ -726,7 +709,9 @@ async def get_admin_student_dossier(
         "organization_or_dept": user.organization_or_dept if user else "IITM BS Degree",
         "has_student_record": bool(student or prof_rec),
         "roll_number": student.roll_number if student else roll_key,
-        "program": student.program.value if student else (prof_rec.target_domain if prof_rec else default_prog),
+        "program": student.program.value
+        if student
+        else (prof_rec.target_domain if prof_rec else default_prog),
         "degree_type": (
             student.degree_type.value
             if student
@@ -753,31 +738,49 @@ async def get_admin_student_dossier(
             else (student.academic_standing.value if student else "GOOD_STANDING")
         ),
         "is_placed": student.is_placed if student else False,
-        "graduation_year": student.graduation_year if student else 2027,
         "profile": {
             "headline": (p.headline if p else None) or (prof_rec.headline if prof_rec else None),
             "bio": p.bio if p else None,
             "gender": (p.gender if p else None) or snap_reg.get("gender"),
             "category": (p.category.value if p else None) or snap_reg.get("category") or "GENERAL",
-            "personal_email": (p.personal_email if p else None) or (prof_rec.personal_email if prof_rec else None) or snap_reg.get("personalEmail"),
-            "phone": (p.phone if p else None) or (prof_rec.mobile_number if prof_rec else None) or snap_reg.get("mobileNumber"),
+            "personal_email": (p.personal_email if p else None)
+            or (prof_rec.personal_email if prof_rec else None)
+            or snap_reg.get("personalEmail"),
+            "phone": (p.phone if p else None)
+            or (prof_rec.mobile_number if prof_rec else None)
+            or snap_reg.get("mobileNumber"),
             "city": p.city if p else None,
             "state": (p.state if p else None) or snap_reg.get("state"),
-            "is_working_professional": (p.is_working_professional if p else False) or bool(snap_reg.get("isWorkingProfessional")),
-            "years_of_experience": (str(p.years_of_experience) if (p and p.years_of_experience is not None) else snap_reg.get("yearsOfExperience")),
+            "is_working_professional": (p.is_working_professional if p else False)
+            or bool(snap_reg.get("isWorkingProfessional")),
+            "years_of_experience": (
+                str(p.years_of_experience)
+                if (p and p.years_of_experience is not None)
+                else snap_reg.get("yearsOfExperience")
+            ),
             "work_domain": (p.work_domain.value if (p and p.work_domain) else snap_reg.get("workDomain")),
             "present_company": (p.present_company if p else None) or snap_reg.get("presentCompany"),
             "work_location": (p.work_location if p else None) or snap_reg.get("workLocation"),
-            "current_ctc_lpa": (str(p.current_ctc_lpa) if (p and p.current_ctc_lpa is not None) else snap_reg.get("currentCtcLpa")),
+            "current_ctc_lpa": (
+                str(p.current_ctc_lpa)
+                if (p and p.current_ctc_lpa is not None)
+                else snap_reg.get("currentCtcLpa")
+            ),
             "github_url": (p.github_url if p else None) or (prof_rec.github_url if prof_rec else None),
             "linkedin_url": (p.linkedin_url if p else None) or (prof_rec.linkedin_url if prof_rec else None),
             "kaggle_url": (p.kaggle_url if p else None) or (prof_rec.kaggle_url if prof_rec else None),
-            "portfolio_url": (p.portfolio_url if p else None) or (prof_rec.portfolio_url if prof_rec else None),
+            "portfolio_url": (p.portfolio_url if p else None)
+            or (prof_rec.portfolio_url if prof_rec else None),
             "marksheet_file_name": (p.marksheet_file_name if p else None) or marksheet_title,
             "marksheet_drive_url": marksheet_drive_url,
             "marksheet_size_bytes": p.marksheet_size_bytes if p else None,
-            "marksheet_uploaded_at": (p.marksheet_uploaded_at.isoformat() if (p and p.marksheet_uploaded_at) else marksheet_uploaded_at),
-            "preferred_roles": (p.preferred_roles if p else None) or (prof_rec.applying_track if prof_rec else None),
+            "marksheet_uploaded_at": (
+                p.marksheet_uploaded_at.isoformat()
+                if (p and p.marksheet_uploaded_at)
+                else marksheet_uploaded_at
+            ),
+            "preferred_roles": (p.preferred_roles if p else None)
+            or (prof_rec.applying_track if prof_rec else None),
             "preferred_locations": p.preferred_locations if p else None,
             "is_open_to_relocate": p.is_open_to_relocate if p else True,
         },

@@ -27,6 +27,8 @@ from app.shared.database import Base, TimestampMixin, generate_uuid
 class ProgramType(str, enum.Enum):
     BS_DATA_SCIENCE = "BS_DATA_SCIENCE"
     BS_ELECTRONIC_SYSTEMS = "BS_ELECTRONIC_SYSTEMS"
+    BS_AEROSPACE = "BS_AEROSPACE"
+    BS_DATA_SCIENCE_MANAGEMENT = "BS_DATA_SCIENCE_MANAGEMENT"
 
 
 class ProgramLevel(str, enum.Enum):
@@ -73,9 +75,7 @@ class Student(Base, TimestampMixin):
         ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     roll_number: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
-    program: Mapped[ProgramType] = mapped_column(
-        Enum(ProgramType, name="program_type_enum"), nullable=False
-    )
+    program: Mapped[ProgramType] = mapped_column(Enum(ProgramType, name="program_type_enum"), nullable=False)
     degree_type: Mapped[DegreeType] = mapped_column(
         Enum(DegreeType, name="degree_type_enum"), default=DegreeType.STANDALONE, nullable=False
     )
@@ -90,7 +90,6 @@ class Student(Base, TimestampMixin):
         nullable=False,
     )
     is_placed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    graduation_year: Mapped[int] = mapped_column(Integer, nullable=False)
 
     profile: Mapped[Optional["StudentProfile"]] = relationship(
         "StudentProfile", back_populates="student", uselist=False, cascade="all, delete-orphan"
@@ -155,7 +154,9 @@ class StudentSkill(Base):
     __table_args__ = (UniqueConstraint("student_id", "skill_name", name="uq_student_skill"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
-    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), nullable=False)
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
     skill_name: Mapped[str] = mapped_column(String(80), index=True, nullable=False)
     proficiency: Mapped[str] = mapped_column(String(32), default="INTERMEDIATE", nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -167,7 +168,9 @@ class StudentProject(Base, TimestampMixin):
     __tablename__ = "student_projects"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
-    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), nullable=False)
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     tech_stack: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -183,7 +186,9 @@ class StudentExperience(Base, TimestampMixin):
     __tablename__ = "student_experiences"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
-    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), nullable=False)
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
     organization: Mapped[str] = mapped_column(String(160), nullable=False)
     role_title: Mapped[str] = mapped_column(String(160), nullable=False)
     experience_type: Mapped[str] = mapped_column(String(40), default="INTERNSHIP", nullable=False)
@@ -197,6 +202,7 @@ class StudentExperience(Base, TimestampMixin):
 
 class Resume(Base, TimestampMixin):
     """BRULE-55: Max 3 active resumes per student (enforced in service + DB trigger)."""
+
     __tablename__ = "resumes"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
@@ -210,6 +216,8 @@ class Resume(Base, TimestampMixin):
     mime_type: Mapped[str] = mapped_column(String(100), default="application/pdf", nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
     student: Mapped["Student"] = relationship("Student", back_populates="resumes")

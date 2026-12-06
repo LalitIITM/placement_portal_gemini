@@ -80,3 +80,164 @@ async def test_examiner_signup_and_admin_approval_workflow():
         )
         assert ok_login.status_code == 200
         assert ok_login.json()["active_role"] == "EXAMINER"
+
+
+@pytest.mark.asyncio
+async def test_recruiter_and_examiner_onboarding_profiles_are_persisted():
+    suffix = uuid.uuid4().hex[:10]
+    recruiter_email = f"recruiter.{suffix}@company.example"
+    examiner_email = f"examiner.{suffix}@study.iitm.ac.in"
+    recruiter_profile = {
+        "mobileNumber": "+91 9876543210",
+        "companyName": "Example Robotics",
+        "companyType": "STARTUP",
+        "companySize": "11-50 employees",
+        "foundedYear": "2020",
+        "companyWebsite": "https://example.test",
+        "companyLinkedinUrl": "https://www.linkedin.com/company/example",
+        "cinOrGstNumber": "GST123",
+        "headquartersLocation": "Chennai, India",
+        "hiringLocations": "Chennai, Bengaluru",
+        "workMode": "HYBRID",
+        "companyOverview": "Robotics and applied machine learning.",
+        "designation": "Talent Partner",
+        "linkedinUrl": "https://www.linkedin.com/in/talent-partner",
+        "hiringMode": "BOTH",
+        "targetRoles": "Software Engineer, Data Scientist",
+        "expectedHeadcount": "1-5 hires",
+        "compensationRange": "12-18 LPA",
+        "policyAccepted": True,
+    }
+    examiner_profile = {
+        "mobileNumber": "+91 9876543211",
+        "category": "INDUSTRY_MENTOR",
+        "organization": "Example Robotics",
+        "designation": "Senior Engineer",
+        "yearsExperience": 8,
+        "linkedinUrl": "https://www.linkedin.com/in/senior-engineer",
+        "portfolioOrScholarUrl": "https://example.test/portfolio",
+        "evaluationDomain": "BOTH",
+        "specializations": "Machine learning, distributed systems",
+        "weeklyVivaCapacity": 5,
+        "preferredTimeWindow": "Weekday evenings",
+        "cvDriveUrl": "https://drive.google.com/file/d/example",
+        "coiAccepted": True,
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        recruiter_registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": recruiter_email,
+                "full_name": "Example Recruiter",
+                "role": "RECRUITER",
+                "recruiter_profile": recruiter_profile,
+            },
+        )
+        examiner_registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": examiner_email,
+                "full_name": "Example Examiner",
+                "role": "EXAMINER",
+                "examiner_profile": examiner_profile,
+            },
+        )
+        assert recruiter_registration.status_code == 201, recruiter_registration.text
+        assert examiner_registration.status_code == 201, examiner_registration.text
+
+        admin_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "full_name": "Placement Admin",
+                "role": "ADMIN",
+            },
+        )
+        assert admin_login.status_code == 200, admin_login.text
+        headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        registrations = await client.get(
+            "/api/v1/admin/registrations",
+            params={"status_filter": "PENDING"},
+            headers=headers,
+        )
+        assert registrations.status_code == 200, registrations.text
+        rows = {row["email"]: row for row in registrations.json()}
+
+    assert rows[recruiter_email]["recruiter_profile"]["companyName"] == "Example Robotics"
+    assert rows[recruiter_email]["recruiter_profile"]["companyType"] == "STARTUP"
+    assert rows[examiner_email]["examiner_profile"]["organization"] == "Example Robotics"
+    assert rows[examiner_email]["examiner_profile"]["yearsExperience"] == 8.0
+
+
+@pytest.mark.asyncio
+async def test_student_signup_persists_onboarding_profile():
+    roll_number = f"26F{uuid.uuid4().hex[:7].upper()}"
+    email = f"{roll_number.lower()}@ds.study.iitm.ac.in"
+    password = "StudentPass_123!"
+    profile = {
+        "rollNumber": roll_number,
+        "program": "BS_AEROSPACE",
+        "currentLevel": "BSC",
+        "degreeType": "DUAL_DEGREE",
+        "cgpa": "8.42",
+        "activeBacklogs": 1,
+        "gender": "Prefer not to say",
+        "personalEmail": "student.personal@example.com",
+        "mobileNumber": "+91 9876543212",
+        "state": "Tamil Nadu",
+        "category": "GENERAL",
+        "isWorkingProfessional": False,
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "password": password,
+                "full_name": "Aerospace Student",
+                "role": "STUDENT",
+                "student_profile": profile,
+            },
+        )
+        assert registration.status_code == 201, registration.text
+
+        admin_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "full_name": "Placement Admin",
+                "role": "ADMIN",
+            },
+        )
+        assert admin_login.status_code == 200, admin_login.text
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        approval = await client.post(
+            f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approval.status_code == 200, approval.text
+
+        student_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={"email": email, "password": password, "role": "STUDENT"},
+        )
+        assert student_login.status_code == 200, student_login.text
+        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+        workspace = await client.get("/api/v1/students/me", headers=student_headers)
+
+    assert workspace.status_code == 200, workspace.text
+    data = workspace.json()
+    assert data["roll_number"] == roll_number
+    assert data["program"] == "BS_AEROSPACE"
+    assert data["current_level"] == "BSC"
+    assert data["degree_type"] == "DUAL_DEGREE"
+    assert data["cgpa"] == "8.42"
+    assert data["active_backlogs"] == 1
+    assert data["profile"]["personal_email"] == "student.personal@example.com"

@@ -15,6 +15,7 @@ import type {
   DegreeTypeOption,
   ExaminerOnboardingDetails,
   ProgramLevelOption,
+  ProgramTypeOption,
   QuizDomainOption,
   RecruiterOnboardingDetails,
   Role,
@@ -123,7 +124,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             autoComplete="off"
             className="space-y-4 text-xs"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
                   Full Name <span className="text-rose-400">*</span>
@@ -142,6 +143,26 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
                 />
               </div>
+
+              <div>
+                <label className="block text-slate-300 font-medium mb-1">
+                  IITM Roll Number <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={studentDraft.rollNumber}
+                  onChange={(e) =>
+                    setStudentDraft({
+                      ...studentDraft,
+                      rollNumber: e.target.value.toUpperCase().trim(),
+                    })
+                  }
+                  placeholder="e.g., 23f1002345"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
                   IITM Student Email <span className="text-rose-400">*</span>
@@ -352,7 +373,35 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <span className="text-rose-400">*</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Academic Programme */}
+                <div>
+                  <label className="block text-slate-300 font-medium mb-1">
+                    Academic Programme <span className="text-rose-400">*</span>
+                  </label>
+                  <select
+                    required
+                    value={studentDraft.program}
+                    onChange={(e) =>
+                      setStudentDraft({
+                        ...studentDraft,
+                        program: e.target.value as ProgramTypeOption,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                  >
+                    <option value="BS_DATA_SCIENCE">BS Data Science</option>
+                    <option value="BS_ELECTRONIC_SYSTEMS">
+                      BS Electronic Systems
+                    </option>
+                    <option value="BS_AEROSPACE">BS Aerospace</option>
+                    <option value="BS_DATA_SCIENCE_MANAGEMENT">
+                      BS Data Science in Management
+                    </option>
+                  </select>
+                </div>
+
+                {/* Current Program Level */}
                 <div>
                   <label className="block text-slate-300 font-medium mb-1">
                     Current Program Level{" "}
@@ -365,6 +414,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       const nextLevel = e.target.value as ProgramLevelOption;
                       const isDegree =
                         nextLevel === "BSC" || nextLevel === "BS";
+
                       setStudentDraft({
                         ...studentDraft,
                         programLevel: nextLevel,

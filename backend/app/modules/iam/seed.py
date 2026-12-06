@@ -171,7 +171,6 @@ async def ensure_base_seed(db: AsyncSession) -> None:
                     current_level=ProgramLevel.DIPLOMA,
                     cgpa=Decimal("8.25"),
                     active_backlogs=0,
-                    graduation_year=2027,
                 )
                 db.add(student)
                 await db.flush()

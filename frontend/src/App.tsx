@@ -125,6 +125,8 @@ export default function App() {
   const [authMode, setAuthMode] = useState<AuthMode>("SIGN_IN");
   const INITIAL_STUDENT_DRAFT: StudentOnboardingDraft = {
     fullName: "",
+    rollNumber: "",
+    program: "BS_DATA_SCIENCE",
     email: "",
     password: "",
     personalEmail: "",
@@ -1121,7 +1123,6 @@ export default function App() {
       id: finalId,
       fullName: cleanName,
       email: cleanEmail,
-      password: "••••••••",
       role: adminNewRole,
       orgOrDept: cleanOrg,
       status: adminNewStatus,
@@ -1398,7 +1399,6 @@ export default function App() {
       email: "shyam@ds.iitm.ac.in",
       role: "EXAMINER",
       orgOrDept: "Technical Viva & Assessment Panel",
-      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 11:00 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1409,7 +1409,6 @@ export default function App() {
       email: "lalit@iit.in",
       role: "RECRUITER",
       orgOrDept: "Ricoh India • Talent Acquisition",
-      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 14:20 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1420,7 +1419,6 @@ export default function App() {
       email: "lalit@iit.in",
       role: "RECRUITER",
       orgOrDept: "Swiggy • Campus & Lateral Hiring",
-      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 15:10 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1431,7 +1429,6 @@ export default function App() {
       email: "coordinator@study.iitm.ac.in",
       role: "TRAINING_COORDINATOR",
       orgOrDept: "IITM BS Career Readiness & Training Cell",
-      password: "••••••••",
       status: "APPROVED",
       submittedAt: "2026-11-11 16:00 IST",
       reviewedBy: "placement.admin@iitm.ac.in",
@@ -1442,7 +1439,6 @@ export default function App() {
       email: "23f1004512@ds.study.iitm.ac.in",
       role: "STUDENT",
       orgOrDept: "BS Data Science • Roll 23F1004512",
-      password: "••••••••",
       status: "PENDING",
       submittedAt: "2026-11-18 10:05 IST",
     },
@@ -2316,18 +2312,23 @@ export default function App() {
               (r: Record<string, string>) =>
                 fromBackendRole(r.role) !== "ADMIN",
             )
-            .map((r: Record<string, string>) => ({
-              id: r.user_id,
-              fullName: r.full_name,
-              email: r.email,
-              role: fromBackendRole(r.role) as Exclude<Role, "ADMIN">,
-              orgOrDept: r.organization_or_dept || "IITM BS Portal",
-              password: "••••••••",
+            .map((r: Record<string, unknown>) => ({
+              id: String(r.user_id || ""),
+              fullName: String(r.full_name || ""),
+              email: String(r.email || ""),
+              role: fromBackendRole(String(r.role)) as Exclude<Role, "ADMIN">,
+              orgOrDept: String(r.organization_or_dept || "IITM BS Portal"),
               status:
                 (r.approval_status as RegistrationApprovalStatus) || "PENDING",
               submittedAt: r.created_at
-                ? new Date(r.created_at).toLocaleString("en-IN")
+                ? new Date(String(r.created_at)).toLocaleString("en-IN")
                 : "PostgreSQL",
+              recruiterProfileDetails: r.recruiter_profile
+                ? (r.recruiter_profile as RecruiterOnboardingDetails)
+                : undefined,
+              examinerProfileDetails: r.examiner_profile
+                ? (r.examiner_profile as ExaminerOnboardingDetails)
+                : undefined,
             })),
         );
 
@@ -3338,10 +3339,11 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: normalized,
-          password: "••••••••",
           full_name: cleanName,
           role: toBackendRole(selectedRole),
           organization_or_dept: cleanOrg,
+          recruiter_profile: recruiterDetailsPayload,
+          examiner_profile: examinerDetailsPayload,
         }),
       });
       if (res.ok) {
@@ -3368,7 +3370,6 @@ export default function App() {
       email: normalized,
       role: selectedRole,
       orgOrDept: cleanOrg,
-      password: password || "123456",
       status: "PENDING",
       submittedAt:
         new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
@@ -3563,6 +3564,7 @@ export default function App() {
     setEligibilityVerdict(null);
 
     const normalizedEmail = studentDraft.email.trim().toLowerCase();
+    const cleanRollNumber = studentDraft.rollNumber.trim().toUpperCase();
     const cleanFullName = studentDraft.fullName.trim();
     const cleanPersonalEmail = studentDraft.personalEmail.trim().toLowerCase();
     const cleanMobile = studentDraft.mobileNumber.trim();
@@ -3571,6 +3573,7 @@ export default function App() {
     if (
       !cleanFullName ||
       !normalizedEmail ||
+      !cleanRollNumber ||
       !studentDraft.password.trim() ||
       !cleanPersonalEmail ||
       !cleanMobile ||
@@ -3675,7 +3678,7 @@ export default function App() {
     setPaymentProcessing(true);
     const normalizedEmail = studentDraft.email.trim().toLowerCase();
     const cleanFullName = studentDraft.fullName.trim();
-    const rollCode = normalizedEmail.split("@")[0].toUpperCase();
+    const rollCode = studentDraft.rollNumber.trim().toUpperCase();
 
     const isDegreeLevel =
       studentDraft.programLevel === "BSC" || studentDraft.programLevel === "BS";
@@ -3694,7 +3697,7 @@ export default function App() {
 
     const orgSummary = `${studentDraft.programLevel} (${diplomasLabel || "Degree"}) • ${
       studentDraft.applyingTrack
-    } • ${studentDraft.targetDomain} • CGPA ${studentDraft.cgpa || "N/A"} • Payment: PAID`;
+    } • ${studentDraft.targetDomain} • CGPA ${studentDraft.cgpa || "N/A"} • Payment: PENDING VERIFICATION`;
 
     let backendUserId = `REG-${101 + registrations.length}`;
     try {
@@ -3707,14 +3710,60 @@ export default function App() {
           full_name: cleanFullName,
           role: "STUDENT",
           organization_or_dept: orgSummary,
+          student_profile: {
+            rollNumber: rollCode,
+            program: studentDraft.program,
+            currentLevel: studentDraft.programLevel,
+            degreeType: studentDraft.degreeType,
+            cgpa: studentDraft.cgpa,
+            activeBacklogs: studentDraft.activeBacklogs,
+            gender: studentDraft.gender,
+            personalEmail: studentDraft.personalEmail.trim().toLowerCase(),
+            mobileNumber: studentDraft.mobileNumber.trim(),
+            state: studentDraft.stateName.trim(),
+            category: studentDraft.category,
+            isWorkingProfessional: studentDraft.isWorkingProf,
+            yearsOfExperience: studentDraft.isWorkingProf
+              ? Number(studentDraft.yearsExp)
+              : undefined,
+            workDomain: studentDraft.isWorkingProf
+              ? studentDraft.workDomain
+              : undefined,
+            presentCompany: studentDraft.isWorkingProf
+              ? studentDraft.presentCompany.trim()
+              : undefined,
+            workLocation: studentDraft.isWorkingProf
+              ? studentDraft.workLocation.trim()
+              : undefined,
+            currentCtcLpa: studentDraft.isWorkingProf
+              ? Number(studentDraft.currentCtc)
+              : undefined,
+          },
         }),
       });
-      if (res.ok) {
-        const created = await res.json();
-        if (created.user_id) backendUserId = created.user_id;
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(
+          errorData.detail || `Registration failed (${res.status})`,
+        );
       }
-    } catch {
-      // Fallback to snapshot persistence if offline
+
+      const created = await res.json();
+
+      if (!created.user_id) {
+        throw new Error("Registration succeeded but no user ID was returned.");
+      }
+
+      backendUserId = created.user_id;
+    } catch (error) {
+      console.error("Student registration failed:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit registration. Please try again.",
+      );
+      setPaymentProcessing(false);
+      return;
     }
 
     const newRecord: RegistrationRequestRecord = {
@@ -3723,9 +3772,8 @@ export default function App() {
       email: normalizedEmail,
       role: "STUDENT",
       orgOrDept: orgSummary,
-      password: studentDraft.password,
       status: "PENDING",
-      paymentStatus: "PAID",
+      paymentStatus: "PENDING",
       submittedAt:
         new Date().toLocaleString("en-IN", { hour12: false }) + " IST",
       studentProfileDetails: {
@@ -3734,6 +3782,7 @@ export default function App() {
         cgpa: studentDraft.cgpa.trim(),
         activeBacklogs: studentDraft.activeBacklogs,
         programLevel: studentDraft.programLevel,
+        program: studentDraft.program,
         degreeType: studentDraft.degreeType,
         applyingTrack: studentDraft.applyingTrack,
         targetDomain: studentDraft.targetDomain,

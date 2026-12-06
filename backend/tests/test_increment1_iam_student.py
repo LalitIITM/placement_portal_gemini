@@ -412,13 +412,13 @@ async def test_deleting_examiner_preserves_student_evaluations():
                 )
             ).scalar_one()
 
-            student = Student(
-                user_id=student_user.id,
-                roll_number="PRESERVE001",
-                program=ProgramType.BS_DATA_SCIENCE,
-                graduation_year=2027,
-            )
-            session.add(student)
+            student = (
+                await session.execute(
+                    select(Student).where(Student.user_id == student_user.id)
+                )
+            ).scalar_one()
+            student.roll_number = "PRESERVE001"
+            student.program = ProgramType.BS_DATA_SCIENCE
             await session.flush()
 
             training_eval = ExaminerEvaluation(
