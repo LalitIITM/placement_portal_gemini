@@ -3,12 +3,17 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2 import id_token
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
+from app.core.config import settings
 from app.modules.audit.service import list_audit_logs, record_audit_event
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.iam.security import (
@@ -33,6 +38,10 @@ class LoginRequest(BaseModel):
     password: str
     full_name: str = "IITM Candidate"
     role: RoleName = RoleName.STUDENT
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=10000)
 
 
 class RegisterRequest(BaseModel):
@@ -88,6 +97,58 @@ class AuthResponse(BaseModel):
     full_name: str
     active_role: RoleName
     available_roles: list[RoleName]
+
+
+class GooglePendingApprovalResponse(BaseModel):
+    user_id: str
+    email: str
+    full_name: str
+    approval_status: str
+    message: str
+
+
+def verify_google_credential(credential: str) -> dict:
+    """Verify a Google ID token and return its trusted claims."""
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google authentication is not configured.",
+        )
+
+    try:
+        claims = id_token.verify_oauth2_token(
+            credential,
+            GoogleRequest(),
+            settings.GOOGLE_CLIENT_ID,
+        )
+    except (GoogleAuthError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google credential.",
+        ) from None
+
+    issuer = claims.get("iss")
+    if issuer not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Google token issuer.",
+        )
+
+    if claims.get("email_verified") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your Google email address must be verified.",
+        )
+
+    email = claims.get("email")
+    subject = claims.get("sub")
+    if not isinstance(email, str) or not isinstance(subject, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google credential is missing required identity claims.",
+        )
+
+    return claims
 
 
 class AuditLogOut(BaseModel):
@@ -536,6 +597,189 @@ async def admin_delete_user(
         ip_address=request.client.host if request.client else None,
     )
     return {"status": "deleted", "user_id": str(user_id)}
+
+
+@router.post(
+    "/auth/google",
+    response_model=AuthResponse | GooglePendingApprovalResponse,
+)
+async def google_login(
+    payload: GoogleLoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse | GooglePendingApprovalResponse:
+    """Authenticate IITM students using a verified Google ID token."""
+
+    claims = await run_in_threadpool(
+        verify_google_credential,
+        payload.credential,
+    )
+
+    email = claims["email"].strip().lower()
+    google_sub = claims["sub"]
+    validate_email_for_role(email, RoleName.STUDENT)
+
+    # Look up the Google identity first, then the verified email.
+    stmt = (
+        select(User)
+        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .where(User.google_sub == google_sub)
+    )
+    user = (await db.execute(stmt)).scalar_one_or_none()
+
+    if user is not None and user.email.strip().lower() != email:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Google identity does not match the registered account email.",
+        )
+
+    if user is None:
+        stmt = (
+            select(User)
+            .options(selectinload(User.user_roles).selectinload(UserRole.role))
+            .where(func.lower(User.email) == email)
+        )
+        user = (await db.execute(stmt)).scalar_one_or_none()
+
+    if user is None:
+        student_role = (
+            await db.execute(select(Role).where(Role.name == RoleName.STUDENT))
+        ).scalar_one_or_none()
+
+        if student_role is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Student role is not initialized.",
+            )
+
+        full_name = claims.get("name") or email.split("@")[0]
+        picture = claims.get("picture")
+
+        user = User(
+            email=email,
+            full_name=full_name[:255],
+            avatar_url=picture[:512] if isinstance(picture, str) else None,
+            google_sub=google_sub,
+            password_hash=None,
+            is_active=False,
+            approval_status="PENDING",
+            organization_or_dept="IIT Madras",
+        )
+        db.add(user)
+        await db.flush()
+
+        db.add(
+            UserRole(
+                user_id=user.id,
+                role_id=student_role.id,
+                is_primary=True,
+            )
+        )
+        await db.flush()
+
+        await record_audit_event(
+            db,
+            actor_id=user.id,
+            actor_role=RoleName.STUDENT.value,
+            action="REGISTRATION_SUBMITTED",
+            entity_type="User",
+            entity_id=str(user.id),
+            after_state={
+                "email": email,
+                "role": RoleName.STUDENT.value,
+                "approval_status": "PENDING",
+                "auth_provider": "GOOGLE",
+            },
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+
+        return GooglePendingApprovalResponse(
+            user_id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            approval_status="PENDING",
+            message=(
+                "Your IIT Madras account has been registered. Please wait for Placement Admin approval."
+            ),
+        )
+
+    available_roles = [ur.role.name for ur in user.user_roles]
+
+    if RoleName.STUDENT not in available_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Google authentication is available only for student accounts.",
+        )
+
+    if user.google_sub is None:
+        user.google_sub = google_sub
+        if isinstance(claims.get("picture"), str):
+            user.avatar_url = claims["picture"][:512]
+        await db.flush()
+    elif user.google_sub != google_sub:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is linked to a different Google identity.",
+        )
+
+    if user.approval_status != "APPROVED":
+        message = (
+            "Your registration was rejected by Placement Admin."
+            if user.approval_status == "REJECTED"
+            else "Your registration is pending Placement Admin approval."
+        )
+        return GooglePendingApprovalResponse(
+            user_id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            approval_status=user.approval_status,
+            message=message,
+        )
+
+    if not user.is_active:
+        return GooglePendingApprovalResponse(
+            user_id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            approval_status="INACTIVE",
+            message="Your account is inactive. Please contact Placement Admin.",
+        )
+
+    user.last_login_at = datetime.now(timezone.utc)
+
+    session_id = str(uuid.uuid4())
+    await register_sliding_session(session_id, user.id)
+    token = create_session_token(
+        user.id,
+        RoleName.STUDENT,
+        session_id,
+    )
+
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        actor_role=RoleName.STUDENT.value,
+        action="USER_LOGIN",
+        entity_type="User",
+        entity_id=str(user.id),
+        after_state={
+            "email": user.email,
+            "active_role": RoleName.STUDENT.value,
+            "auth_provider": "GOOGLE",
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+    return AuthResponse(
+        access_token=token,
+        user_id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        active_role=RoleName.STUDENT,
+        available_roles=available_roles,
+    )
 
 
 @router.post("/auth/sso-login", response_model=AuthResponse)
