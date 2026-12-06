@@ -188,6 +188,7 @@ test.describe.serial('End-to-End Business Requirements & BRULE Verification (Ste
         description: 'End-to-end machine learning pipeline role verified by Playwright E2E.',
         min_cgpa: 7.0,
         max_active_backlogs: 0,
+        allowed_levels: ['FOUNDATION', 'DIPLOMA', 'BSC', 'BS'],
       },
     });
     expect(jobRes.status(), await jobRes.text()).toBe(201);

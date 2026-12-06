@@ -3,15 +3,22 @@ import uuid
 import httpx
 import pytest
 
-BACKEND_URL = os.getenv(
-    "LIVE_BACKEND_URL",
-    "https://placement-portal-gemini-hz5y.vercel.app",
-).rstrip("/")
+RUN_LIVE_DEPLOYMENT_TESTS = os.getenv("RUN_LIVE_DEPLOYMENT_TESTS") == "1"
+BACKEND_URL = os.getenv("LIVE_BACKEND_URL", "").rstrip("/")
+FRONTEND_URL = os.getenv("LIVE_FRONTEND_URL", "").rstrip("/")
 
-FRONTEND_URL = os.getenv(
-    "LIVE_FRONTEND_URL",
-    "https://placement-portal-gemini-e62r.vercel.app",
-).rstrip("/")
+if RUN_LIVE_DEPLOYMENT_TESTS and (not BACKEND_URL or not FRONTEND_URL):
+    raise RuntimeError(
+        "Set LIVE_BACKEND_URL and LIVE_FRONTEND_URL when RUN_LIVE_DEPLOYMENT_TESTS=1."
+    )
+
+pytestmark = pytest.mark.skipif(
+    not RUN_LIVE_DEPLOYMENT_TESTS,
+    reason=(
+        "Set RUN_LIVE_DEPLOYMENT_TESTS=1, LIVE_BACKEND_URL, and LIVE_FRONTEND_URL "
+        "to run against an authorized test environment."
+    ),
+)
 
 @pytest.fixture(scope="module")
 def client():
@@ -52,7 +59,7 @@ def test_unauthenticated_protected_routes_rejected(client: httpx.Client):
 
 
 def test_register_persists_in_neon(client: httpx.Client):
-    """Verify Neon PostgreSQL write roundtrip via RegisterRequest schema."""
+    """Writes a pending user and student; run only against an authorized test environment."""
     schema = client.get("/openapi.json").json()
     reg_schema = schema["components"]["schemas"].get("RegisterRequest", {})
     required_fields = reg_schema.get("required", [])
