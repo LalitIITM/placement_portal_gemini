@@ -3,14 +3,28 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import delete, false, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.audit.service import record_audit_event
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.iam.security import CurrentPrincipal, get_current_principal, require_roles
+from app.modules.placement.models import (
+    InterviewMode,
+    InterviewRoundType,
+    InterviewStatus,
+    OfferStatus,
+)
+from app.modules.placement.offer_policy import (
+    BRULE35_CONFLICT_DETAIL,
+    BRULE49_CONFLICT_DETAIL,
+    decline_other_issued_full_time_offers,
+    lock_student_for_placement_policy,
+    student_has_other_accepted_offer,
+    student_has_placement_lock,
+)
 from app.modules.portal_state.models import (
     ActivityPointSubmissionRecord,
     HelpdeskTicketRecord,
@@ -24,10 +38,421 @@ from app.modules.portal_state.models import (
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
+from app.modules.recruitment.models import (
+    ApplicationStatus,
+    JobApplication,
+    JobPosting,
+    JobStatus,
+)
+from app.modules.recruitment.router import (
+    _get_student_readiness_context,
+    evaluate_student_eligibility,
+)
+from app.modules.recruitment.status_transitions import (
+    is_application_transition_allowed,
+    is_interview_transition_allowed,
+    is_offer_transition_allowed,
+)
 from app.modules.student.models import Student
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/portal-state", tags=["Portal Persistence"])
+
+GLOBAL_SNAPSHOT_KEYS = {
+    "registrations",
+    "jobs",
+    "questionBank",
+    "trainingStagesByRoll",
+    "examinerSlots",
+    "auditLogs",
+}
+SYNC_COMPATIBILITY_KEYS = {
+    "evaluations",
+    "oneOnOneSlots",
+    "helpdeskTickets",
+    "resumes",
+    "marksheet",
+    "applications",
+    "interviews",
+    "offers",
+}
+
+SNAPSHOT_ENTRY_FIELDS = {
+    "registrations": {
+        "id",
+        "fullName",
+        "email",
+        "role",
+        "orgOrDept",
+        "status",
+        "submittedAt",
+        "reviewedBy",
+        "paymentStatus",
+        "studentProfileDetails",
+        "examinerProfileDetails",
+        "recruiterProfileDetails",
+    },
+    "jobs": {
+        "id",
+        "jobCode",
+        "companyName",
+        "title",
+        "roleType",
+        "domain",
+        "location",
+        "workMode",
+        "compensation",
+        "openingsCount",
+        "applicationDeadline",
+        "selectionRounds",
+        "description",
+        "jdText",
+        "jdPdfName",
+        "jdPdfDataUrl",
+        "postedByEmail",
+        "postedAt",
+        "minCgpa",
+        "maxBacklogs",
+        "allowedLevels",
+        "requireExaminerReady",
+        "requiredSkillTags",
+    },
+    "questionBank": {"id", "domain", "track", "prompt", "options", "correctIndex"},
+    "trainingStagesByRoll": {
+        "id",
+        "level",
+        "stageNum",
+        "title",
+        "description",
+        "evaluationType",
+        "maxMarks",
+        "minRequired",
+        "obtainedMarks",
+        "attemptsUsed",
+        "maxAttempts",
+        "statusText",
+    },
+    "examinerSlots": {
+        "id",
+        "date",
+        "slotTime",
+        "instructor",
+        "instructorEmail",
+        "status",
+        "domain",
+        "requestedByEmail",
+        "requestedByName",
+    },
+    "auditLogs": {"id", "timestamp", "actor", "role", "action", "resource", "status"},
+    "evaluations": {
+        "id",
+        "slotId",
+        "studentRoll",
+        "examinerEmail",
+        "skillsets",
+        "programmingRating",
+        "dataScienceRating",
+        "communicationRating",
+        "isPlacementReady",
+        "performingExceptionallyGood",
+        "remedialTasks",
+        "notes",
+        "evaluatedAt",
+    },
+    "oneOnOneSlots": {
+        "id",
+        "studentEmail",
+        "studentName",
+        "date",
+        "slotTime",
+        "instructor",
+        "instructorEmail",
+        "status",
+        "instructorFeedback",
+        "isPlacementReady",
+        "programmingRating",
+        "dataScienceRating",
+        "communicationRating",
+        "remedialTasks",
+        "completedAt",
+    },
+    "helpdeskTickets": {
+        "id",
+        "ticketNumber",
+        "raisedByEmail",
+        "raisedByName",
+        "raisedByRole",
+        "category",
+        "priority",
+        "subject",
+        "description",
+        "status",
+        "assignedTo",
+        "escalationCount",
+        "comments",
+        "createdAt",
+    },
+    "resumes": {"id", "title", "targetRole", "driveUrl", "fileSize", "updatedAt", "isPrimary"},
+    "marksheet": {"fileName", "driveUrl", "fileSize", "cgpa", "uploadedAt"},
+    "applications": {
+        "id",
+        "jobId",
+        "jobCode",
+        "companyName",
+        "jobTitle",
+        "roleType",
+        "studentRoll",
+        "studentName",
+        "studentCgpa",
+        "resumeTitle",
+        "status",
+        "appliedAt",
+    },
+    "interviews": {
+        "id",
+        "applicationId",
+        "studentRoll",
+        "studentName",
+        "companyName",
+        "jobTitle",
+        "roundNumber",
+        "roundType",
+        "mode",
+        "scheduledAt",
+        "meetingLink",
+        "panelistName",
+        "status",
+        "notes",
+    },
+    "offers": {
+        "id",
+        "offerCode",
+        "applicationId",
+        "studentRoll",
+        "studentName",
+        "companyName",
+        "roleTitle",
+        "roleType",
+        "ctcLpa",
+        "joiningDate",
+        "expiresAt",
+        "status",
+        "remarks",
+    },
+}
+
+REGISTRATION_PROFILE_FIELDS = {
+    "studentProfileDetails": {
+        "personalEmail",
+        "mobileNumber",
+        "cgpa",
+        "activeBacklogs",
+        "programLevel",
+        "program",
+        "degreeType",
+        "applyingTrack",
+        "targetDomain",
+        "hasDiplomaDataScience",
+        "hasDiplomaProgramming",
+        "gender",
+        "stateName",
+        "category",
+        "isWorkingProf",
+        "yearsExp",
+        "workDomain",
+        "presentCompany",
+        "workLocation",
+        "currentCtc",
+    },
+    "examinerProfileDetails": {
+        "mobileNumber",
+        "category",
+        "organization",
+        "designation",
+        "yearsExperience",
+        "linkedinUrl",
+        "portfolioOrScholarUrl",
+        "evaluationDomain",
+        "specializations",
+        "weeklyVivaCapacity",
+        "preferredTimeWindow",
+        "cvDriveUrl",
+        "coiAccepted",
+    },
+    "recruiterProfileDetails": {
+        "mobileNumber",
+        "companyName",
+        "companyType",
+        "companySize",
+        "foundedYear",
+        "companyWebsite",
+        "companyLinkedinUrl",
+        "cinOrGstNumber",
+        "headquartersLocation",
+        "hiringLocations",
+        "workMode",
+        "companyOverview",
+        "designation",
+        "linkedinUrl",
+        "hiringMode",
+        "targetRoles",
+        "expectedHeadcount",
+        "compensationRange",
+        "policyAccepted",
+    },
+}
+
+
+def _validate_snapshot_object(value: Any, allowed_fields: set[str], label: str) -> None:
+    if not isinstance(value, dict):
+        raise HTTPException(status_code=400, detail=f"{label} entries must be objects.")
+    unknown_fields = set(value) - allowed_fields
+    if unknown_fields:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{label} contains unsupported fields: {', '.join(sorted(unknown_fields))}.",
+        )
+
+
+def _validate_string_list(value: Any, label: str) -> None:
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise HTTPException(status_code=400, detail=f"{label} must be a list of strings.")
+
+
+def _validate_snapshot_enums(key: str, entry: dict[str, Any]) -> None:
+    allowed_values = {
+        "registrations.role": {
+            "STUDENT",
+            "RECRUITER",
+            "EXAMINER",
+            "PROGRAM_COORDINATOR",
+            "TRAINING_COORDINATOR",
+            "PLACEMENT_COORDINATOR",
+            "ADMIN",
+        },
+        "registrations.status": {"PENDING", "APPROVED", "REJECTED", "WITHDRAWN"},
+        "jobs.roleType": {"INTERNSHIP", "FULL_TIME"},
+        "jobs.domain": {"DATA_SCIENCE", "SOFTWARE_DEVELOPMENT"},
+        "jobs.workMode": {"HYBRID", "ONSITE", "REMOTE"},
+        "questionBank.domain": {"DATA_SCIENCE", "SOFTWARE_DEVELOPMENT"},
+        "questionBank.track": {"INTERNSHIP", "SOFTWARE_DEVELOPMENT"},
+        "trainingStagesByRoll.evaluationType": {"MARKS", "AI_MOCK", "ONE_ON_ONE"},
+        "examinerSlots.status": {"OPEN", "REQUESTED", "ALLOTTED"},
+        "applications.roleType": {"INTERNSHIP", "FULL_TIME"},
+        "applications.status": {
+            "APPLIED",
+            "SHORTLISTED",
+            "INTERVIEW_SCHEDULED",
+            "OFFERED",
+            "OFFER_ACCEPTED",
+            "REJECTED",
+        },
+        "interviews.roundType": {"TECHNICAL_1", "TECHNICAL_2", "MANAGERIAL", "HR_FINAL"},
+        "interviews.mode": {"ONLINE_MEET", "IN_PERSON"},
+        "interviews.status": {
+            "SCHEDULED",
+            "CONFIRMED",
+            "PASSED",
+            "FAILED",
+            "NO_SHOW",
+            "CANCELLED",
+        },
+        "offers.roleType": {"INTERNSHIP", "FULL_TIME"},
+        "offers.status": {"ISSUED", "ACCEPTED", "DECLINED"},
+        "helpdeskTickets.priority": {"LOW", "MEDIUM", "HIGH", "URGENT"},
+        "helpdeskTickets.status": {
+            "OPEN",
+            "ASSIGNED",
+            "IN_PROGRESS",
+            "ESCALATED",
+            "RESOLVED",
+            "CLOSED",
+        },
+    }
+    for field in entry:
+        values = allowed_values.get(f"{key}.{field}")
+        if values is not None and (not isinstance(entry[field], str) or entry[field] not in values):
+            raise HTTPException(
+                status_code=400,
+                detail=f"{key}.{field} has an unsupported value.",
+            )
+
+
+def _validate_snapshot_entries(snapshot: dict[str, Any]) -> None:
+    for key in GLOBAL_SNAPSHOT_KEYS | SYNC_COMPATIBILITY_KEYS:
+        if key not in snapshot:
+            continue
+        value = snapshot[key]
+        if key == "trainingStagesByRoll":
+            if not isinstance(value, dict):
+                raise HTTPException(status_code=400, detail="trainingStagesByRoll must be an object.")
+            for roll, stages in value.items():
+                if not isinstance(roll, str) or not isinstance(stages, list):
+                    raise HTTPException(status_code=400, detail="Invalid trainingStagesByRoll entry.")
+                for stage in stages:
+                    _validate_snapshot_object(stage, SNAPSHOT_ENTRY_FIELDS[key], key)
+                    _validate_snapshot_enums(key, stage)
+            continue
+        if key == "marksheet":
+            if value is not None:
+                _validate_snapshot_object(value, SNAPSHOT_ENTRY_FIELDS[key], key)
+            continue
+        if not isinstance(value, list):
+            raise HTTPException(status_code=400, detail=f"{key} must be a list.")
+        for entry in value:
+            _validate_snapshot_object(entry, SNAPSHOT_ENTRY_FIELDS[key], key)
+            _validate_snapshot_enums(key, entry)
+            list_fields = {
+                "jobs": {"allowedLevels", "requiredSkillTags"},
+                "questionBank": {"options"},
+                "examinerSlots": {"remedialTasks"},
+                "evaluations": {"skillsets", "remedialTasks"},
+                "oneOnOneSlots": {"remedialTasks"},
+            }.get(key, set())
+            for field in list_fields.intersection(entry):
+                _validate_string_list(entry[field], f"{key}.{field}")
+            if key == "questionBank":
+                required_fields = {"id", "domain", "track", "prompt", "options", "correctIndex"}
+                if required_fields - set(entry):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="questionBank entries require id, domain, track, prompt, options and correctIndex.",
+                    )
+                correct_index = entry["correctIndex"]
+                if (
+                    not 2 <= len(entry["options"]) <= 6
+                    or not isinstance(correct_index, int)
+                    or isinstance(correct_index, bool)
+                    or not 0 <= correct_index < len(entry["options"])
+                ):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="questionBank correctIndex must reference an available option.",
+                    )
+            if key == "registrations":
+                for profile_key, fields in REGISTRATION_PROFILE_FIELDS.items():
+                    if profile_key in entry and entry[profile_key] is not None:
+                        _validate_snapshot_object(entry[profile_key], fields, profile_key)
+            if key == "helpdeskTickets" and "comments" in entry:
+                comments = entry["comments"]
+                if not isinstance(comments, list):
+                    raise HTTPException(status_code=400, detail="helpdesk ticket comments must be a list.")
+                for comment in comments:
+                    _validate_snapshot_object(
+                        comment,
+                        {
+                            "author",
+                            "role",
+                            "text",
+                            "createdAt",
+                            "id",
+                            "authorName",
+                            "authorRole",
+                            "body",
+                        },
+                        "helpdesk comment",
+                    )
+
 
 DEFAULT_STAGE_ROWS = [
     {
@@ -204,6 +629,8 @@ DEFAULT_ACTIVITIES = []
 
 
 class TrainingStageDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     level: int
     stageNum: int
@@ -219,6 +646,8 @@ class TrainingStageDTO(BaseModel):
 
 
 class ActivitySubmissionDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     studentName: str
     studentEmail: str
@@ -233,6 +662,8 @@ class ActivitySubmissionDTO(BaseModel):
 
 
 class StudentProfileDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     studentRoll: str
     fullName: str = ""
     iitmEmail: str = ""
@@ -255,8 +686,35 @@ class StudentProfileDTO(BaseModel):
     isSuspended: bool = False
     noShowCount: int = 0
 
+    @model_validator(mode="after")
+    def validate_nested_records(self) -> "StudentProfileDTO":
+        for project in self.projects:
+            _validate_snapshot_object(
+                project,
+                {"id", "title", "description", "techStack", "repoUrl", "liveUrl"},
+                "student project",
+            )
+        for experience in self.experiences:
+            _validate_snapshot_object(
+                experience,
+                {
+                    "id",
+                    "organization",
+                    "roleTitle",
+                    "experienceType",
+                    "description",
+                    "isCurrent",
+                    "startDate",
+                    "endDate",
+                },
+                "student experience",
+            )
+        return self
+
 
 class HelpdeskTicketDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     ticketNumber: str
     raisedByEmail: str
@@ -272,8 +730,29 @@ class HelpdeskTicketDTO(BaseModel):
     comments: list[dict[str, Any]] = Field(default_factory=list)
     createdAt: Optional[str] = None
 
+    @model_validator(mode="after")
+    def validate_comments(self) -> "HelpdeskTicketDTO":
+        for comment in self.comments:
+            _validate_snapshot_object(
+                comment,
+                {
+                    "author",
+                    "role",
+                    "text",
+                    "createdAt",
+                    "id",
+                    "authorName",
+                    "authorRole",
+                    "body",
+                },
+                "helpdesk comment",
+            )
+        return self
+
 
 class PortalSyncPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     studentRoll: str = Field(default="21F3001013")
     trainingStages: list[TrainingStageDTO] = Field(default_factory=list)
     activitySubmissions: list[ActivitySubmissionDTO] = Field(default_factory=list)
@@ -354,8 +833,9 @@ async def _ensure_activities(
 
     stmt = select(ActivityPointSubmissionRecord).order_by(ActivityPointSubmissionRecord.created_at.desc())
     if roll:
-        prefix = f"{roll.strip().lower()}@"
-        stmt = stmt.where(ActivityPointSubmissionRecord.student_email.ilike(f"{prefix}%"))
+        escaped_roll = roll.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        prefix = f"{escaped_roll}@"
+        stmt = stmt.where(ActivityPointSubmissionRecord.student_email.ilike(f"{prefix}%", escape="\\"))
 
     rows = (await db.execute(stmt)).scalars().all()
     return list(rows)
@@ -405,14 +885,111 @@ async def get_portal_bootstrap_state(
 ) -> PortalSyncPayload:
     """Hydrates roll-isolated stages, activities, profile, resumes, slots, evaluations, applications, offers, and helpdesk tickets from normalized PostgreSQL tables."""
     normalized_roll = student_roll.strip().upper() or "21F3001013"
-    if principal.active_role == RoleName.STUDENT:
-        own_roll = principal.user.email.split("@")[0].strip().upper()
-        if own_roll:
-            normalized_roll = own_roll
+    role = principal.active_role
+    staff_roles = {
+        RoleName.PROGRAM_COORDINATOR,
+        RoleName.PLACEMENT_COORDINATOR,
+        RoleName.ADMIN,
+        RoleName.SUPER_ADMIN,
+    }
+    is_staff = role in staff_roles
+    is_student = role == RoleName.STUDENT
+    is_recruiter = role == RoleName.RECRUITER
+    is_examiner = role == RoleName.EXAMINER
+    user_email = principal.user.email.strip().lower()
+
+    if is_student:
+        student = (
+            await db.execute(select(Student).where(Student.user_id == principal.user.id))
+        ).scalar_one_or_none()
+        if student is None or not student.roll_number.strip():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student profile has not been submitted.",
+            )
+        normalized_roll = student.roll_number.strip().upper()
         scope_student_only = True
-    stage_rows = await _ensure_roll_stages(db, normalized_roll)
-    act_rows = await _ensure_activities(db, roll=normalized_roll if scope_student_only else None)
-    profile_row = await _ensure_student_profile(db, normalized_roll)
+
+    owned_job_codes = select(JobPosting.job_code).where(JobPosting.created_by == principal.user.id)
+    recruiter_rolls: set[str] = set()
+    if is_recruiter:
+        recruiter_rolls = {
+            roll.strip().upper()
+            for roll in (
+                await db.execute(
+                    select(PortalJobApplicationRecord.student_roll)
+                    .where(PortalJobApplicationRecord.job_code.in_(owned_job_codes))
+                    .distinct()
+                )
+            ).scalars()
+        }
+
+    examiner_rolls: set[str] = set()
+    if is_examiner:
+        assigned_emails = {
+            email.strip().lower()
+            for email in (
+                await db.execute(
+                    select(OneOnOneSlotRecordModel.student_email).where(
+                        OneOnOneSlotRecordModel.instructor_email == principal.user.email.strip().lower()
+                    )
+                )
+            ).scalars()
+            if email and "@" in email
+        }
+        examiner_rolls = {
+            roll.strip().upper()
+            for roll in (
+                await db.execute(
+                    select(Student.roll_number)
+                    .join(User, User.id == Student.user_id)
+                    .where(func.lower(User.email).in_(assigned_emails))
+                )
+            ).scalars()
+        }
+        examiner_rolls.update(
+            roll.strip().upper()
+            for roll in (
+                await db.execute(
+                    select(StudentProfileRecord.student_roll).where(
+                        func.lower(StudentProfileRecord.iitm_email).in_(assigned_emails)
+                    )
+                )
+            ).scalars()
+        )
+        examiner_rolls.update(
+            roll.strip().upper()
+            for roll in (
+                await db.execute(
+                    select(PortalExaminerEvaluationRecord.student_roll).where(
+                        PortalExaminerEvaluationRecord.examiner_email == principal.user.email.strip().lower()
+                    )
+                )
+            ).scalars()
+        )
+
+    recruiter_has_roll_access = is_recruiter and normalized_roll in recruiter_rolls
+    examiner_has_roll_access = is_examiner and normalized_roll in examiner_rolls
+    can_view_student_profile = is_staff or is_student or recruiter_has_roll_access or examiner_has_roll_access
+    can_view_training_data = is_staff or is_student or examiner_has_roll_access
+    can_view_resume_data = is_staff or is_student or recruiter_has_roll_access
+    can_view_marksheet = is_staff or is_student
+    student_activity_roll = None
+    if (
+        is_student
+        or recruiter_has_roll_access
+        or examiner_has_roll_access
+        or (is_staff and scope_student_only)
+    ):
+        student_activity_roll = normalized_roll
+
+    stage_rows = await _ensure_roll_stages(db, normalized_roll) if can_view_training_data else []
+    act_rows = (
+        await _ensure_activities(db, roll=student_activity_roll)
+        if is_staff or is_student or examiner_has_roll_access
+        else []
+    )
+    profile_row = await _ensure_student_profile(db, normalized_roll) if can_view_student_profile else None
 
     # Normalized resumes per student roll
     resume_rows = (
@@ -425,17 +1002,19 @@ async def get_portal_bootstrap_state(
         )
         .scalars()
         .all()
+        if can_view_resume_data
+        else []
     )
 
     slot_stmt = select(OneOnOneSlotRecordModel).order_by(OneOnOneSlotRecordModel.date.asc())
 
-    if scope_student_only:
-        slot_stmt = slot_stmt.where(
-            OneOnOneSlotRecordModel.student_email.ilike(f"{normalized_roll.lower()}@%")
-        )
-    elif principal.active_role == RoleName.EXAMINER:
+    if is_student:
+        slot_stmt = slot_stmt.where(func.lower(OneOnOneSlotRecordModel.student_email) == user_email)
+    elif is_examiner:
         examiner_email = principal.user.email.strip().lower()
         slot_stmt = slot_stmt.where(OneOnOneSlotRecordModel.instructor_email == examiner_email)
+    elif not is_staff:
+        slot_stmt = slot_stmt.where(false())
 
     slot_rows = (await db.execute(slot_stmt)).scalars().all()
 
@@ -444,39 +1023,48 @@ async def get_portal_bootstrap_state(
         PortalExaminerEvaluationRecord.created_at.desc()
     )
 
-    if scope_student_only:
+    if is_student:
         eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.student_roll == normalized_roll)
-    elif principal.active_role == RoleName.EXAMINER:
+    elif is_examiner:
         examiner_email = principal.user.email.strip().lower()
         eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.examiner_email == examiner_email)
+    elif not is_staff:
+        eval_stmt = eval_stmt.where(false())
 
     eval_rows = (await db.execute(eval_stmt)).scalars().all()
 
     # Normalized ATS applications
     app_stmt = select(PortalJobApplicationRecord).order_by(PortalJobApplicationRecord.created_at.desc())
+    if is_student:
+        app_stmt = app_stmt.where(PortalJobApplicationRecord.student_roll == normalized_roll)
+    elif is_recruiter:
+        app_stmt = app_stmt.where(PortalJobApplicationRecord.job_code.in_(owned_job_codes))
+    elif not is_staff:
+        app_stmt = app_stmt.where(false())
     app_rows = (await db.execute(app_stmt)).scalars().all()
-    if scope_student_only:
-        eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.student_roll == normalized_roll)
-    elif principal.active_role == RoleName.EXAMINER:
-        examiner_email = principal.user.email.strip().lower()
-        eval_stmt = eval_stmt.where(PortalExaminerEvaluationRecord.examiner_email == examiner_email)
-    app_rows = (await db.execute(app_stmt)).scalars().all()
+    visible_application_ids = [application.id for application in app_rows]
 
     # Normalized interviews & offers
     int_stmt = select(PortalInterviewRecord).order_by(PortalInterviewRecord.created_at.desc())
     offer_stmt = select(PortalOfferLetterRecord).order_by(PortalOfferLetterRecord.created_at.desc())
-    if scope_student_only:
+    if is_student:
         int_stmt = int_stmt.where(PortalInterviewRecord.student_roll == normalized_roll)
         offer_stmt = offer_stmt.where(PortalOfferLetterRecord.student_roll == normalized_roll)
+    elif is_recruiter:
+        int_stmt = int_stmt.where(PortalInterviewRecord.application_id.in_(visible_application_ids))
+        offer_stmt = offer_stmt.where(PortalOfferLetterRecord.application_id.in_(visible_application_ids))
+    elif not is_staff:
+        int_stmt = int_stmt.where(false())
+        offer_stmt = offer_stmt.where(false())
     interview_rows = (await db.execute(int_stmt)).scalars().all()
     offer_rows = (await db.execute(offer_stmt)).scalars().all()
 
     # Normalized helpdesk tickets
     ticket_stmt = select(HelpdeskTicketRecord).order_by(HelpdeskTicketRecord.created_at.desc())
-    if scope_student_only:
-        ticket_stmt = ticket_stmt.where(
-            HelpdeskTicketRecord.raised_by_email.ilike(f"{normalized_roll.lower()}@%")
-        )
+    if is_student:
+        ticket_stmt = ticket_stmt.where(func.lower(HelpdeskTicketRecord.raised_by_email) == user_email)
+    elif not is_staff:
+        ticket_stmt = ticket_stmt.where(false())
     ticket_rows = (await db.execute(ticket_stmt)).scalars().all()
 
     # Supplementary snapshot fallback for legacy keys / marksheet
@@ -486,11 +1074,11 @@ async def get_portal_bootstrap_state(
         )
     ).scalar_one_or_none()
     global_payload = dict(global_snap_row.payload) if global_snap_row else {}
+    global_payload = {key: value for key, value in global_payload.items() if key in GLOBAL_SNAPSHOT_KEYS}
     global_payload.pop("resumes", None)
     global_payload.pop("marksheet", None)
 
-    # Remove student-specific data from the shared snapshot.
-    # These collections are rebuilt below from the authenticated student's records.
+    # Never trust denormalized snapshot collections for role-scoped records.
     for key in (
         "oneOnOneSlots",
         "evaluations",
@@ -500,8 +1088,68 @@ async def get_portal_bootstrap_state(
         "helpdeskTickets",
     ):
         global_payload.pop(key, None)
-        # Students may see slot availability, but not another student's identity.
-    if principal.active_role == RoleName.STUDENT:
+
+    administrative_roles = {RoleName.ADMIN, RoleName.SUPER_ADMIN}
+    if is_student or is_recruiter or is_examiner:
+        registrations = global_payload.get("registrations")
+        if isinstance(registrations, list):
+            scoped_rolls = recruiter_rolls if is_recruiter else examiner_rolls if is_examiner else set()
+            scoped_student_emails = {
+                email.strip().lower()
+                for email in (
+                    await db.execute(
+                        select(User.email)
+                        .join(Student, Student.user_id == User.id)
+                        .where(func.upper(Student.roll_number).in_(scoped_rolls))
+                    )
+                ).scalars()
+            }
+            scoped_student_emails.update(
+                email.strip().lower()
+                for email in (
+                    await db.execute(
+                        select(StudentProfileRecord.iitm_email).where(
+                            func.upper(StudentProfileRecord.student_roll).in_(scoped_rolls)
+                        )
+                    )
+                ).scalars()
+            )
+            global_payload["registrations"] = [
+                registration
+                for registration in registrations
+                if isinstance(registration, dict)
+                and (
+                    str(registration.get("email", "")).strip().lower() == user_email
+                    or (
+                        not is_student
+                        and registration.get("role") == RoleName.STUDENT.value
+                        and str(registration.get("email", "")).strip().lower() in scoped_student_emails
+                    )
+                )
+            ]
+        else:
+            global_payload.pop("registrations", None)
+
+    if role not in {RoleName.ADMIN, RoleName.EXAMINER}:
+        global_payload.pop("questionBank", None)
+    if role not in administrative_roles:
+        global_payload.pop("auditLogs", None)
+
+    if not can_view_training_data:
+        global_payload.pop("trainingStagesByRoll", None)
+    else:
+        stages_by_roll = global_payload.get("trainingStagesByRoll")
+        if not is_staff:
+            if isinstance(stages_by_roll, dict):
+                global_payload["trainingStagesByRoll"] = (
+                    {normalized_roll: stages_by_roll[normalized_roll]}
+                    if normalized_roll in stages_by_roll
+                    else {}
+                )
+            else:
+                global_payload.pop("trainingStagesByRoll", None)
+
+    if is_student:
         examiner_slots = global_payload.get("examinerSlots", [])
         if isinstance(examiner_slots, list):
             global_payload["examinerSlots"] = [
@@ -510,14 +1158,37 @@ async def get_portal_bootstrap_state(
                     for key, value in slot.items()
                     if key not in {"requestedByEmail", "requestedByName"}
                 }
-                if isinstance(slot, dict)
-                else slot
                 for slot in examiner_slots
+                if isinstance(slot, dict)
             ]
+        else:
+            global_payload.pop("examinerSlots", None)
+    elif is_examiner:
+        examiner_email = principal.user.email.strip().lower()
+        examiner_slots = global_payload.get("examinerSlots", [])
+        if isinstance(examiner_slots, list):
+            global_payload["examinerSlots"] = [
+                slot
+                for slot in examiner_slots
+                if isinstance(slot, dict)
+                and str(slot.get("instructorEmail", slot.get("instructor_email", ""))).strip().lower()
+                == examiner_email
+            ]
+        else:
+            global_payload.pop("examinerSlots", None)
+    elif not is_staff:
+        global_payload.pop("examinerSlots", None)
+
     roll_docs_key = f"STUDENT_DOCS::{normalized_roll}"
     roll_docs_row = (
-        await db.execute(select(PortalStateSnapshot).where(PortalStateSnapshot.scope_key == roll_docs_key))
-    ).scalar_one_or_none()
+        (
+            await db.execute(
+                select(PortalStateSnapshot).where(PortalStateSnapshot.scope_key == roll_docs_key)
+            )
+        ).scalar_one_or_none()
+        if can_view_resume_data or can_view_marksheet
+        else None
+    )
 
     resumes_payload = [
         {
@@ -537,7 +1208,7 @@ async def get_portal_bootstrap_state(
     global_payload["resumes"] = resumes_payload
     global_payload["marksheet"] = (
         roll_docs_row.payload.get("marksheet")
-        if roll_docs_row and isinstance(roll_docs_row.payload, dict)
+        if can_view_marksheet and roll_docs_row and isinstance(roll_docs_row.payload, dict)
         else None
     )
 
@@ -677,28 +1348,32 @@ async def get_portal_bootstrap_state(
             )
             for a in act_rows
         ],
-        studentProfile=StudentProfileDTO(
-            studentRoll=profile_row.student_roll,
-            fullName=profile_row.full_name,
-            iitmEmail=profile_row.iitm_email,
-            personalEmail=profile_row.personal_email,
-            mobileNumber=profile_row.mobile_number,
-            cgpa=profile_row.cgpa,
-            activeBacklogs=profile_row.active_backlogs,
-            programLevel=profile_row.program_level,
-            degreeType=profile_row.degree_type,
-            applyingTrack=profile_row.applying_track,
-            targetDomain=profile_row.target_domain,
-            headline=profile_row.headline,
-            githubUrl=profile_row.github_url,
-            linkedinUrl=profile_row.linkedin_url,
-            kaggleUrl=profile_row.kaggle_url,
-            portfolioUrl=profile_row.portfolio_url,
-            skills=profile_row.skills or [],
-            projects=profile_row.projects or [],
-            experiences=profile_row.experiences or [],
-            isSuspended=profile_row.is_suspended,
-            noShowCount=profile_row.no_show_count,
+        studentProfile=(
+            StudentProfileDTO(
+                studentRoll=profile_row.student_roll,
+                fullName=profile_row.full_name,
+                iitmEmail=profile_row.iitm_email,
+                personalEmail=profile_row.personal_email,
+                mobileNumber=profile_row.mobile_number,
+                cgpa=profile_row.cgpa,
+                activeBacklogs=profile_row.active_backlogs,
+                programLevel=profile_row.program_level,
+                degreeType=profile_row.degree_type,
+                applyingTrack=profile_row.applying_track,
+                targetDomain=profile_row.target_domain,
+                headline=profile_row.headline,
+                githubUrl=profile_row.github_url,
+                linkedinUrl=profile_row.linkedin_url,
+                kaggleUrl=profile_row.kaggle_url,
+                portfolioUrl=profile_row.portfolio_url,
+                skills=profile_row.skills or [],
+                projects=profile_row.projects or [],
+                experiences=profile_row.experiences or [],
+                isSuspended=profile_row.is_suspended,
+                noShowCount=profile_row.no_show_count,
+            )
+            if profile_row
+            else None
         ),
         helpdeskTickets=[
             HelpdeskTicketDTO(
@@ -730,14 +1405,27 @@ async def sync_portal_state(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     """Atomically persists stages, activities, profile, resumes, slots, evaluations, applications, interviews, offers, and helpdesk tickets into normalized PostgreSQL tables."""
-    normalized_roll = payload.studentRoll.strip().upper() or "21F3001013"
+    unknown_snapshot_keys = set(payload.snapshot) - GLOBAL_SNAPSHOT_KEYS - SYNC_COMPATIBILITY_KEYS
+    if unknown_snapshot_keys:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported snapshot field(s): {', '.join(sorted(unknown_snapshot_keys))}.",
+        )
+    _validate_snapshot_entries(payload.snapshot)
+
+    authenticated_student = None
     if principal.active_role == RoleName.STUDENT:
-        own_roll = principal.user.email.split("@")[0].strip().upper()
-        if own_roll and normalized_roll != own_roll:
+        authenticated_student = (
+            await db.execute(select(Student).where(Student.user_id == principal.user.id))
+        ).scalar_one_or_none()
+        if authenticated_student is None or not authenticated_student.roll_number.strip():
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Students may only synchronize their own roll-scoped state.",
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student profile has not been submitted.",
             )
+        normalized_roll = authenticated_student.roll_number.strip().upper()
+    else:
+        normalized_roll = payload.studentRoll.strip().upper() or "21F3001013"
 
     # 1. Training stages (BRULE-09: max 2 attempts)
     if payload.trainingStages and principal.active_role in {
@@ -959,15 +1647,58 @@ async def sync_portal_state(
                 existing.escalation_count = max(0, t.escalationCount)
 
     if payload.snapshot:
+        role = principal.active_role
+        snapshot_write_roles = {
+            "registrations": {RoleName.ADMIN, RoleName.SUPER_ADMIN},
+            "jobs": {RoleName.RECRUITER, RoleName.ADMIN, RoleName.SUPER_ADMIN},
+            "questionBank": {RoleName.ADMIN, RoleName.PLACEMENT_COORDINATOR},
+            "trainingStagesByRoll": {
+                RoleName.PROGRAM_COORDINATOR,
+                RoleName.PLACEMENT_COORDINATOR,
+                RoleName.ADMIN,
+                RoleName.SUPER_ADMIN,
+            },
+            "examinerSlots": {
+                RoleName.PROGRAM_COORDINATOR,
+                RoleName.PLACEMENT_COORDINATOR,
+                RoleName.ADMIN,
+                RoleName.SUPER_ADMIN,
+            },
+            "auditLogs": {RoleName.ADMIN, RoleName.SUPER_ADMIN},
+        }
+        for key, allowed_roles in snapshot_write_roles.items():
+            if key in payload.snapshot and role not in allowed_roles:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"You are not authorised to synchronize {key}.",
+                )
+
+        document_keys = {"resumes", "marksheet"}
+        if document_keys.intersection(payload.snapshot) and role not in {
+            RoleName.STUDENT,
+            RoleName.ADMIN,
+            RoleName.SUPER_ADMIN,
+        }:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorised to synchronize student documents.",
+            )
+
+        for key in ("applications", "interviews", "offers"):
+            if key in payload.snapshot and not isinstance(payload.snapshot[key], list):
+                raise HTTPException(status_code=400, detail=f"{key} must be a list.")
+
         snap_copy = dict(payload.snapshot)
         roll_resumes = snap_copy.pop("resumes", None)
         roll_marksheet = snap_copy.pop("marksheet", None)
         snap_copy.pop("oneOnOneSlots", None)
         snap_copy.pop("evaluations", None)
         apps_list = snap_copy.pop("applications", None)
+
         interviews_list = snap_copy.pop("interviews", None)
         offers_list = snap_copy.pop("offers", None)
         snap_copy.pop("helpdeskTickets", None)
+        pending_student_acceptances: list[tuple[PortalJobApplicationRecord, str]] = []
 
         # 5. Normalized Resumes per roll (BRULE-55: max 3 active resume versions)
         if isinstance(roll_resumes, list):
@@ -976,6 +1707,8 @@ async def sync_portal_state(
                     status_code=409,
                     detail="Students may maintain up to three active resume versions (BRULE-55).",
                 )
+            if any(not isinstance(resume, dict) for resume in roll_resumes):
+                raise HTTPException(status_code=400, detail="Invalid resume record.")
             await db.execute(
                 delete(StudentResumeRecord).where(StudentResumeRecord.student_roll == normalized_roll)
             )
@@ -992,6 +1725,10 @@ async def sync_portal_state(
                         is_primary=bool(r.get("isPrimary", False)),
                     )
                 )
+        elif "resumes" in payload.snapshot and roll_resumes is not None:
+            raise HTTPException(status_code=400, detail="resumes must be a list.")
+        if roll_marksheet is not None and not isinstance(roll_marksheet, dict):
+            raise HTTPException(status_code=400, detail="marksheet must be an object.")
 
         # 6. Normalized 1-on-1 Evaluation Slots
         # These records are managed only by the dedicated booking,
@@ -1003,106 +1740,765 @@ async def sync_portal_state(
         # /training/examiner/evaluations endpoint.
         # Ignore client-supplied evaluations during generic state sync.
 
-        # 8. Normalized ATS Job Applications (BRULE-49: placed full-time students locked from new applications)
+        # 8. Normalized ATS applications. The job and student identities are
+        # loaded from PostgreSQL; snapshot identity fields are never authoritative.
         if isinstance(apps_list, list):
-            accepted_ft_rolls: set[str] = set()
-            accepted_offer_app_ids: set[str] = set()
-            if isinstance(offers_list, list):
-                for o in offers_list:
-                    if (
-                        str(o.get("status", "")).upper() in {"ACCEPTED", "OFFER_ACCEPTED"}
-                        and str(o.get("roleType", "FULL_TIME")).upper() == "FULL_TIME"
-                    ):
-                        accepted_ft_rolls.add(str(o.get("studentRoll", "")).strip().upper())
-                        accepted_offer_app_ids.add(str(o.get("applicationId", "")).strip())
-            existing_accepted_offers = (
-                (
-                    await db.execute(
-                        select(PortalOfferLetterRecord).where(
-                            PortalOfferLetterRecord.status.in_(["ACCEPTED", "OFFER_ACCEPTED"]),
-                            PortalOfferLetterRecord.role_type == "FULL_TIME",
-                        )
-                    )
+            ats_roles = {
+                RoleName.STUDENT,
+                RoleName.RECRUITER,
+                RoleName.ADMIN,
+                RoleName.SUPER_ADMIN,
+            }
+            if principal.active_role not in ats_roles:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorised to synchronize application records.",
                 )
-                .scalars()
-                .all()
-            )
-            for eo in existing_accepted_offers:
-                accepted_ft_rolls.add(eo.student_roll.strip().upper())
-                accepted_offer_app_ids.add(eo.application_id.strip())
 
-            for a in apps_list:
-                s_roll = str(a.get("studentRoll", "")).strip().upper()
-                a_id = str(a.get("id", "")).strip()
-                a_status = str(a.get("status", "APPLIED")).upper()
+            own_roll = authenticated_student.roll_number.strip().upper() if authenticated_student else ""
+
+            for record in apps_list:
+                if not isinstance(record, dict):
+                    raise HTTPException(status_code=400, detail="Invalid application record.")
+
+                application_id = str(record.get("id", "")).strip()
+                if not application_id or len(application_id) > 48:
+                    raise HTTPException(status_code=400, detail="Invalid application identifier.")
+
+                existing_app = await db.get(PortalJobApplicationRecord, application_id)
+
+                requested_status = str(record.get("status", "APPLIED")).strip().upper()
+                if requested_status not in {item.value for item in ApplicationStatus}:
+                    raise HTTPException(status_code=400, detail="Invalid application status.")
+
+                if existing_app is None:
+                    if principal.active_role == RoleName.RECRUITER:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Recruiters cannot create student applications.",
+                        )
+                    if requested_status != ApplicationStatus.APPLIED.value:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="New applications must start in APPLIED status.",
+                        )
+                    if principal.active_role == RoleName.STUDENT:
+                        student_roll = own_roll
+                        if requested_status != ApplicationStatus.APPLIED.value:
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Students may only submit new applications.",
+                            )
+                    else:
+                        student_roll = str(record.get("studentRoll", "")).strip().upper()
+
+                    if not student_roll:
+                        raise HTTPException(status_code=400, detail="Student identity is required.")
+                    student = (
+                        authenticated_student
+                        if principal.active_role == RoleName.STUDENT
+                        else (
+                            await db.execute(select(Student).where(Student.roll_number == student_roll))
+                        ).scalar_one_or_none()
+                    )
+                    if student is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+                    try:
+                        job_uuid = uuid.UUID(str(record.get("jobId", "")).strip())
+                    except (TypeError, ValueError):
+                        raise HTTPException(status_code=404, detail="Job posting not found.")
+                    job = await db.get(JobPosting, job_uuid)
+                    if job is None:
+                        raise HTTPException(status_code=404, detail="Job posting not found.")
+                    if job.status != JobStatus.OPEN:
+                        raise HTTPException(status_code=409, detail="Drive is closed for applications.")
+
+                    student = await lock_student_for_placement_policy(db, student.id)
+                    if await student_has_placement_lock(db, student):
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=BRULE49_CONFLICT_DETAIL,
+                        )
+
+                    existing_pair = (
+                        await db.execute(
+                            select(PortalJobApplicationRecord).where(
+                                PortalJobApplicationRecord.job_id == str(job.id),
+                                PortalJobApplicationRecord.student_roll == student_roll,
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if existing_pair is not None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Duplicate application: You have already applied to this drive.",
+                        )
+
+                    existing_domain_application = (
+                        await db.execute(
+                            select(JobApplication).where(
+                                JobApplication.job_id == job.id,
+                                JobApplication.student_id == student.id,
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if existing_domain_application is not None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Duplicate application: You have already applied to this drive.",
+                        )
+
+                    if principal.active_role == RoleName.STUDENT or principal.active_role in {
+                        RoleName.ADMIN,
+                        RoleName.SUPER_ADMIN,
+                    }:
+                        is_ready, verified_badges = await _get_student_readiness_context(db, student.id)
+                        eligibility = evaluate_student_eligibility(
+                            student,
+                            job,
+                            is_examiner_ready=is_ready,
+                            verified_badges=verified_badges,
+                        )
+                        if not eligibility.eligible:
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail={
+                                    "message": "Student does not satisfy job eligibility rules.",
+                                    "reasons": eligibility.reasons,
+                                },
+                            )
+
+                    student_user = await db.get(User, student.user_id)
+                    if student_user is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+                    if existing_domain_application is None:
+                        db.add(
+                            JobApplication(
+                                job_id=job.id,
+                                student_id=student.id,
+                                status=ApplicationStatus.APPLIED,
+                            )
+                        )
+                    portal_app = PortalJobApplicationRecord(
+                        id=application_id,
+                        job_id=str(job.id),
+                        job_code=job.job_code,
+                        company_name=job.company_name,
+                        job_title=job.title,
+                        role_type=job.role_type.value,
+                        student_roll=student.roll_number,
+                        student_name=student_user.full_name,
+                        student_cgpa=str(student.cgpa),
+                        resume_title=str(record.get("resumeTitle", ""))[:160],
+                        status=ApplicationStatus.APPLIED.value,
+                        applied_at=datetime.now(timezone.utc).isoformat(),
+                    )
+                    db.add(portal_app)
+                    continue
+
+                if principal.active_role == RoleName.STUDENT:
+                    if existing_app.student_roll.strip().upper() != own_roll:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Students may only synchronize their own applications.",
+                        )
+                    if requested_status == ApplicationStatus.OFFER_ACCEPTED.value:
+                        pending_student_acceptances.append((existing_app, requested_status))
+
+                    elif requested_status != existing_app.status:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Students cannot change application status.",
+                        )
+                elif principal.active_role in {RoleName.RECRUITER, RoleName.ADMIN, RoleName.SUPER_ADMIN}:
+                    try:
+                        job_uuid = uuid.UUID(existing_app.job_id)
+                    except ValueError:
+                        raise HTTPException(status_code=404, detail="Job posting not found.")
+                    job = await db.get(JobPosting, job_uuid)
+                    if job is None:
+                        raise HTTPException(status_code=404, detail="Job posting not found.")
+                    if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="You are not authorised to modify this application.",
+                        )
+                    if requested_status != existing_app.status:
+                        if requested_status == ApplicationStatus.OFFER_ACCEPTED.value:
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Only the student may accept an offer.",
+                            )
+                        if not is_application_transition_allowed(
+                            ApplicationStatus(existing_app.status),
+                            ApplicationStatus(requested_status),
+                        ):
+                            raise HTTPException(
+                                status_code=status.HTTP_409_CONFLICT,
+                                detail="Invalid application status transition.",
+                            )
+                        existing_app.status = requested_status
+
+                    student = (
+                        await db.execute(
+                            select(Student).where(
+                                Student.roll_number == existing_app.student_roll.strip().upper()
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if student is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+                    student_user = await db.get(User, student.user_id)
+                    if student_user is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+                    domain_application = (
+                        await db.execute(
+                            select(JobApplication).where(
+                                JobApplication.job_id == job.id,
+                                JobApplication.student_id == student.id,
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if principal.active_role == RoleName.RECRUITER and domain_application is None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Application is not verified.",
+                        )
+                    if domain_application is not None:
+                        domain_application.status = ApplicationStatus(existing_app.status)
+
+                    existing_app.job_code = job.job_code
+                    existing_app.company_name = job.company_name
+                    existing_app.job_title = job.title
+                    existing_app.role_type = job.role_type.value
+                    existing_app.student_roll = student.roll_number
+                    existing_app.student_name = student_user.full_name
+                    existing_app.student_cgpa = str(student.cgpa)
+
+        # 9. Interviews are tied to a verified application and its database job.
+        if isinstance(interviews_list, list):
+            ats_roles = {
+                RoleName.STUDENT,
+                RoleName.RECRUITER,
+                RoleName.ADMIN,
+                RoleName.SUPER_ADMIN,
+            }
+            if principal.active_role not in ats_roles:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorised to synchronize interview records.",
+                )
+            own_roll = authenticated_student.roll_number.strip().upper() if authenticated_student else ""
+            for record in interviews_list:
+                if not isinstance(record, dict):
+                    raise HTTPException(status_code=400, detail="Invalid interview record.")
+                interview_id = str(record.get("id", "")).strip()
+                application_id = str(record.get("applicationId", "")).strip()
+                if not interview_id or len(interview_id) > 48:
+                    raise HTTPException(status_code=400, detail="Invalid interview identifier.")
+
+                application = await db.get(PortalJobApplicationRecord, application_id)
+                if application is None:
+                    raise HTTPException(status_code=404, detail="Application not found.")
+                try:
+                    job_uuid = uuid.UUID(application.job_id)
+                except ValueError:
+                    raise HTTPException(status_code=404, detail="Job posting not found.")
+                job = await db.get(JobPosting, job_uuid)
+                if job is None:
+                    raise HTTPException(status_code=404, detail="Job posting not found.")
+                if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorised to modify this interview.",
+                    )
+
+                student = (
+                    await db.execute(
+                        select(Student).where(Student.roll_number == application.student_roll.strip().upper())
+                    )
+                ).scalar_one_or_none()
+                if student is None:
+                    raise HTTPException(status_code=404, detail="Student profile not found.")
                 if (
-                    s_roll in accepted_ft_rolls
-                    and a_status == "APPLIED"
-                    and a_id not in accepted_offer_app_ids
+                    principal.active_role == RoleName.STUDENT
+                    and application.student_roll.strip().upper() != own_roll
                 ):
                     raise HTTPException(
-                        status_code=409,
-                        detail=f"Student {s_roll} already holds an accepted full-time offer and cannot submit new applications (BRULE-49).",
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Students may only synchronize their own offers.",
                     )
-            for a in apps_list:
-                await db.merge(
-                    PortalJobApplicationRecord(
-                        id=str(a.get("id")),
-                        job_id=str(a.get("jobId", "")),
-                        job_code=str(a.get("jobCode", "")),
-                        company_name=str(a.get("companyName", "")),
-                        job_title=str(a.get("jobTitle", "")),
-                        role_type=str(a.get("roleType", "FULL_TIME")),
-                        student_roll=str(a.get("studentRoll", "")).upper(),
-                        student_name=str(a.get("studentName", "")),
-                        student_cgpa=str(a.get("studentCgpa", "0.0")),
-                        resume_title=str(a.get("resumeTitle", "")),
-                        status=str(a.get("status", "APPLIED")),
-                        applied_at=str(a.get("appliedAt", "")),
+                domain_application = (
+                    await db.execute(
+                        select(JobApplication).where(
+                            JobApplication.job_id == job.id,
+                            JobApplication.student_id == student.id,
+                        )
                     )
-                )
+                ).scalar_one_or_none()
+                if domain_application is None:
+                    raise HTTPException(status_code=409, detail="Application is not verified.")
+                if (
+                    principal.active_role == RoleName.STUDENT
+                    and application.student_roll.strip().upper() != own_roll
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Students may only synchronize their own interviews.",
+                    )
 
-        # 9. Normalized Interviews & Offers
-        if isinstance(interviews_list, list):
-            for i in interviews_list:
-                await db.merge(
-                    PortalInterviewRecord(
-                        id=str(i.get("id")),
-                        application_id=str(i.get("applicationId", "")),
-                        student_roll=str(i.get("studentRoll", "")).upper(),
-                        student_name=str(i.get("studentName", "")),
-                        company_name=str(i.get("companyName", "")),
-                        job_title=str(i.get("jobTitle", "")),
-                        round_number=int(i.get("roundNumber", 1)),
-                        round_type=str(i.get("roundType", "TECHNICAL_1")),
-                        mode=str(i.get("mode", "ONLINE_MEET")),
-                        scheduled_at=str(i.get("scheduledAt", "")),
-                        meeting_link=str(i.get("meetingLink", "")),
-                        panelist_name=str(i.get("panelistName", "")),
-                        status=str(i.get("status", "SCHEDULED")),
-                        notes=i.get("notes"),
+                status_value = str(record.get("status", "SCHEDULED")).strip().upper()
+                if status_value not in {item.value for item in InterviewStatus}:
+                    raise HTTPException(status_code=400, detail="Invalid interview status.")
+                existing_interview = await db.get(PortalInterviewRecord, interview_id)
+                if existing_interview and existing_interview.application_id != application.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorised to modify this interview.",
                     )
-                )
+
+                if existing_interview is None:
+                    if principal.active_role == RoleName.STUDENT:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Students cannot create interview records.",
+                        )
+                    if status_value != InterviewStatus.SCHEDULED.value:
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="New interviews must start in SCHEDULED status.",
+                        )
+                    if not is_application_transition_allowed(
+                        domain_application.status,
+                        ApplicationStatus.INTERVIEW_SCHEDULED,
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="Cannot schedule an interview for this application status.",
+                        )
+                    try:
+                        scheduled_at = datetime.fromisoformat(
+                            str(record.get("scheduledAt", "")).replace("Z", "+00:00")
+                        )
+                        round_type = InterviewRoundType(str(record.get("roundType", "TECHNICAL_1")))
+                        mode = InterviewMode(str(record.get("mode", "ONLINE_MEET")))
+                        round_number = int(record.get("roundNumber", 1))
+                    except (TypeError, ValueError):
+                        raise HTTPException(status_code=400, detail="Invalid interview schedule details.")
+                    if scheduled_at.tzinfo is None:
+                        scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
+                    if round_number < 1 or round_number > 6:
+                        raise HTTPException(
+                            status_code=400, detail="Interview round must be between 1 and 6."
+                        )
+
+                    active_interviews = (
+                        (
+                            await db.execute(
+                                select(PortalInterviewRecord).where(
+                                    PortalInterviewRecord.student_roll == student.roll_number,
+                                    PortalInterviewRecord.status.in_(["SCHEDULED", "CONFIRMED"]),
+                                )
+                            )
+                        )
+                        .scalars()
+                        .all()
+                    )
+                    for active_interview in active_interviews:
+                        try:
+                            other_at = datetime.fromisoformat(
+                                active_interview.scheduled_at.replace("Z", "+00:00")
+                            )
+                        except ValueError:
+                            continue
+                        if other_at.tzinfo is None:
+                            other_at = other_at.replace(tzinfo=timezone.utc)
+                        if abs((scheduled_at - other_at).total_seconds()) < 45 * 60:
+                            raise HTTPException(
+                                status_code=409,
+                                detail="BRULE-31: Student already has an active interview scheduled within 45 minutes of this slot.",
+                            )
+
+                    student_user = await db.get(User, student.user_id)
+                    if student_user is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+                    db.add(
+                        PortalInterviewRecord(
+                            id=interview_id,
+                            application_id=application.id,
+                            student_roll=student.roll_number,
+                            student_name=student_user.full_name,
+                            company_name=job.company_name,
+                            job_title=job.title,
+                            round_number=round_number,
+                            round_type=round_type.value,
+                            mode=mode.value,
+                            scheduled_at=scheduled_at.isoformat(),
+                            meeting_link=str(record.get("meetingLink", ""))[:255],
+                            panelist_name=str(record.get("panelistName", ""))[:160],
+                            status=InterviewStatus.SCHEDULED.value,
+                            notes=None,
+                        )
+                    )
+                    if domain_application.status in {
+                        ApplicationStatus.APPLIED,
+                        ApplicationStatus.SHORTLISTED,
+                    }:
+                        domain_application.status = ApplicationStatus.INTERVIEW_SCHEDULED
+                        application.status = ApplicationStatus.INTERVIEW_SCHEDULED.value
+                    continue
+
+                if status_value != existing_interview.status:
+                    if principal.active_role == RoleName.STUDENT:
+                        if not (
+                            existing_interview.status == InterviewStatus.SCHEDULED.value
+                            and status_value == InterviewStatus.CONFIRMED.value
+                        ):
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Students may only confirm their own scheduled interviews.",
+                            )
+                    elif not is_interview_transition_allowed(
+                        InterviewStatus(existing_interview.status),
+                        InterviewStatus(status_value),
+                    ):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Invalid interview status transition.",
+                        )
+                    existing_interview.status = status_value
+
+        # 10. Only the owning recruiter may issue a new offer. Students may only
+        # accept or decline their own existing offer.
 
         if isinstance(offers_list, list):
-            for o in offers_list:
-                await db.merge(
-                    PortalOfferLetterRecord(
-                        id=str(o.get("id")),
-                        offer_code=str(o.get("offerCode", o.get("id"))),
-                        application_id=str(o.get("applicationId", "")),
-                        student_roll=str(o.get("studentRoll", "")).upper(),
-                        student_name=str(o.get("studentName", "")),
-                        company_name=str(o.get("companyName", "")),
-                        role_title=str(o.get("roleTitle", "")),
-                        role_type=str(o.get("roleType", "FULL_TIME")),
-                        ctc_lpa=float(o.get("ctcLpa", 0.0)),
-                        joining_date=str(o.get("joiningDate", "")),
-                        expires_at=str(o.get("expiresAt", "")),
-                        status=str(o.get("status", "ISSUED")),
-                        remarks=o.get("remarks"),
+            ats_roles = {
+                RoleName.STUDENT,
+                RoleName.RECRUITER,
+                RoleName.ADMIN,
+                RoleName.SUPER_ADMIN,
+            }
+            if principal.active_role not in ats_roles:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorised to synchronize offer records.",
+                )
+            own_roll = authenticated_student.roll_number.strip().upper() if authenticated_student else ""
+            for record in offers_list:
+                if not isinstance(record, dict):
+                    raise HTTPException(status_code=400, detail="Invalid offer record.")
+                offer_id = str(record.get("id", "")).strip()
+                application_id = str(record.get("applicationId", "")).strip()
+                if not offer_id or len(offer_id) > 48:
+                    raise HTTPException(status_code=400, detail="Invalid offer identifier.")
+                application = await db.get(PortalJobApplicationRecord, application_id)
+                if application is None:
+                    raise HTTPException(status_code=404, detail="Application not found.")
+                try:
+                    job_uuid = uuid.UUID(application.job_id)
+                except ValueError:
+                    raise HTTPException(status_code=404, detail="Job posting not found.")
+                job = await db.get(JobPosting, job_uuid)
+                if job is None:
+                    raise HTTPException(status_code=404, detail="Job posting not found.")
+                if principal.active_role == RoleName.RECRUITER and job.created_by != principal.user.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorised to modify this offer.",
+                    )
+                student = (
+                    await db.execute(
+                        select(Student).where(Student.roll_number == application.student_roll.strip().upper())
+                    )
+                ).scalar_one_or_none()
+                if student is None:
+                    raise HTTPException(status_code=404, detail="Student profile not found.")
+                domain_application = (
+                    await db.execute(
+                        select(JobApplication).where(
+                            JobApplication.job_id == job.id,
+                            JobApplication.student_id == student.id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if domain_application is None:
+                    raise HTTPException(status_code=409, detail="Application is not verified.")
+
+                status_value = str(record.get("status", "ISSUED")).strip().upper()
+                if status_value not in {item.value for item in OfferStatus}:
+                    raise HTTPException(status_code=400, detail="Invalid offer status.")
+                existing_offer = await db.get(PortalOfferLetterRecord, offer_id)
+                if existing_offer and existing_offer.application_id != application.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorised to modify this offer.",
+                    )
+
+                if existing_offer is None:
+                    if principal.active_role == RoleName.STUDENT:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Students cannot create offer records.",
+                        )
+                    if status_value != OfferStatus.ISSUED.value:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="New offers must start in ISSUED status.",
+                        )
+                    if not is_application_transition_allowed(
+                        domain_application.status,
+                        ApplicationStatus.OFFERED,
+                    ):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Cannot issue an offer for this application status.",
+                        )
+                    existing_for_application = (
+                        await db.execute(
+                            select(PortalOfferLetterRecord.id).where(
+                                PortalOfferLetterRecord.application_id == application.id
+                            )
+                        )
+                    ).first()
+                    if existing_for_application:
+                        raise HTTPException(
+                            status_code=409, detail="An offer already exists for this application."
+                        )
+                    try:
+                        ctc_lpa = float(record.get("ctcLpa", 0))
+                    except (TypeError, ValueError):
+                        raise HTTPException(status_code=400, detail="Invalid offer compensation.")
+                    if ctc_lpa <= 0 or ctc_lpa > 200:
+                        raise HTTPException(
+                            status_code=400, detail="Offer compensation must be between 0 and 200 LPA."
+                        )
+                    offer_code = str(record.get("offerCode", offer_id)).strip()
+                    if not offer_code or len(offer_code) > 48:
+                        raise HTTPException(status_code=400, detail="Invalid offer code.")
+                    existing_code = (
+                        await db.execute(
+                            select(PortalOfferLetterRecord.id).where(
+                                PortalOfferLetterRecord.offer_code == offer_code
+                            )
+                        )
+                    ).first()
+                    if existing_code:
+                        raise HTTPException(status_code=409, detail="Offer code already exists.")
+                    student_user = await db.get(User, student.user_id)
+                    if student_user is None:
+                        raise HTTPException(status_code=404, detail="Student profile not found.")
+                    db.add(
+                        PortalOfferLetterRecord(
+                            id=offer_id,
+                            offer_code=offer_code,
+                            application_id=application.id,
+                            student_roll=student.roll_number,
+                            student_name=student_user.full_name,
+                            company_name=job.company_name,
+                            role_title=job.title,
+                            role_type=job.role_type.value,
+                            ctc_lpa=ctc_lpa,
+                            joining_date=str(record.get("joiningDate", ""))[:32],
+                            expires_at=str(record.get("expiresAt", ""))[:32],
+                            status=OfferStatus.ISSUED.value,
+                            remarks=None,
+                        )
+                    )
+                    if domain_application.status != ApplicationStatus.OFFERED:
+                        domain_application.status = ApplicationStatus.OFFERED
+                    application.status = ApplicationStatus.OFFERED.value
+                    continue
+
+                if status_value == existing_offer.status:
+                    if (
+                        status_value == OfferStatus.ACCEPTED.value
+                        and principal.active_role == RoleName.STUDENT
+                        and existing_offer.student_roll.strip().upper() == own_roll
+                    ):
+                        student = await lock_student_for_placement_policy(db, student.id)
+                        if await student_has_other_accepted_offer(
+                            db,
+                            student,
+                            accepted_offer_code=existing_offer.offer_code,
+                        ):
+                            raise HTTPException(
+                                status_code=status.HTTP_409_CONFLICT,
+                                detail=BRULE35_CONFLICT_DETAIL,
+                            )
+
+                        if not is_application_transition_allowed(
+                            ApplicationStatus(application.status),
+                            ApplicationStatus.OFFER_ACCEPTED,
+                        ):
+                            raise HTTPException(
+                                status_code=status.HTTP_409_CONFLICT,
+                                detail="Invalid application status transition for offer acceptance.",
+                            )
+                        application.status = ApplicationStatus.OFFER_ACCEPTED.value
+                        domain_application.status = ApplicationStatus.OFFER_ACCEPTED
+                        student.is_placed = True
+                        await decline_other_issued_full_time_offers(
+                            db,
+                            student,
+                            accepted_offer_code=existing_offer.offer_code,
+                        )
+                    continue
+                if not is_offer_transition_allowed(
+                    OfferStatus(existing_offer.status),
+                    OfferStatus(status_value),
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Invalid offer status transition.",
+                    )
+                if principal.active_role != RoleName.STUDENT:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Only the student may respond to an issued offer.",
+                    )
+                if (
+                    existing_offer.student_roll.strip().upper() != own_roll
+                    or existing_offer.status != OfferStatus.ISSUED.value
+                    or status_value not in {OfferStatus.ACCEPTED.value, OfferStatus.DECLINED.value}
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorised to respond to this offer.",
+                    )
+                if status_value == OfferStatus.ACCEPTED.value:
+                    student = await lock_student_for_placement_policy(db, student.id)
+                    if await student_has_placement_lock(db, student):
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=BRULE35_CONFLICT_DETAIL,
+                        )
+                    if not is_application_transition_allowed(
+                        ApplicationStatus(application.status),
+                        ApplicationStatus.OFFER_ACCEPTED,
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="Invalid application status transition for offer acceptance.",
+                        )
+                    application.status = ApplicationStatus.OFFER_ACCEPTED.value
+                    domain_application.status = ApplicationStatus.OFFER_ACCEPTED
+                existing_offer.status = status_value
+                existing_offer.remarks = str(record.get("remarks", ""))[:1000] or None
+                if status_value == OfferStatus.ACCEPTED.value:
+                    student.is_placed = True
+                    await decline_other_issued_full_time_offers(
+                        db,
+                        student,
+                        accepted_offer_code=existing_offer.offer_code,
+                    )
+
+        for app_record, requested_status in pending_student_acceptances:
+            accepted_offer = (
+                await db.execute(
+                    select(PortalOfferLetterRecord)
+                    .where(
+                        PortalOfferLetterRecord.application_id == app_record.id,
+                        PortalOfferLetterRecord.student_roll == own_roll,
+                        PortalOfferLetterRecord.status.in_(("ACCEPTED", "OFFER_ACCEPTED")),
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+            if not accepted_offer:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only a student response to their own offer may update application status.",
+                )
+
+            if not is_application_transition_allowed(
+                ApplicationStatus(app_record.status),
+                ApplicationStatus(requested_status),
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Invalid application status transition for offer acceptance.",
+                )
+
+            if authenticated_student is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only a student may synchronize accepted offer state.",
+                )
+
+            student = await lock_student_for_placement_policy(db, authenticated_student.id)
+            if await student_has_other_accepted_offer(
+                db,
+                student,
+                accepted_offer_code=accepted_offer.offer_code,
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=BRULE35_CONFLICT_DETAIL,
+                )
+
+            app_record.status = requested_status
+            student.is_placed = True
+
+            await decline_other_issued_full_time_offers(
+                db,
+                student,
+                accepted_offer_code=accepted_offer.offer_code,
+            )
+
+            domain_application = (
+                await db.execute(
+                    select(JobApplication)
+                    .join(Student, JobApplication.student_id == Student.id)
+                    .where(
+                        JobApplication.job_id == uuid.UUID(app_record.job_id),
+                        Student.roll_number == own_roll,
                     )
                 )
+            ).scalar_one_or_none()
+
+            if domain_application is not None:
+                domain_application.status = ApplicationStatus.OFFER_ACCEPTED
+
+        if isinstance(apps_list, list):
+            for record in apps_list:
+                application_id = str(record.get("id", "")).strip()
+                application = await db.get(PortalJobApplicationRecord, application_id)
+                if application is None:
+                    continue
+
+                if application.status == ApplicationStatus.INTERVIEW_SCHEDULED.value:
+                    scheduled_interview = (
+                        await db.execute(
+                            select(PortalInterviewRecord.id).where(
+                                PortalInterviewRecord.application_id == application.id,
+                                PortalInterviewRecord.status != InterviewStatus.CANCELLED.value,
+                            )
+                        )
+                    ).first()
+                    if scheduled_interview is None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="An interview must exist before an application can enter INTERVIEW_SCHEDULED status.",
+                        )
+
+                if application.status == ApplicationStatus.OFFERED.value:
+                    issued_offer = (
+                        await db.execute(
+                            select(PortalOfferLetterRecord.id).where(
+                                PortalOfferLetterRecord.application_id == application.id,
+                                PortalOfferLetterRecord.status == OfferStatus.ISSUED.value,
+                            )
+                        )
+                    ).first()
+                    if issued_offer is None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="An issued offer must exist before an application can enter OFFERED status.",
+                        )
 
         # 10. Per-roll scorecard metadata & global supplementary config
         roll_docs_key = f"STUDENT_DOCS::{normalized_roll}"
@@ -1111,14 +2507,20 @@ async def sync_portal_state(
                 select(PortalStateSnapshot).where(PortalStateSnapshot.scope_key == roll_docs_key)
             )
         ).scalar_one_or_none()
-        roll_docs_payload = {
-            "resumes": roll_resumes if roll_resumes is not None else [],
-            "marksheet": roll_marksheet,
-        }
-        if roll_docs_row is None:
-            db.add(PortalStateSnapshot(scope_key=roll_docs_key, payload=roll_docs_payload))
-        else:
-            roll_docs_row.payload = roll_docs_payload
+        if "resumes" in payload.snapshot or "marksheet" in payload.snapshot:
+            roll_docs_payload = (
+                dict(roll_docs_row.payload)
+                if roll_docs_row and isinstance(roll_docs_row.payload, dict)
+                else {"resumes": [], "marksheet": None}
+            )
+            if "resumes" in payload.snapshot:
+                roll_docs_payload["resumes"] = roll_resumes or []
+            if "marksheet" in payload.snapshot:
+                roll_docs_payload["marksheet"] = roll_marksheet
+            if roll_docs_row is None:
+                db.add(PortalStateSnapshot(scope_key=roll_docs_key, payload=roll_docs_payload))
+            else:
+                roll_docs_row.payload = roll_docs_payload
 
         snap_row = (
             await db.execute(
@@ -1184,6 +2586,13 @@ async def sync_portal_state(
 
                     merged_ex_slots.append(prev)
                 else:
+                    incoming_status = str(inc.get("status", "OPEN")).upper()
+                    has_request_identity = bool(inc.get("requestedByEmail") or inc.get("requestedByName"))
+                    if incoming_status != "OPEN" or has_request_identity:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Booking identity and status must be managed through slot workflows.",
+                        )
                     merged_ex_slots.append(inc)
 
             for prev in existing_ex_slots:
@@ -1192,10 +2601,82 @@ async def sync_portal_state(
 
             snap_copy["examinerSlots"] = merged_ex_slots
 
+        if "questionBank" in snap_copy and not isinstance(snap_copy["questionBank"], list):
+            raise HTTPException(status_code=400, detail="questionBank must be a list.")
+        if "registrations" in snap_copy and not isinstance(snap_copy["registrations"], list):
+            raise HTTPException(status_code=400, detail="registrations must be a list.")
+        if "jobs" in snap_copy and not isinstance(snap_copy["jobs"], list):
+            raise HTTPException(status_code=400, detail="jobs must be a list.")
+        if "auditLogs" in snap_copy and not isinstance(snap_copy["auditLogs"], list):
+            raise HTTPException(status_code=400, detail="auditLogs must be a list.")
+        if "examinerSlots" in snap_copy and not isinstance(snap_copy["examinerSlots"], list):
+            raise HTTPException(status_code=400, detail="examinerSlots must be a list.")
+        if "trainingStagesByRoll" in snap_copy and not isinstance(snap_copy["trainingStagesByRoll"], dict):
+            raise HTTPException(status_code=400, detail="trainingStagesByRoll must be an object.")
+
+        if principal.active_role == RoleName.RECRUITER and "jobs" in snap_copy:
+            old_jobs = (
+                snap_row.payload.get("jobs", []) if snap_row and isinstance(snap_row.payload, dict) else []
+            )
+            old_by_id = {
+                str(job.get("id")): job for job in old_jobs if isinstance(job, dict) and job.get("id")
+            }
+            verified_jobs = []
+            for incoming_job in snap_copy["jobs"]:
+                if not isinstance(incoming_job, dict) or not incoming_job.get("id"):
+                    raise HTTPException(status_code=400, detail="Invalid job snapshot record.")
+                job_copy = dict(incoming_job)
+                job_id = str(job_copy["id"])
+                try:
+                    job_uuid = uuid.UUID(job_id)
+                except ValueError:
+                    prior = old_by_id.get(job_id)
+                    if (
+                        prior
+                        and str(prior.get("postedByEmail", "")).strip().lower()
+                        != principal.user.email.lower()
+                    ):
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="You are not authorised to modify this job.",
+                        )
+                else:
+                    persisted_job = await db.get(JobPosting, job_uuid)
+                    if persisted_job and persisted_job.created_by != principal.user.id:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail="You are not authorised to modify this job.",
+                        )
+                    if persisted_job is None and job_id in old_by_id:
+                        prior = old_by_id[job_id]
+                        if (
+                            str(prior.get("postedByEmail", "")).strip().lower()
+                            != principal.user.email.lower()
+                        ):
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail="You are not authorised to modify this job.",
+                            )
+                job_copy["postedByEmail"] = principal.user.email
+                verified_jobs.append(job_copy)
+            preserved_jobs = [
+                job
+                for job in old_jobs
+                if isinstance(job, dict)
+                and str(job.get("postedByEmail", "")).strip().lower() != principal.user.email.strip().lower()
+            ]
+            snap_copy["jobs"] = verified_jobs + preserved_jobs
+
+        for key in ("questionBank", "registrations", "jobs", "auditLogs", "examinerSlots"):
+            if key in snap_copy and any(not isinstance(item, dict) for item in snap_copy[key]):
+                raise HTTPException(status_code=400, detail=f"{key} entries must be objects.")
+
         if snap_row is None:
             db.add(PortalStateSnapshot(scope_key="GLOBAL_PORTAL_STATE", payload=snap_copy))
         else:
-            snap_row.payload = snap_copy
+            current_payload = dict(snap_row.payload) if isinstance(snap_row.payload, dict) else {}
+            current_payload.update(snap_copy)
+            snap_row.payload = current_payload
 
     await db.flush()
     return {"status": "persisted", "student_roll": normalized_roll}

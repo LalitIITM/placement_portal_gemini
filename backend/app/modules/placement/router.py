@@ -20,11 +20,22 @@ from app.modules.placement.models import (
     OfferLetter,
     OfferStatus,
 )
+from app.modules.placement.offer_policy import (
+    BRULE35_CONFLICT_DETAIL,
+    decline_other_issued_full_time_offers,
+    lock_student_for_placement_policy,
+    student_has_placement_lock,
+)
 from app.modules.recruitment.models import (
     ApplicationStatus,
     JobApplication,
     JobPosting,
     JobRoleType,
+)
+from app.modules.recruitment.status_transitions import (
+    is_application_transition_allowed,
+    is_interview_transition_allowed,
+    is_offer_transition_allowed,
 )
 from app.modules.student.models import Student
 from app.modules.student.router import _get_or_create_student
@@ -138,10 +149,22 @@ async def schedule_interview(
             detail="You are not authorised to schedule interviews for this application.",
         )
 
-    if app_row.status == ApplicationStatus.REJECTED:
+    if app_row.status not in {
+        ApplicationStatus.APPLIED,
+        ApplicationStatus.SHORTLISTED,
+        ApplicationStatus.INTERVIEW_SCHEDULED,
+    }:
         raise HTTPException(
-            status_code=400,
-            detail="Cannot schedule interview for application in REJECTED state.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot schedule interview for application in {app_row.status.value} state.",
+        )
+    if app_row.status == ApplicationStatus.APPLIED and not is_application_transition_allowed(
+        app_row.status,
+        ApplicationStatus.SHORTLISTED,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invalid application status transition for interview scheduling.",
         )
 
     # BRULE-31: Prevent overlapping student interview slots within +/- 45 minutes
@@ -301,6 +324,11 @@ async def update_interview(
                 status_code=403,
                 detail="Students can only confirm attendance (status=CONFIRMED).",
             )
+    if not is_interview_transition_allowed(interview.status, payload.status):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invalid interview status transition.",
+        )
 
     interview.status = payload.status
     if payload.interviewer_notes is not None:
@@ -355,6 +383,11 @@ async def issue_offer_letter(
         raise HTTPException(
             status_code=403,
             detail="You are not authorised to issue offers for this job.",
+        )
+    if not is_application_transition_allowed(app_row.status, ApplicationStatus.OFFERED):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot issue an offer for this application status.",
         )
 
     student = (await db.execute(select(Student).where(Student.id == app_row.student_id))).scalar_one()
@@ -461,45 +494,38 @@ async def respond_to_offer(
             status_code=409,
             detail=f"Offer has already been finalized with status {offer.status.value}.",
         )
-
-    # BRULE-35: Single Accepted Full-Time Offer Lock
-    if payload.decision == OfferStatus.ACCEPTED and offer.role_type == JobRoleType.FULL_TIME.value:
-        existing_accepted_ft = (
-            await db.execute(
-                select(OfferLetter).where(
-                    OfferLetter.student_id == student.id,
-                    OfferLetter.role_type == JobRoleType.FULL_TIME.value,
-                    OfferLetter.status == OfferStatus.ACCEPTED,
-                )
-            )
-        ).scalar_one_or_none()
-        if existing_accepted_ft:
+    if not is_offer_transition_allowed(offer.status, payload.decision):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invalid offer status transition.",
+        )
+    application = await db.get(JobApplication, offer.application_id)
+    if application is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
+    if payload.decision == OfferStatus.ACCEPTED:
+        student = await lock_student_for_placement_policy(db, student.id)
+        if await student_has_placement_lock(db, student):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"BRULE-35: You have already accepted a full-time offer from {existing_accepted_ft.company_name}.",
+                detail=BRULE35_CONFLICT_DETAIL,
             )
+        if not is_application_transition_allowed(
+            application.status,
+            ApplicationStatus.OFFER_ACCEPTED,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Invalid application status transition for offer acceptance.",
+            )
+        application.status = ApplicationStatus.OFFER_ACCEPTED
 
+    if payload.decision == OfferStatus.ACCEPTED:
         student.is_placed = True
-
-        # Auto-decline any other ISSUED full-time offers for this student
-        other_issued = (
-            (
-                await db.execute(
-                    select(OfferLetter).where(
-                        OfferLetter.student_id == student.id,
-                        OfferLetter.id != offer.id,
-                        OfferLetter.role_type == JobRoleType.FULL_TIME.value,
-                        OfferLetter.status == OfferStatus.ISSUED,
-                    )
-                )
-            )
-            .scalars()
-            .all()
+        await decline_other_issued_full_time_offers(
+            db,
+            student,
+            accepted_offer_code=offer.offer_code,
         )
-        for other in other_issued:
-            other.status = OfferStatus.DECLINED
-            other.student_remarks = "Auto-closed under BRULE-35 Single Full-Time Offer Policy."
-            other.responded_at = datetime.now(timezone.utc)
 
     offer.status = payload.decision
     offer.student_remarks = payload.student_remarks

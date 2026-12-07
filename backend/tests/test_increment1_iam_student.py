@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -5,8 +7,8 @@ from sqlalchemy import select
 from app.main import app
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import ImmutableAuditError
-from app.modules.iam.models import User
-from app.modules.iam.seed import ensure_base_seed
+from app.modules.iam.models import Role, RoleName, User, UserRole
+from app.modules.iam.seed import ensure_base_seed, hash_password
 from app.modules.portal_state.models import PortalExaminerEvaluationRecord
 from app.modules.student.models import ProgramType, Student
 from app.modules.training.models import ExaminerEvaluation
@@ -495,3 +497,191 @@ async def test_deleting_examiner_preserves_student_evaluations():
             assert preserved_portal.communication_rating == 4
             assert preserved_portal.is_placement_ready is True
             assert preserved_portal.notes == "Preserve this portal evaluation"
+
+
+@pytest.mark.asyncio
+async def test_only_super_admin_can_grant_or_manage_super_admin_role():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert admin_login.status_code == 200
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+        async with AsyncSessionLocal() as session:
+            super_admin_role = (
+                await session.execute(select(Role).where(Role.name == RoleName.SUPER_ADMIN))
+            ).scalar_one()
+            pending_super_admin = User(
+                email="pending.security.super-admin@test.iitm.ac.in",
+                full_name="Pending Security Super Admin",
+                is_active=False,
+                approval_status="PENDING",
+                password_hash=hash_password("StrongPass_123!"),
+            )
+            session.add(pending_super_admin)
+            await session.flush()
+            pending_super_admin_id = pending_super_admin.id
+            session.add(
+                UserRole(
+                    user_id=pending_super_admin.id,
+                    role_id=super_admin_role.id,
+                    is_primary=True,
+                )
+            )
+            await session.commit()
+
+        for decision in ("APPROVED", "REJECTED"):
+            denied_decision = await client.post(
+                f"/api/v1/admin/registrations/{pending_super_admin_id}/decision",
+                headers=admin_headers,
+                json={"decision": decision},
+            )
+            assert denied_decision.status_code == 403
+            assert denied_decision.json()["detail"] == (
+                "You are not authorised to decide this registration."
+            )
+
+        denied_create = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "admin.created.super@test.iitm.ac.in",
+                "full_name": "Denied Super Admin",
+                "role": "SUPER_ADMIN",
+                "approval_status": "APPROVED",
+                "password": "StrongPass_123!",
+            },
+        )
+        assert denied_create.status_code == 403
+
+        ordinary_user = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": "grant.target@test.iitm.ac.in",
+                "full_name": "Grant Target",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": "StrongPass_123!",
+            },
+        )
+        assert ordinary_user.status_code == 201
+        target_id = ordinary_user.json()["user_id"]
+
+        denied_promotion = await client.patch(
+            f"/api/v1/admin/users/{target_id}",
+            headers=admin_headers,
+            json={"role": "SUPER_ADMIN"},
+        )
+        assert denied_promotion.status_code == 403
+
+        async with AsyncSessionLocal() as session:
+            super_admin_role = (
+                await session.execute(select(Role).where(Role.name == RoleName.SUPER_ADMIN))
+            ).scalar_one()
+            super_admin = User(
+                email="security.super-admin@test.iitm.ac.in",
+                full_name="Security Super Admin",
+                is_active=True,
+                approval_status="APPROVED",
+                password_hash=hash_password("StrongPass_123!"),
+            )
+            session.add(super_admin)
+            await session.flush()
+            session.add(
+                UserRole(
+                    user_id=super_admin.id,
+                    role_id=super_admin_role.id,
+                    is_primary=True,
+                )
+            )
+            await session.commit()
+
+        super_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "security.super-admin@test.iitm.ac.in",
+                "password": "StrongPass_123!",
+                "role": "SUPER_ADMIN",
+            },
+        )
+        assert super_login.status_code == 200
+        super_headers = {"Authorization": f"Bearer {super_login.json()['access_token']}"}
+
+        approved_super_admin = await client.post(
+            f"/api/v1/admin/registrations/{pending_super_admin_id}/decision",
+            headers=super_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approved_super_admin.status_code == 200
+        assert approved_super_admin.json()["approval_status"] == "APPROVED"
+
+        created_super_admin = await client.post(
+            "/api/v1/admin/users",
+            headers=super_headers,
+            json={
+                "email": "super.created@test.iitm.ac.in",
+                "full_name": "Created Super Admin",
+                "role": "SUPER_ADMIN",
+                "approval_status": "APPROVED",
+                "password": "StrongPass_123!",
+            },
+        )
+        assert created_super_admin.status_code == 201
+        assert created_super_admin.json()["role"] == "SUPER_ADMIN"
+
+        promoted_user = await client.patch(
+            f"/api/v1/admin/users/{target_id}",
+            headers=super_headers,
+            json={"role": "SUPER_ADMIN"},
+        )
+        assert promoted_user.status_code == 200
+        assert promoted_user.json()["role"] == "SUPER_ADMIN"
+
+        denied_super_admin_update = await client.patch(
+            f"/api/v1/admin/users/{target_id}",
+            headers=admin_headers,
+            json={"full_name": "Unauthorized edit"},
+        )
+        assert denied_super_admin_update.status_code == 403
+
+        denied_super_admin_delete = await client.delete(
+            f"/api/v1/admin/users/{target_id}",
+            headers=admin_headers,
+        )
+        assert denied_super_admin_delete.status_code == 403
+
+        registrations = [
+            (
+                "STUDENT",
+                f"26F{uuid.uuid4().hex[:7].upper()}@ds.study.iitm.ac.in",
+            ),
+            ("RECRUITER", f"recruiter.{uuid.uuid4().hex[:8]}@company.example"),
+            ("EXAMINER", f"examiner.{uuid.uuid4().hex[:8]}@study.iitm.ac.in"),
+        ]
+        for role, email in registrations:
+            registration = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": email,
+                    "full_name": f"Pending {role.title()}",
+                    "role": role,
+                    "password": "StrongPass_123!",
+                },
+            )
+            assert registration.status_code == 201, registration.text
+            decision = await client.post(
+                f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
+                headers=admin_headers,
+                json={"decision": "APPROVED"},
+            )
+            assert decision.status_code == 200, decision.text
+            assert decision.json()["approval_status"] == "APPROVED"

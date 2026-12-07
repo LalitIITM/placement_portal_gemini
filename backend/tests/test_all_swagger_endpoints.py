@@ -4,15 +4,16 @@ import uuid
 import httpx
 import pytest
 
-BACKEND_URL = os.getenv(
-    "LIVE_BACKEND_URL",
-    "https://placement-portal-gemini-hz5y.vercel.app",
-).rstrip("/")
+RUN_LIVE_API_TESTS = os.getenv("RUN_LIVE_API_TESTS") == "1"
+BACKEND_URL = os.getenv("LIVE_BACKEND_URL", "").rstrip("/")
 
-FRONTEND_URL = os.getenv(
-    "LIVE_FRONTEND_URL",
-    "https://placement-portal-gemini-e62r.vercel.app",
-).rstrip("/")
+if RUN_LIVE_API_TESTS and not BACKEND_URL:
+    raise RuntimeError("Set LIVE_BACKEND_URL when RUN_LIVE_API_TESTS=1.")
+
+pytestmark = pytest.mark.skipif(
+    not RUN_LIVE_API_TESTS,
+    reason="Set RUN_LIVE_API_TESTS=1 and LIVE_BACKEND_URL to run against an authorized test deployment.",
+)
 
 # Optional seeded Admin credentials (set in local .env or GitHub Secrets if Admin self-registration is restricted)
 SEEDED_ADMIN_EMAIL = os.getenv("TEST_ADMIN_EMAIL", "")
@@ -40,7 +41,7 @@ def _discover_openapi_operations() -> list[tuple[str, str]]:
     return sorted(operations, key=lambda x: (x[1], x[0]))
 
 
-ALL_OPERATIONS = _discover_openapi_operations()
+ALL_OPERATIONS = _discover_openapi_operations() if RUN_LIVE_API_TESTS else []
 
 
 @pytest.fixture(scope="module")
@@ -196,6 +197,26 @@ def _provision_role_account(
     }
 
 
+def _unavailable_auth(role: str) -> dict:
+    return {
+        "user_id": None,
+        "email": "",
+        "password": "",
+        "role": role,
+        "token": None,
+        "headers": {},
+        "ready": False,
+    }
+
+
+def _delete_test_account(client: httpx.Client, user_id: str | None, admin_headers: dict) -> None:
+    if not user_id:
+        return
+    response = client.delete(f"/api/v1/admin/users/{user_id}", headers=admin_headers)
+    if response.status_code not in (200, 404):
+        pytest.fail(f"Failed to clean up live test account {user_id}: {response.status_code} {response.text}")
+
+
 # ---------------------------------------------------------------------------
 # ROLE FIXTURES (Admin, Student, Recruiter, Examiner)
 # ---------------------------------------------------------------------------
@@ -211,37 +232,37 @@ def admin_auth(client: httpx.Client, openapi_schema: dict) -> dict:
             "headers": headers,
             "ready": token is not None,
         }
-    return _provision_role_account(client, openapi_schema, "ADMIN")
+    return _unavailable_auth("ADMIN")
 
 
 @pytest.fixture(scope="module")
-def student_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict) -> dict:
-    return _provision_role_account(
-        client,
-        openapi_schema,
-        "STUDENT",
-        admin_headers=admin_auth["headers"] if admin_auth["ready"] else None,
-    )
+def student_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict):
+    if not admin_auth["ready"]:
+        yield _unavailable_auth("STUDENT")
+        return
+    account = _provision_role_account(client, openapi_schema, "STUDENT", admin_headers=admin_auth["headers"])
+    yield account
+    _delete_test_account(client, account["user_id"], admin_auth["headers"])
 
 
 @pytest.fixture(scope="module")
-def recruiter_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict) -> dict:
-    return _provision_role_account(
-        client,
-        openapi_schema,
-        "RECRUITER",
-        admin_headers=admin_auth["headers"] if admin_auth["ready"] else None,
-    )
+def recruiter_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict):
+    if not admin_auth["ready"]:
+        yield _unavailable_auth("RECRUITER")
+        return
+    account = _provision_role_account(client, openapi_schema, "RECRUITER", admin_headers=admin_auth["headers"])
+    yield account
+    _delete_test_account(client, account["user_id"], admin_auth["headers"])
 
 
 @pytest.fixture(scope="module")
-def examiner_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict) -> dict:
-    return _provision_role_account(
-        client,
-        openapi_schema,
-        "EXAMINER",
-        admin_headers=admin_auth["headers"] if admin_auth["ready"] else None,
-    )
+def examiner_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict):
+    if not admin_auth["ready"]:
+        yield _unavailable_auth("EXAMINER")
+        return
+    account = _provision_role_account(client, openapi_schema, "EXAMINER", admin_headers=admin_auth["headers"])
+    yield account
+    _delete_test_account(client, account["user_id"], admin_auth["headers"])
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +339,8 @@ def test_admin_user_lifecycle_and_audit_trail(client: httpx.Client, admin_auth: 
     created_data = created.json()
     managed_id = created_data.get("id") or created_data.get("user_id")
 
-    if managed_id:
+    assert managed_id, f"Missing user_id in create response: {created_data}"
+    try:
         update_payload = _build_valid_payload(
             "AdminUpdateUserRequest",
             openapi_schema,
@@ -326,9 +348,9 @@ def test_admin_user_lifecycle_and_audit_trail(client: httpx.Client, admin_auth: 
         )
         patched = client.patch(f"/api/v1/admin/users/{managed_id}", json=update_payload, headers=headers)
         assert patched.status_code in (200, 204), patched.text
-
+    finally:
         deleted = client.delete(f"/api/v1/admin/users/{managed_id}", headers=headers)
-        assert deleted.status_code in (200, 204), deleted.text
+        assert deleted.status_code in (200, 204, 404), deleted.text
 
 
 # ---------------------------------------------------------------------------
@@ -461,7 +483,13 @@ def test_recruiter_and_placement_write_pipeline(
                                 headers=stu_headers,
                             )
     finally:
-        client.delete(f"/api/v1/recruitment/jobs/{job_id}", headers=rec_headers)
+        deleted = client.delete(
+            f"/api/v1/recruitment/jobs/{job_id}",
+            headers=admin_auth["headers"],
+        )
+        assert deleted.status_code in (200, 404), (
+            f"Failed to clean up live test job {job_id}: {deleted.status_code} {deleted.text}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -496,7 +524,7 @@ def test_examiner_question_bank_and_evaluations(
         },
     )
     q_res = client.post("/api/v1/training/question-bank", json=q_payload, headers=ex_headers)
-    assert q_res.status_code in (200, 201, 422), q_res.text
+    assert q_res.status_code == 403, q_res.text
 
     if student_auth.get("user_id"):
         eval_payload = _build_valid_payload(

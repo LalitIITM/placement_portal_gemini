@@ -1,10 +1,13 @@
 from datetime import datetime, timedelta, timezone
+import uuid
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
 from app.modules.iam.seed import ensure_base_seed
+from app.modules.recruitment.models import ApplicationStatus, JobApplication
+from app.modules.student.models import Student
 from app.modules.recruitment.seed import ensure_recruitment_seed
 from app.modules.training.seed import ensure_training_seed
 from app.shared.database import AsyncSessionLocal, Base, engine
@@ -174,6 +177,27 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
         assert iv_res.status_code == 201
         interview_id = iv_res.json()["id"]
 
+        recruiter_cannot_skip_offer_issuance = await client.patch(
+            f"/api/v1/recruitment/applications/{application_id}/status",
+            json={"status": "OFFERED"},
+            headers=rec_headers,
+        )
+        assert recruiter_cannot_skip_offer_issuance.status_code == 409
+        recruiter_cannot_accept_offer = await client.patch(
+            f"/api/v1/recruitment/applications/{application_id}/status",
+            json={"status": "OFFER_ACCEPTED"},
+            headers=rec_headers,
+        )
+        assert recruiter_cannot_accept_offer.status_code == 403
+
+        valid_interview_transition = await client.patch(
+            f"/api/v1/recruitment/applications/{application_id}/status",
+            json={"status": "INTERVIEW_SCHEDULED"},
+            headers=rec_headers,
+        )
+        assert valid_interview_transition.status_code == 200
+        assert valid_interview_transition.json()["status"] == "INTERVIEW_SCHEDULED"
+
         # Second recruiter cannot schedule an interview for the first
         # recruiter's application
         rec2_schedule = await client.post(
@@ -247,6 +271,20 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
         assert confirm_res.status_code == 200
         assert confirm_res.json()["status"] == "CONFIRMED"
 
+        pass_interview = await client.patch(
+            f"/api/v1/placement/interviews/{interview_id}",
+            json={"status": "PASSED"},
+            headers=rec_headers,
+        )
+        assert pass_interview.status_code == 200
+        assert pass_interview.json()["status"] == "PASSED"
+        cannot_reopen_interview = await client.patch(
+            f"/api/v1/placement/interviews/{interview_id}",
+            json={"status": "SCHEDULED"},
+            headers=rec_headers,
+        )
+        assert cannot_reopen_interview.status_code == 409
+
         # 5. Recruiter issues Offer Letter and Student accepts
         offer_res = await client.post(
             "/api/v1/placement/offers",
@@ -293,6 +331,13 @@ async def test_interview_scheduling_conflict_and_offer_acceptance_lifecycle():
         )
         assert accept_res.status_code == 200
         assert accept_res.json()["status"] == "ACCEPTED"
+        async with AsyncSessionLocal() as db:
+            application = await db.get(JobApplication, uuid.UUID(application_id))
+            assert application is not None
+            assert application.status == ApplicationStatus.OFFER_ACCEPTED
+            student = await db.get(Student, application.student_id)
+            assert student is not None
+            assert student.is_placed is True
 
         # 6. Analytics overview is restricted to ADMIN
         rec_analytics = await client.get(

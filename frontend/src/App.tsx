@@ -2606,58 +2606,100 @@ export default function App() {
 
     const timer = window.setTimeout(async () => {
       try {
+        const role = user?.role;
+        const isStudent = role === "STUDENT";
+        const isAdmin = role === "ADMIN";
+        const isStaff = isAdmin || role === "TRAINING_COORDINATOR";
+        const canSyncTraining = isStaff;
+        const canSyncAts =
+          isStudent || isAdmin || role === "RECRUITER";
+        const snapshot: Record<string, unknown> = {};
+        const syncPayload: Record<string, unknown> = {
+          studentRoll: rollToSave,
+        };
+
+        if (isStudent || isStaff) {
+          syncPayload.activitySubmissions = activitySubmissions;
+          syncPayload.helpdeskTickets = helpdeskTickets;
+        }
+        if (isStaff) {
+          snapshot.trainingStagesByRoll = {
+            ...trainingStagesByRoll,
+            [rollToSave]: trainingStages,
+          };
+          snapshot.examinerSlots = examinerSlots;
+        }
+        if (canSyncTraining) {
+          syncPayload.trainingStages = trainingStages;
+        }
+        if (isStudent || canSyncTraining) {
+          syncPayload.studentProfile = {
+            studentRoll: rollToSave,
+            fullName,
+            iitmEmail:
+              user?.email ||
+              `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
+            personalEmail,
+            mobileNumber,
+            cgpa: cgpaInput,
+            activeBacklogs,
+            programLevel,
+            degreeType,
+            applyingTrack: studentApplyingTrack,
+            targetDomain: studentTargetDomain,
+            headline: `${programLevel} • ${studentTargetDomain.replace("_", " ")}`,
+            githubUrl: githubUsername,
+            linkedinUrl: linkedinId,
+            kaggleUrl: kaggleUsername,
+            portfolioUrl: "",
+            skills: [],
+            projects: [],
+            experiences: [],
+            isSuspended: false,
+            noShowCount: 0,
+          };
+        }
+        if (canSyncAts) {
+          const ownRecords = <T extends { studentRoll: string }>(records: T[]) =>
+            isStudent
+              ? records.filter(
+                  (record) =>
+                    normalizeStudentRoll(record.studentRoll) === rollToSave,
+                )
+              : records;
+          snapshot.applications = ownRecords(applications);
+          snapshot.interviews = ownRecords(interviews);
+          snapshot.offers = ownRecords(offers);
+        }
+        if (isStudent || isAdmin) {
+          snapshot.resumes = resumes;
+          snapshot.marksheet = marksheet;
+        }
+        if (role === "RECRUITER" || isAdmin) {
+          snapshot.jobs =
+            role === "RECRUITER"
+              ? jobs.filter(
+                  (job) =>
+                    job.postedByEmail?.toLowerCase() ===
+                    user?.email?.toLowerCase(),
+                )
+              : jobs;
+        }
+        if (isAdmin) {
+          snapshot.registrations = registrations;
+          snapshot.auditLogs = auditLogs;
+        }
+        if (isAdmin || role === "EXAMINER") {
+          snapshot.questionBank = questionBank;
+        }
+        if (Object.keys(snapshot).length > 0) {
+          syncPayload.snapshot = snapshot;
+        }
+
         const res = await apiFetch(`/api/v1/portal-state/sync`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentRoll: rollToSave,
-            trainingStages,
-            activitySubmissions,
-            studentProfile: {
-              studentRoll: rollToSave,
-              fullName,
-              iitmEmail:
-                user?.email ||
-                `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
-              personalEmail,
-              mobileNumber,
-              cgpa: cgpaInput,
-              activeBacklogs,
-              programLevel,
-              degreeType,
-              applyingTrack: studentApplyingTrack,
-              targetDomain: studentTargetDomain,
-              headline: `${programLevel} • ${studentTargetDomain.replace("_", " ")}`,
-              githubUrl: githubUsername,
-              linkedinUrl: linkedinId,
-              kaggleUrl: kaggleUsername,
-              portfolioUrl: "",
-              skills: [],
-              projects: [],
-              experiences: [],
-              isSuspended: false,
-              noShowCount: 0,
-            },
-            helpdeskTickets,
-            snapshot: {
-              registrations,
-              jobs,
-              applications,
-              interviews,
-              offers,
-              evaluations,
-              oneOnOneSlots,
-              examinerSlots,
-              questionBank,
-              trainingStagesByRoll: {
-                ...trainingStagesByRoll,
-                [rollToSave]: trainingStages,
-              },
-              auditLogs,
-              resumes,
-              marksheet,
-            },
-          }),
+          body: JSON.stringify(syncPayload),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setDbSyncStatus("SYNCED");
@@ -4708,49 +4750,6 @@ export default function App() {
           JSON.stringify(updatedSlots),
         );
       } catch {}
-
-      // Preserve the existing generic sync for unrelated portal state.
-      // Do not send normalized evaluations or sessions through this endpoint.
-      const nextTrainingStages = isPlacementReady
-        ? trainingStages.map((s) =>
-            s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s,
-          )
-        : trainingStages;
-
-      if (isPlacementReady) {
-        setTrainingStages(nextTrainingStages);
-      }
-
-      try {
-        const syncRes = await apiFetch(
-          `${API_BASE_URL}/api/v1/portal-state/sync`,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              studentRoll: slotRoll || resolveActiveStudentRoll(),
-              trainingStages: nextTrainingStages,
-              activitySubmissions,
-              helpdeskTickets,
-              snapshot: {
-                registrations,
-                jobs,
-                applications,
-                interviews,
-                offers,
-                questionBank,
-                auditLogs,
-                resumes,
-                marksheet,
-              },
-            }),
-          },
-        );
-
-        if (syncRes.ok) setDbSyncStatus("SYNCED");
-      } catch {
-        // The evaluation itself has already been saved successfully.
-      }
 
       appendAudit(
         user.email,

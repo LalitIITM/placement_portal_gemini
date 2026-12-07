@@ -473,7 +473,7 @@ async def archive_resume(
 async def get_admin_student_dossier(
     user_id: str,
     email: Optional[str] = None,
-    _: CurrentPrincipal = Depends(
+    principal: CurrentPrincipal = Depends(
         require_roles(
             RoleName.ADMIN,
             RoleName.SUPER_ADMIN,
@@ -490,10 +490,13 @@ async def get_admin_student_dossier(
 
     from app.modules.iam.models import User
     from app.modules.portal_state.models import (
+        OneOnOneSlotRecordModel,
+        PortalExaminerEvaluationRecord,
         PortalStateSnapshot,
         StudentProfileRecord,
         StudentResumeRecord,
     )
+    from app.modules.recruitment.models import JobApplication, JobPosting
 
     ref_clean = user_id.strip()
     user = None
@@ -513,26 +516,18 @@ async def get_admin_student_dossier(
             await db.execute(select(User).where(sql_func.lower(User.email) == ref_clean.lower()))
         ).scalar_one_or_none()
 
-    if user is None and ref_clean:
-        # Match by roll number prefix (e.g., 21F3001013 -> 21f3001013@%)
-        user = (
-            (await db.execute(select(User).where(sql_func.lower(User.email).like(f"{ref_clean.lower()}@%"))))
-            .scalars()
-            .first()
-        )
+    requested_roll = None
+    if user is None and ref_clean and "@" not in ref_clean:
+        requested_roll = ref_clean.upper()
+        student = (
+            await db.execute(
+                select(Student).where(sql_func.upper(Student.roll_number) == requested_roll)
+            )
+        ).scalar_one_or_none()
+        if student is not None:
+            user = await db.get(User, student.user_id)
 
-    inferred_roll = (
-        user.email.split("@")[0].upper()
-        if user
-        else (email.split("@")[0].upper() if (email and "@" in email) else ref_clean.upper())
-    )
-    resolved_email = (
-        user.email
-        if user
-        else (email.strip().lower() if email else f"{inferred_roll.lower()}@ds.study.iitm.ac.in")
-    )
-
-    stmt = (
+    student_stmt = (
         select(Student)
         .options(
             selectinload(Student.profile),
@@ -541,25 +536,89 @@ async def get_admin_student_dossier(
             selectinload(Student.experiences),
             selectinload(Student.resumes),
         )
-        .where(
-            (Student.user_id == user.id) if user else (sql_func.upper(Student.roll_number) == inferred_roll)
-        )
     )
-    student = (await db.execute(stmt)).scalar_one_or_none()
+    if user:
+        student_stmt = student_stmt.where(Student.user_id == user.id)
+    elif requested_roll:
+        student_stmt = student_stmt.where(sql_func.upper(Student.roll_number) == requested_roll)
+    else:
+        student_stmt = None
+    student = (await db.execute(student_stmt)).scalar_one_or_none() if student_stmt is not None else None
 
-    prof_rec = (
-        await db.execute(
-            select(StudentProfileRecord).where(
-                (sql_func.upper(StudentProfileRecord.student_roll) == inferred_roll)
-                | (sql_func.lower(StudentProfileRecord.iitm_email) == resolved_email.lower())
-            )
+    inferred_roll = student.roll_number.strip().upper() if student else requested_roll
+    resolved_email = user.email.strip().lower() if user else (email.strip().lower() if email else "")
+
+    profile_stmt = select(StudentProfileRecord)
+    if student is not None:
+        profile_stmt = profile_stmt.where(
+            sql_func.upper(StudentProfileRecord.student_roll) == student.roll_number.strip().upper()
         )
-    ).scalar_one_or_none()
+    elif resolved_email:
+        profile_stmt = profile_stmt.where(
+            sql_func.lower(StudentProfileRecord.iitm_email) == resolved_email.lower()
+        )
+    elif inferred_roll:
+        profile_stmt = profile_stmt.where(
+            sql_func.upper(StudentProfileRecord.student_roll) == inferred_roll
+        )
+    else:
+        profile_stmt = None
+    prof_rec = (
+        (await db.execute(profile_stmt)).scalar_one_or_none() if profile_stmt is not None else None
+    )
 
-    if user is None and student is None and prof_rec is None:
+    if student is None and prof_rec is None:
         raise HTTPException(status_code=404, detail="Student dossier not found")
 
-    roll_key = (prof_rec.student_roll if prof_rec else inferred_roll).upper()
+    roll_key = (student.roll_number if student else prof_rec.student_roll).strip().upper()
+    if not resolved_email and prof_rec is not None and prof_rec.iitm_email:
+        resolved_email = prof_rec.iitm_email.strip().lower()
+
+    if principal.active_role == RoleName.RECRUITER:
+        application_id = None
+        if student is not None:
+            application_id = (
+                await db.execute(
+                    select(JobApplication.id)
+                    .join(JobPosting, JobApplication.job_id == JobPosting.id)
+                    .where(
+                        JobApplication.student_id == student.id,
+                        JobPosting.created_by == principal.user.id,
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+        if application_id is None:
+            raise HTTPException(status_code=404, detail="Student dossier not found")
+
+    elif principal.active_role == RoleName.EXAMINER:
+        examiner_email = principal.user.email.strip().lower()
+        assigned_slot_id = (
+            await db.execute(
+                select(OneOnOneSlotRecordModel.id)
+                .where(
+                    sql_func.lower(OneOnOneSlotRecordModel.instructor_email) == examiner_email,
+                    sql_func.lower(OneOnOneSlotRecordModel.student_email)
+                    == resolved_email.strip().lower(),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        assigned_evaluation_id = (
+            await db.execute(
+                select(PortalExaminerEvaluationRecord.id)
+                .where(
+                    sql_func.lower(PortalExaminerEvaluationRecord.examiner_email) == examiner_email,
+                    sql_func.upper(PortalExaminerEvaluationRecord.student_roll) == roll_key,
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+
+        if assigned_slot_id is None and assigned_evaluation_id is None:
+            raise HTTPException(status_code=404, detail="Student dossier not found")
+
     resume_recs = (
         (
             await db.execute(
@@ -596,8 +655,12 @@ async def get_admin_student_dossier(
     docs_payload = (
         roll_docs_row.payload if (roll_docs_row and isinstance(roll_docs_row.payload, dict)) else {}
     )
-    marksheet_doc = docs_payload.get("marksheet") if isinstance(docs_payload.get("marksheet"), dict) else {}
-    snap_resumes = docs_payload.get("resumes") if isinstance(docs_payload.get("resumes"), list) else []
+    marksheet_doc = docs_payload.get("marksheet")
+    if not isinstance(marksheet_doc, dict):
+        marksheet_doc = {}
+    snap_resumes = docs_payload.get("resumes")
+    if not isinstance(snap_resumes, list):
+        snap_resumes = []
 
     marksheet_drive_url = (
         marksheet_doc.get("driveUrl")
@@ -696,7 +759,7 @@ async def get_admin_student_dossier(
         else "BS_DATA_SCIENCE"
     )
 
-    return {
+    dossier = {
         "user_id": str(user.id) if user else roll_key,
         "student_id": str(student.id) if student else roll_key,
         "full_name": (
@@ -817,3 +880,63 @@ async def get_admin_student_dossier(
         ),
         "resumes": merged_resumes,
     }
+    if principal.active_role == RoleName.RECRUITER:
+        profile_fields = {
+            "headline",
+            "bio",
+            "github_url",
+            "linkedin_url",
+            "kaggle_url",
+            "portfolio_url",
+            "preferred_roles",
+            "preferred_locations",
+        }
+        dossier["profile"] = {
+            key: value for key, value in dossier["profile"].items() if key in profile_fields
+        }
+        dossier["resumes"] = [
+            {key: value for key, value in resume.items() if key not in {"drive_url", "url"}}
+            for resume in dossier["resumes"]
+        ]
+        return {
+            key: dossier[key]
+            for key in (
+                "full_name",
+                "roll_number",
+                "program",
+                "degree_type",
+                "current_level",
+                "cgpa",
+                "active_backlogs",
+                "academic_standing",
+                "is_placed",
+                "profile",
+                "skills",
+                "projects",
+                "experiences",
+                "resumes",
+            )
+        }
+    if principal.active_role == RoleName.EXAMINER:
+        profile_fields = {"headline", "bio"}
+        dossier["profile"] = {
+            key: value for key, value in dossier["profile"].items() if key in profile_fields
+        }
+        return {
+            key: dossier[key]
+            for key in (
+                "full_name",
+                "roll_number",
+                "program",
+                "degree_type",
+                "current_level",
+                "cgpa",
+                "active_backlogs",
+                "academic_standing",
+                "profile",
+                "skills",
+                "projects",
+                "experiences",
+            )
+        }
+    return dossier

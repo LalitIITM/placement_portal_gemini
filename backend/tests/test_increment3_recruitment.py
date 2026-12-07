@@ -174,6 +174,27 @@ async def test_eligibility_engine_and_application_lifecycle():
         assert shortlist_res.status_code == 200
         assert shortlist_res.json()["status"] == "SHORTLISTED"
 
+        recruiter_cannot_accept_offer = await client.patch(
+            f"/api/v1/recruitment/applications/{owned_app_data['id']}/status",
+            json={"status": "OFFER_ACCEPTED"},
+            headers=rec_headers,
+        )
+        assert recruiter_cannot_accept_offer.status_code == 403
+
+        recruiter_cannot_skip_offer_issuance = await client.patch(
+            f"/api/v1/recruitment/applications/{owned_app_data['id']}/status",
+            json={"status": "OFFERED"},
+            headers=rec_headers,
+        )
+        assert recruiter_cannot_skip_offer_issuance.status_code == 409
+
+        recruiter_cannot_skip_interview = await client.patch(
+            f"/api/v1/recruitment/applications/{owned_app_data['id']}/status",
+            json={"status": "INTERVIEW_SCHEDULED"},
+            headers=rec_headers,
+        )
+        assert recruiter_cannot_skip_interview.status_code == 409
+
         # 7. Owning recruiter can update their own job
         own_job_update = await client.patch(
             f"/api/v1/recruitment/jobs/{new_job.json()['id']}",

@@ -153,14 +153,13 @@ async def test_single_student_slot_locking():
 
             snap["examinerSlots"] = filtered_slots
             payload["snapshot"] = snap
-            payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
 
             put_res = await client.put(
                 "/api/v1/portal-state/sync",
                 headers=admin_headers,
                 json=payload,
             )
-            assert put_res.status_code == 200
+            assert put_res.status_code == 200, put_res.text
 
             check_res = await client.get(
                 "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
@@ -201,14 +200,13 @@ async def test_single_student_slot_locking():
             )
 
             student_payload["snapshot"] = student_snap
-            student_payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
 
             tamper_res = await client.put(
                 "/api/v1/portal-state/sync",
                 headers=headers_a,
                 json=student_payload,
             )
-            assert tamper_res.status_code == 200, tamper_res.text
+            assert tamper_res.status_code == 403, tamper_res.text
 
             # Verify the authoritative slot pool remains unchanged.
             admin_check = await client.get(
@@ -349,7 +347,6 @@ async def test_single_student_slot_locking():
                     if s.get("id") not in {test_slot_id, second_test_slot_id}
                 ]
                 clean_payload["snapshot"] = clean_snap
-                clean_payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
 
                 await client.put(
                     "/api/v1/portal-state/sync",

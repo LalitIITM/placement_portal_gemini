@@ -556,6 +556,16 @@ async def decide_registration(
     if user is None:
         raise HTTPException(status_code=404, detail="User registration not found")
 
+    target_roles = {user_role.role.name for user_role in user.user_roles}
+    if (
+        principal.active_role == RoleName.ADMIN
+        and RoleName.SUPER_ADMIN in target_roles
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorised to decide this registration.",
+        )
+
     if user.approval_status == "APPROVED" and payload.decision == "REJECTED":
         raise HTTPException(
             status_code=400,
@@ -594,6 +604,12 @@ async def admin_create_user(
     principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
+    if payload.role == RoleName.SUPER_ADMIN and principal.active_role != RoleName.SUPER_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a Super Admin may grant the Super Admin role.",
+        )
+
     normalized_email = payload.email.strip().lower()
     existing = (
         await db.execute(select(User).where(func.lower(User.email) == normalized_email))
@@ -675,6 +691,15 @@ async def admin_update_user(
     user = (await db.execute(stmt)).scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="User record not found")
+
+    current_roles = {user_role.role.name for user_role in user.user_roles}
+    if principal.active_role != RoleName.SUPER_ADMIN and (
+        RoleName.SUPER_ADMIN in current_roles or payload.role == RoleName.SUPER_ADMIN
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a Super Admin may manage or grant the Super Admin role.",
+        )
 
     prev_role = user.user_roles[0].role.name if user.user_roles else RoleName.STUDENT
     before = {
@@ -777,6 +802,12 @@ async def admin_delete_user(
         raise HTTPException(status_code=404, detail="User record not found")
 
     role_names = {ur.role.name for ur in user.user_roles}
+    if RoleName.SUPER_ADMIN in role_names and principal.active_role != RoleName.SUPER_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a Super Admin may delete a Super Admin account.",
+        )
+
     if user.email.lower() == "placement.admin@iitm.ac.in" or (
         (RoleName.ADMIN in role_names or RoleName.SUPER_ADMIN in role_names) and len(role_names) == 1
     ):
@@ -803,31 +834,35 @@ async def admin_delete_user(
 
     # Clean up denormalized records only for student accounts.
     if RoleName.STUDENT in role_names:
-        student_roll = user.email.split("@", 1)[0].strip().upper()
+        student = (
+            await db.execute(select(Student).where(Student.user_id == user.id))
+        ).scalar_one_or_none()
+        student_roll = student.roll_number.strip().upper() if student else None
         student_email = user.email.strip().lower()
 
-        student_cleanup_statements = [
-            "DELETE FROM portal_examiner_evaluation_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
-            "DELETE FROM student_training_stage_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
-            "DELETE FROM student_profile_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM student_resume_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM portal_job_application_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM portal_interview_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM portal_offer_letter_records WHERE upper(student_roll) = :student_roll",
-            "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
-            "DELETE FROM portal_state_snapshots WHERE scope_key = :docs_key",
-        ]
+        if student_roll:
+            student_cleanup_statements = [
+                "DELETE FROM portal_examiner_evaluation_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
+                "DELETE FROM student_training_stage_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
+                "DELETE FROM student_profile_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM student_resume_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM portal_job_application_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM portal_interview_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM portal_offer_letter_records WHERE upper(student_roll) = :student_roll",
+                "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
+                "DELETE FROM portal_state_snapshots WHERE scope_key = :docs_key",
+            ]
 
-        params = {
-            "student_roll": student_roll,
-            "student_email": student_email,
-            "docs_key": f"STUDENT_DOCS::{student_roll}",
-        }
+            params = {
+                "student_roll": student_roll,
+                "student_email": student_email,
+                "docs_key": f"STUDENT_DOCS::{student_roll}",
+            }
 
-        for stmt_sql in student_cleanup_statements:
-            await db.execute(sa_text(stmt_sql), params)
+            for stmt_sql in student_cleanup_statements:
+                await db.execute(sa_text(stmt_sql), params)
 
     await db.delete(user)
     await db.flush()

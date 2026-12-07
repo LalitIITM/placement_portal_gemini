@@ -64,6 +64,8 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://placement_user:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/placement_test_db
           REDIS_URL: redis://localhost:6379/0
           SECRET_KEY: ci-test-secret-key-not-for-prod
+          RUN_LIVE_DEPLOYMENT_TESTS: "0"
+          RUN_LIVE_API_TESTS: "0"
         run: pytest
 
   frontend-ci:

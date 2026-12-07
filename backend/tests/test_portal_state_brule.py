@@ -1,16 +1,46 @@
+import uuid
+from datetime import datetime, timezone
+from typing import TypedDict
+
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 from app.main import app
 from app.modules.iam.seed import ensure_base_seed
+from app.modules.placement.models import OfferLetter, OfferStatus
 from app.modules.portal_state.models import (
     ActivityPointSubmissionRecord,
     HelpdeskTicketRecord,
     OneOnOneSlotRecordModel,
     PortalExaminerEvaluationRecord,
+    PortalInterviewRecord,
+    PortalJobApplicationRecord,
+    PortalOfferLetterRecord,
+    PortalStateSnapshot,
     StudentProfileRecord,
+    StudentResumeRecord,
 )
+from app.modules.recruitment.models import (
+    ApplicationStatus,
+    JobApplication,
+    JobDomain,
+    JobPosting,
+    JobRoleType,
+    JobStatus,
+)
+from app.modules.student.models import Student
 from app.shared.database import AsyncSessionLocal, Base, engine
+
+TestSessionLocal = AsyncSessionLocal
+
+
+class SeededOfferWorkflow(TypedDict):
+    job: JobPosting
+    domain_application: JobApplication
+    portal_application: PortalJobApplicationRecord
+    canonical_offer: OfferLetter | None
+    legacy_offer: PortalOfferLetterRecord | None
 
 
 @pytest.fixture(autouse=True)
@@ -31,6 +61,167 @@ async def _auth_headers(client: AsyncClient) -> dict[str, str]:
     )
     assert res.status_code == 200
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+async def _student_auth_headers(client: AsyncClient) -> dict[str, str]:
+    res = await client.post(
+        "/api/v1/auth/sso-login",
+        json={
+            "email": "22f3001234@ds.study.iitm.ac.in",
+            "password": "123456",
+            "role": "STUDENT",
+        },
+    )
+    assert res.status_code == 200, res.text
+
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+async def _seeded_student_auth_headers() -> dict[str, str]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        return await _student_auth_headers(client)
+
+
+async def _seed_offer_workflow(
+    db,
+    student: Student,
+    role_type: JobRoleType,
+    label: str,
+    *,
+    canonical_offer: bool = True,
+    legacy_offer: bool = True,
+    canonical_status: OfferStatus = OfferStatus.ISSUED,
+    legacy_status: str = OfferStatus.ISSUED.value,
+) -> SeededOfferWorkflow:
+    suffix = uuid.uuid4().hex[:8]
+    job = JobPosting(
+        id=uuid.uuid4(),
+        job_code=f"BR35-{suffix}",
+        company_name=f"BRULE {label} Company",
+        title=f"BRULE {label} Role",
+        role_type=role_type,
+        domain=JobDomain.DATA_SCIENCE,
+        location="Remote",
+        compensation_label="Test compensation",
+        description="Disposable offer policy test job.",
+        min_cgpa=0,
+        max_active_backlogs=10,
+        allowed_levels=[student.current_level.value],
+        status=JobStatus.OPEN,
+    )
+    domain_application = JobApplication(
+        id=uuid.uuid4(),
+        job_id=job.id,
+        student_id=student.id,
+        status=ApplicationStatus.OFFERED,
+    )
+    portal_application = PortalJobApplicationRecord(
+        id=f"portal-app-{suffix}",
+        job_id=str(job.id),
+        job_code=job.job_code,
+        company_name=job.company_name,
+        job_title=job.title,
+        role_type=role_type.value,
+        student_roll=student.roll_number,
+        student_name="Aarav Sharma",
+        student_cgpa=str(student.cgpa),
+        resume_title="Test Resume",
+        status=ApplicationStatus.OFFERED.value,
+        applied_at=datetime.now(timezone.utc).isoformat(),
+    )
+    offer_code = f"BR35-{suffix}"
+    canonical = None
+    legacy = None
+    db.add_all([job, domain_application, portal_application])
+    await db.flush()
+    if canonical_offer:
+        canonical = OfferLetter(
+            id=uuid.uuid4(),
+            offer_code=offer_code,
+            application_id=domain_application.id,
+            student_id=student.id,
+            job_id=job.id,
+            company_name=job.company_name,
+            role_title=job.title,
+            role_type=role_type.value,
+            ctc_lpa=10,
+            joining_date="2027-01-01",
+            offer_expires_at="2026-12-31",
+            status=canonical_status,
+        )
+        db.add(canonical)
+    if legacy_offer:
+        legacy = PortalOfferLetterRecord(
+            id=f"legacy-offer-{suffix}",
+            offer_code=offer_code,
+            application_id=portal_application.id,
+            student_roll=student.roll_number,
+            student_name="Aarav Sharma",
+            company_name=job.company_name,
+            role_title=job.title,
+            role_type=role_type.value,
+            ctc_lpa=10,
+            joining_date="2027-01-01",
+            expires_at="2026-12-31",
+            status=legacy_status,
+        )
+        db.add(legacy)
+    await db.flush()
+    return {
+        "job": job,
+        "domain_application": domain_application,
+        "portal_application": portal_application,
+        "canonical_offer": canonical,
+        "legacy_offer": legacy,
+    }
+
+
+def _canonical_offer_record(workflow: SeededOfferWorkflow) -> OfferLetter:
+    offer = workflow["canonical_offer"]
+    assert offer is not None
+    return offer
+
+
+def _legacy_offer_record(workflow: SeededOfferWorkflow) -> PortalOfferLetterRecord:
+    offer = workflow["legacy_offer"]
+    assert offer is not None
+    return offer
+
+
+def _legacy_offer_payload(offer: PortalOfferLetterRecord, status_value: str) -> dict:
+    return {
+        "id": offer.id,
+        "offerCode": offer.offer_code,
+        "applicationId": offer.application_id,
+        "studentRoll": offer.student_roll,
+        "studentName": offer.student_name,
+        "companyName": offer.company_name,
+        "roleTitle": offer.role_title,
+        "roleType": offer.role_type,
+        "ctcLpa": offer.ctc_lpa,
+        "joiningDate": offer.joining_date,
+        "expiresAt": offer.expires_at,
+        "status": status_value,
+    }
+
+
+def _new_open_job(student: Student, role_type: JobRoleType, label: str) -> JobPosting:
+    suffix = uuid.uuid4().hex[:8]
+    return JobPosting(
+        id=uuid.uuid4(),
+        job_code=f"BR49-{suffix}",
+        company_name="BRULE 49 Test Company",
+        title=f"BRULE 49 {label} Role",
+        role_type=role_type,
+        domain=JobDomain.DATA_SCIENCE,
+        location="Remote",
+        compensation_label="Test compensation",
+        description="Disposable application lockout test job.",
+        min_cgpa=0,
+        max_active_backlogs=10,
+        allowed_levels=[student.current_level.value],
+        status=JobStatus.OPEN,
+    )
 
 
 @pytest.mark.asyncio
@@ -62,12 +253,13 @@ async def test_portal_state_requires_auth_and_enforces_student_roll_ownership() 
         assert stu_login.status_code == 200
         stu_headers = {"Authorization": f"Bearer {stu_login.json()['access_token']}"}
 
-        forbidden_put = await client.put(
+        mismatched_roll_put = await client.put(
             "/api/v1/portal-state/sync",
             headers=stu_headers,
             json={"studentRoll": "23F1009999"},
         )
-        assert forbidden_put.status_code == 403
+        assert mismatched_roll_put.status_code == 200
+        assert mismatched_roll_put.json()["student_roll"] == "21F3001013"
 
 
 @pytest.mark.asyncio
@@ -77,6 +269,65 @@ async def test_portal_state_roundtrip_persistence() -> None:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         client.headers.update(await _auth_headers(client))
+        student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
+        student_created = await client.post(
+            "/api/v1/admin/users",
+            json={
+                "email": student_email,
+                "full_name": "Priya Nair",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": "StrongPass_123!",
+            },
+        )
+        assert student_created.status_code == 201, student_created.text
+
+        job_id = uuid.uuid4()
+        async with AsyncSessionLocal() as db:
+            student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one()
+            db.add(
+                JobPosting(
+                    id=job_id,
+                    job_code="JOB-101",
+                    company_name="Acme Analytics",
+                    title="Data Scientist",
+                    role_type=JobRoleType.FULL_TIME,
+                    domain=JobDomain.DATA_SCIENCE,
+                    location="Remote",
+                    compensation_label="18.5 LPA",
+                    description="Test data scientist role.",
+                    min_cgpa=0,
+                    max_active_backlogs=10,
+                    allowed_levels=[student.current_level.value],
+                    status=JobStatus.OPEN,
+                )
+            )
+            await db.flush()
+            db.add(
+                JobApplication(
+                    job_id=job_id,
+                    student_id=student.id,
+                    status=ApplicationStatus.INTERVIEW_SCHEDULED,
+                )
+            )
+            db.add(
+                PortalJobApplicationRecord(
+                    id="app-1",
+                    job_id=str(job_id),
+                    job_code="JOB-101",
+                    company_name="Acme Analytics",
+                    job_title="Data Scientist",
+                    role_type=JobRoleType.FULL_TIME.value,
+                    student_roll=roll,
+                    student_name="Priya Nair",
+                    student_cgpa=str(student.cgpa),
+                    resume_title="ML Engineer Resume",
+                    status=ApplicationStatus.INTERVIEW_SCHEDULED.value,
+                    applied_at="2026-11-18",
+                )
+            )
+            await db.commit()
+
         boot = await client.get(
             "/api/v1/portal-state/bootstrap",
             params={"student_roll": roll, "scope_student_only": True},
@@ -168,7 +419,7 @@ async def test_portal_state_roundtrip_persistence() -> None:
                 "applications": [
                     {
                         "id": "app-1",
-                        "jobId": "job-101",
+                        "jobId": str(job_id),
                         "jobCode": "JOB-101",
                         "companyName": "Acme Analytics",
                         "jobTitle": "Data Scientist",
@@ -220,8 +471,20 @@ async def test_portal_state_roundtrip_persistence() -> None:
         sync_resp = await client.put("/api/v1/portal-state/sync", json=sync_payload)
         assert sync_resp.status_code == 200
 
+        student_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": student_email,
+                "password": "StrongPass_123!",
+                "role": "STUDENT",
+            },
+        )
+        assert student_login.status_code == 200, student_login.text
+        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+
         rehydrated_resp = await client.get(
             "/api/v1/portal-state/bootstrap",
+            headers=student_headers,
             params={"student_roll": roll, "scope_student_only": True},
         )
         assert rehydrated_resp.status_code == 200
@@ -533,27 +796,100 @@ async def test_brule_49_placed_student_application_lockout() -> None:
     roll = "23F1001049"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        client.headers.update(await _auth_headers(client))
-        # First persist an accepted full-time offer
+        admin_headers = await _auth_headers(client)
+        student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
+        student_created = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": student_email,
+                "full_name": "Kabir Verma",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": "StrongPass_123!",
+            },
+        )
+        assert student_created.status_code == 201, student_created.text
+
+        first_job_id = uuid.uuid4()
+        second_job_id = uuid.uuid4()
+        async with AsyncSessionLocal() as db:
+            student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one()
+            for job_id, code, title in (
+                (first_job_id, "FT-01", "Backend Engineer"),
+                (second_job_id, "FT-02", "Platform Engineer"),
+            ):
+                db.add(
+                    JobPosting(
+                        id=job_id,
+                        job_code=code,
+                        company_name="Zeta Corp" if code == "FT-01" else "Beta Systems",
+                        title=title,
+                        role_type=JobRoleType.FULL_TIME,
+                        domain=JobDomain.SOFTWARE_DEVELOPMENT,
+                        location="Remote",
+                        compensation_label="20 LPA",
+                        description="Test full-time role.",
+                        min_cgpa=0,
+                        max_active_backlogs=10,
+                        allowed_levels=[student.current_level.value],
+                        status=JobStatus.OPEN,
+                    )
+                )
+            application = JobApplication(
+                job_id=first_job_id,
+                student_id=student.id,
+                status=ApplicationStatus.OFFERED,
+            )
+            db.add(application)
+            db.add(
+                PortalJobApplicationRecord(
+                    id="app-accepted",
+                    job_id=str(first_job_id),
+                    job_code="FT-01",
+                    company_name="Zeta Corp",
+                    job_title="Backend Engineer",
+                    role_type=JobRoleType.FULL_TIME.value,
+                    student_roll=roll,
+                    student_name="Kabir Verma",
+                    student_cgpa=str(student.cgpa),
+                    resume_title="SDE Resume",
+                    status=ApplicationStatus.OFFERED.value,
+                    applied_at="2026-11-10",
+                )
+            )
+            db.add(
+                PortalOfferLetterRecord(
+                    id="off-accepted",
+                    offer_code="OFF-FT-01",
+                    application_id="app-accepted",
+                    student_roll=roll,
+                    student_name="Kabir Verma",
+                    company_name="Zeta Corp",
+                    role_title="Backend Engineer",
+                    role_type=JobRoleType.FULL_TIME.value,
+                    ctc_lpa=20.0,
+                    joining_date="2027-02-01",
+                    expires_at="2026-12-05",
+                    status="ISSUED",
+                )
+            )
+            await db.commit()
+
+        student_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": student_email,
+                "password": "StrongPass_123!",
+                "role": "STUDENT",
+            },
+        )
+        assert student_login.status_code == 200
+        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+
         accepted_offer_payload = {
             "studentRoll": roll,
             "snapshot": {
-                "applications": [
-                    {
-                        "id": "app-accepted",
-                        "jobId": "job-ft-1",
-                        "jobCode": "FT-01",
-                        "companyName": "Zeta Corp",
-                        "jobTitle": "Backend Engineer",
-                        "roleType": "FULL_TIME",
-                        "studentRoll": roll,
-                        "studentName": "Kabir Verma",
-                        "studentCgpa": "8.90",
-                        "resumeTitle": "SDE Resume",
-                        "status": "OFFER_ACCEPTED",
-                        "appliedAt": "2026-11-10",
-                    }
-                ],
                 "offers": [
                     {
                         "id": "off-accepted",
@@ -572,7 +908,11 @@ async def test_brule_49_placed_student_application_lockout() -> None:
                 ],
             },
         }
-        ok_resp = await client.put("/api/v1/portal-state/sync", json=accepted_offer_payload)
+        ok_resp = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_headers,
+            json=accepted_offer_payload,
+        )
         assert ok_resp.status_code == 200
 
         # Now attempt to submit a brand-new application for the placed student
@@ -582,7 +922,7 @@ async def test_brule_49_placed_student_application_lockout() -> None:
                 "applications": [
                     {
                         "id": "app-new-blocked",
-                        "jobId": "job-ft-2",
+                        "jobId": str(second_job_id),
                         "jobCode": "FT-02",
                         "companyName": "Beta Systems",
                         "jobTitle": "Platform Engineer",
@@ -597,9 +937,415 @@ async def test_brule_49_placed_student_application_lockout() -> None:
                 ]
             },
         }
-        bad_resp = await client.put("/api/v1/portal-state/sync", json=new_app_payload)
+        bad_resp = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_headers,
+            json=new_app_payload,
+        )
         assert bad_resp.status_code == 409
         assert "BRULE-49" in bad_resp.json()["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_workflow", ["canonical", "portal"])
+async def test_brule35_rejects_cross_workflow_second_acceptance(
+    first_workflow: str,
+) -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        first = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            f"br35-first-{first_workflow}",
+            canonical_offer=first_workflow == "canonical",
+            legacy_offer=first_workflow == "portal",
+        )
+        second = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            f"br35-second-{first_workflow}",
+            canonical_offer=first_workflow == "portal",
+            legacy_offer=first_workflow == "canonical",
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        if first_workflow == "canonical":
+            first_response = await client.post(
+                f"/api/v1/placement/offers/{_canonical_offer_record(first).id}/respond",
+                headers=headers,
+                json={"decision": "ACCEPTED"},
+            )
+        else:
+            first_response = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=headers,
+                json={
+                    "snapshot": {"offers": [_legacy_offer_payload(_legacy_offer_record(first), "ACCEPTED")]}
+                },
+            )
+        assert first_response.status_code == 200
+
+        if first_workflow == "canonical":
+            second_response = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=headers,
+                json={
+                    "snapshot": {"offers": [_legacy_offer_payload(_legacy_offer_record(second), "ACCEPTED")]}
+                },
+            )
+        else:
+            second_response = await client.post(
+                f"/api/v1/placement/offers/{_canonical_offer_record(second).id}/respond",
+                headers=headers,
+                json={"decision": "ACCEPTED"},
+            )
+
+    assert second_response.status_code == 409
+    assert "BRULE-35" in second_response.json()["detail"]
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        assert refreshed_student is not None
+        assert refreshed_student.is_placed is True
+        if first_workflow == "canonical":
+            first_offer = await db.get(OfferLetter, _canonical_offer_record(first).id)
+            second_offer = await db.get(PortalOfferLetterRecord, _legacy_offer_record(second).id)
+            assert first_offer is not None
+            assert second_offer is not None
+            assert first_offer.status == OfferStatus.ACCEPTED
+            assert second_offer.status == "ISSUED"
+        else:
+            first_offer = await db.get(PortalOfferLetterRecord, _legacy_offer_record(first).id)
+            second_offer = await db.get(OfferLetter, _canonical_offer_record(second).id)
+            assert first_offer is not None
+            assert second_offer is not None
+            assert first_offer.status == "ACCEPTED"
+            assert second_offer.status == OfferStatus.ISSUED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("accepted_role", "acceptance_workflow"),
+    [
+        (JobRoleType.FULL_TIME, "canonical"),
+        (JobRoleType.FULL_TIME, "portal"),
+        (JobRoleType.INTERNSHIP, "canonical"),
+        (JobRoleType.INTERNSHIP, "portal"),
+    ],
+)
+async def test_brule35_auto_declines_full_time_and_preserves_internships(
+    accepted_role: JobRoleType, acceptance_workflow: str
+) -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        accepted = await _seed_offer_workflow(
+            db,
+            student,
+            accepted_role,
+            f"br35-accepted-{accepted_role.value}-{acceptance_workflow}",
+            canonical_offer=acceptance_workflow == "canonical",
+            legacy_offer=acceptance_workflow == "portal",
+        )
+        pending_canonical_full_time = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.FULL_TIME,
+            f"br35-pending-canonical-{acceptance_workflow}",
+            canonical_offer=True,
+            legacy_offer=False,
+        )
+        pending_legacy_full_time = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.FULL_TIME,
+            f"br35-pending-legacy-{acceptance_workflow}",
+            canonical_offer=False,
+            legacy_offer=True,
+        )
+        pending_internship = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            f"br35-pending-internship-{acceptance_workflow}",
+            canonical_offer=True,
+            legacy_offer=True,
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        if acceptance_workflow == "canonical":
+            response = await client.post(
+                f"/api/v1/placement/offers/{_canonical_offer_record(accepted).id}/respond",
+                headers=headers,
+                json={"decision": "ACCEPTED"},
+            )
+        else:
+            response = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=headers,
+                json={
+                    "snapshot": {
+                        "offers": [_legacy_offer_payload(_legacy_offer_record(accepted), "ACCEPTED")]
+                    }
+                },
+            )
+    assert response.status_code == 200
+
+    async with TestSessionLocal() as db:
+        canonical_full_time = await db.get(
+            OfferLetter, _canonical_offer_record(pending_canonical_full_time).id
+        )
+        legacy_full_time = await db.get(
+            PortalOfferLetterRecord,
+            _legacy_offer_record(pending_legacy_full_time).id,
+        )
+        canonical_internship = await db.get(OfferLetter, _canonical_offer_record(pending_internship).id)
+        legacy_internship = await db.get(PortalOfferLetterRecord, _legacy_offer_record(pending_internship).id)
+        assert canonical_full_time is not None
+        assert legacy_full_time is not None
+        assert canonical_internship is not None
+        assert legacy_internship is not None
+        assert canonical_full_time.status == OfferStatus.DECLINED
+        assert legacy_full_time.status == "DECLINED"
+        assert canonical_internship.status == OfferStatus.ISSUED
+        assert legacy_internship.status == "ISSUED"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("acceptance_workflow", ["canonical", "portal"])
+async def test_brule49_blocks_all_application_routes_after_internship_acceptance(
+    acceptance_workflow: str,
+) -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        accepted = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            f"br49-accepted-{acceptance_workflow}",
+            canonical_offer=acceptance_workflow == "canonical",
+            legacy_offer=acceptance_workflow == "portal",
+        )
+        jobs = [
+            _new_open_job(student, role_type, f"{acceptance_workflow}-{role_type.value}")
+            for role_type in (JobRoleType.INTERNSHIP, JobRoleType.FULL_TIME)
+        ]
+        db.add_all(jobs)
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        if acceptance_workflow == "canonical":
+            accept_response = await client.post(
+                f"/api/v1/placement/offers/{_canonical_offer_record(accepted).id}/respond",
+                headers=headers,
+                json={"decision": "ACCEPTED"},
+            )
+        else:
+            accept_response = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=headers,
+                json={
+                    "snapshot": {
+                        "offers": [_legacy_offer_payload(_legacy_offer_record(accepted), "ACCEPTED")]
+                    }
+                },
+            )
+        assert accept_response.status_code == 200
+
+        for job in jobs:
+            canonical_response = await client.post(
+                f"/api/v1/recruitment/jobs/{job.id}/apply",
+                headers=headers,
+                json={},
+            )
+            assert canonical_response.status_code == 409
+            assert "BRULE-49" in canonical_response.json()["detail"]
+
+            portal_application_id = str(uuid.uuid4())
+            portal_response = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=headers,
+                json={
+                    "snapshot": {
+                        "applications": [
+                            {
+                                "id": portal_application_id,
+                                "jobId": str(job.id),
+                                "jobCode": job.job_code,
+                                "companyName": job.company_name,
+                                "jobTitle": job.title,
+                                "roleType": job.role_type.value,
+                                "studentRoll": student.roll_number,
+                                "studentName": "Aarav Sharma",
+                                "studentCgpa": str(student.cgpa),
+                                "status": "APPLIED",
+                                "appliedAt": datetime.now(timezone.utc).isoformat(),
+                            }
+                        ]
+                    }
+                },
+            )
+            assert portal_response.status_code == 409
+            assert "BRULE-49" in portal_response.json()["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("accepted_source", "legacy_status"),
+    [
+        ("canonical", None),
+        ("legacy-accepted", "ACCEPTED"),
+        ("legacy-offer-accepted", "OFFER_ACCEPTED"),
+    ],
+)
+async def test_brule49_honors_historical_accepted_offer_records(
+    accepted_source: str, legacy_status: str | None
+) -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        accepted = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            f"br49-historical-{accepted_source}",
+            canonical_offer=accepted_source == "canonical",
+            legacy_offer=accepted_source != "canonical",
+            canonical_status=(OfferStatus.ACCEPTED if accepted_source == "canonical" else OfferStatus.ISSUED),
+        )
+        if legacy_status is not None:
+            _legacy_offer_record(accepted).status = legacy_status
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        canonical_response = await client.post(
+            f"/api/v1/recruitment/jobs/{accepted['job'].id}/apply",
+            headers=headers,
+            json={},
+        )
+        portal_response = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": str(uuid.uuid4()),
+                            "jobId": str(accepted["job"].id),
+                            "jobCode": accepted["job"].job_code,
+                            "companyName": accepted["job"].company_name,
+                            "jobTitle": accepted["job"].title,
+                            "roleType": accepted["job"].role_type.value,
+                            "studentRoll": student.roll_number,
+                            "studentName": "Aarav Sharma",
+                            "studentCgpa": str(student.cgpa),
+                            "status": "APPLIED",
+                            "appliedAt": datetime.now(timezone.utc).isoformat(),
+                        }
+                    ]
+                }
+            },
+        )
+    assert canonical_response.status_code == 409
+    assert "BRULE-49" in canonical_response.json()["detail"]
+    assert portal_response.status_code == 409
+    assert "BRULE-49" in portal_response.json()["detail"]
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        assert refreshed_student is not None
+        assert refreshed_student.is_placed is False
+
+
+@pytest.mark.asyncio
+async def test_brule35_rolls_back_multiple_acceptances_in_one_sync() -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        first = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "br35-sync-first",
+            canonical_offer=False,
+            legacy_offer=True,
+        )
+        second = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "br35-sync-second",
+            canonical_offer=False,
+            legacy_offer=True,
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=headers,
+            json={
+                "snapshot": {
+                    "offers": [
+                        _legacy_offer_payload(_legacy_offer_record(first), "ACCEPTED"),
+                        _legacy_offer_payload(_legacy_offer_record(second), "ACCEPTED"),
+                    ]
+                }
+            },
+        )
+    assert response.status_code == 409
+    assert "BRULE-35" in response.json()["detail"]
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        first_offer = await db.get(PortalOfferLetterRecord, _legacy_offer_record(first).id)
+        second_offer = await db.get(PortalOfferLetterRecord, _legacy_offer_record(second).id)
+        assert refreshed_student is not None
+        assert refreshed_student.is_placed is False
+        assert first_offer is not None
+        assert second_offer is not None
+        assert first_offer.status == "ISSUED"
+        assert second_offer.status == "ISSUED"
+
+
+@pytest.mark.asyncio
+async def test_brule35_declining_offer_does_not_create_placement_lock() -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+        declined = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "br35-decline-no-lock",
+            canonical_offer=True,
+            legacy_offer=False,
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            f"/api/v1/placement/offers/{_canonical_offer_record(declined).id}/respond",
+            headers=headers,
+            json={"decision": "DECLINED"},
+        )
+    assert response.status_code == 200
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        offer = await db.get(OfferLetter, _canonical_offer_record(declined).id)
+        assert refreshed_student is not None
+        assert refreshed_student.is_placed is False
+        assert offer is not None
+        assert offer.status == OfferStatus.DECLINED
 
 
 @pytest.mark.asyncio
@@ -1590,8 +2336,17 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
         headers_b = await register_and_login_examiner(examiner_b, "Examiner B")
 
         async with AsyncSessionLocal() as db:
+            student_profiles = [
+                StudentProfileRecord(
+                    student_roll=roll,
+                    full_name=f"Student {roll[-1]}",
+                    iitm_email=f"{roll.lower()}@ds.study.iitm.ac.in",
+                )
+                for roll in ("21F3001041", "21F3001042", "21F3001043")
+            ]
             db.add_all(
                 [
+                    *student_profiles,
                     OneOnOneSlotRecordModel(
                         id="EXAMINER-A-PRIVATE-SLOT",
                         student_email="21f3001041@ds.study.iitm.ac.in",
@@ -1645,6 +2400,17 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
                         notes="Private evaluation B",
                         evaluated_at="2026-12-15",
                     ),
+                    PortalStateSnapshot(
+                        scope_key="GLOBAL_PORTAL_STATE",
+                        payload={
+                            "questionBank": [{"id": "EXAMINER-QUESTION"}],
+                            "registrations": [
+                                {"email": "21f3001041@ds.study.iitm.ac.in", "role": "STUDENT"},
+                                {"email": "21f3001042@ds.study.iitm.ac.in", "role": "STUDENT"},
+                                {"email": "21f3001043@ds.study.iitm.ac.in", "role": "STUDENT"},
+                            ],
+                        },
+                    ),
                 ]
             )
             await db.commit()
@@ -1663,6 +2429,10 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
 
         data_a = response_a.json()["snapshot"]
         data_b = response_b.json()["snapshot"]
+        assert data_a["questionBank"] == [{"id": "EXAMINER-QUESTION"}]
+        assert data_b["questionBank"] == [{"id": "EXAMINER-QUESTION"}]
+        assert [row["email"] for row in data_a["registrations"]] == ["21f3001041@ds.study.iitm.ac.in"]
+        assert [row["email"] for row in data_b["registrations"]] == ["21f3001042@ds.study.iitm.ac.in"]
 
         slots_a = {s["id"] for s in data_a["oneOnOneSlots"]}
         slots_b = {s["id"] for s in data_b["oneOnOneSlots"]}
@@ -1678,3 +2448,1277 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
 
         assert "Private evaluation B" not in str(data_a)
         assert "Private evaluation A" not in str(data_b)
+
+        other_student_view = await client.get(
+            "/api/v1/portal-state/bootstrap",
+            headers=headers_a,
+            params={"student_roll": "21F3001042"},
+        )
+        assert other_student_view.status_code == 200
+        other_student_data = other_student_view.json()
+        assert other_student_data["studentProfile"] is None
+        assert other_student_data["trainingStages"] == []
+        assert other_student_data["activitySubmissions"] == []
+        assert other_student_data["snapshot"]["oneOnOneSlots"][0]["id"] == "EXAMINER-A-PRIVATE-SLOT"
+        assert "applications" not in other_student_data["snapshot"]
+
+        assigned_dossier = await client.get(
+            "/api/v1/students/dossier/21F3001041",
+            headers=headers_a,
+        )
+        assert assigned_dossier.status_code == 200
+        examiner_dossier = assigned_dossier.json()
+        assert "email" not in examiner_dossier
+        assert "personal_email" not in examiner_dossier["profile"]
+        assert "gender" not in examiner_dossier["profile"]
+        assert "category" not in examiner_dossier["profile"]
+        assert "marksheet_drive_url" not in examiner_dossier["profile"]
+        assert "resumes" not in examiner_dossier
+
+        unassigned_dossier = await client.get(
+            "/api/v1/students/admin/21F3001042/dossier",
+            headers=headers_a,
+        )
+        assert unassigned_dossier.status_code == 404
+
+        unrelated_dossier = await client.get(
+            "/api/v1/students/dossier/21F3001043",
+            headers=headers_a,
+        )
+        assert unrelated_dossier.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_headers = await _auth_headers(client)
+
+        async def create_account(email: str, role: str, name: str) -> tuple[str, dict[str, str]]:
+            password = "StrongPass_123!"
+            created = await client.post(
+                "/api/v1/admin/users",
+                headers=admin_headers,
+                json={
+                    "email": email,
+                    "full_name": name,
+                    "role": role,
+                    "approval_status": "APPROVED",
+                    "password": password,
+                },
+            )
+            assert created.status_code == 201
+            login = await client.post(
+                "/api/v1/auth/sso-login",
+                json={"email": email, "password": password, "role": role},
+            )
+            assert login.status_code == 200
+            return created.json()["user_id"], {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        recruiter_one_id, recruiter_one_headers = await create_account(
+            "recruiter.one@company-one.example.com", "RECRUITER", "Recruiter One"
+        )
+        recruiter_two_id, recruiter_two_headers = await create_account(
+            "recruiter.two@company-two.example.com", "RECRUITER", "Recruiter Two"
+        )
+        student_one_roll = "21F3001081"
+        student_two_roll = "21F3001082"
+        student_one_email = f"{student_one_roll.lower()}@ds.study.iitm.ac.in"
+        student_two_email = f"{student_two_roll.lower()}@ds.study.iitm.ac.in"
+        student_one_id, student_one_headers = await create_account(
+            student_one_email, "STUDENT", "Student One"
+        )
+        student_two_id, student_two_headers = await create_account(
+            student_two_email, "STUDENT", "Student Two"
+        )
+
+        job_one_id = uuid.uuid4()
+        job_two_id = uuid.uuid4()
+        job_one_code = "ISOLATION-JOB-ONE"
+        job_two_code = "ISOLATION-JOB-TWO"
+        app_one_id = "ISOLATION-APP-ONE"
+        app_two_id = "ISOLATION-APP-TWO"
+
+        async with AsyncSessionLocal() as db:
+            student_one = (
+                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_one_id)))
+            ).scalar_one()
+            student_two = (
+                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_two_id)))
+            ).scalar_one()
+            db.add_all(
+                [
+                    JobPosting(
+                        id=job_one_id,
+                        job_code=job_one_code,
+                        company_name="Shared Test Company",
+                        title="Role One",
+                        role_type=JobRoleType.INTERNSHIP,
+                        domain=JobDomain.DATA_SCIENCE,
+                        location="Remote",
+                        compensation_label="Test",
+                        description="Isolation fixture",
+                        min_cgpa=0,
+                        max_active_backlogs=0,
+                        allowed_levels=["FOUNDATION"],
+                        status=JobStatus.OPEN,
+                        created_by=uuid.UUID(recruiter_one_id),
+                    ),
+                    JobPosting(
+                        id=job_two_id,
+                        job_code=job_two_code,
+                        company_name="Shared Test Company",
+                        title="Role Two",
+                        role_type=JobRoleType.INTERNSHIP,
+                        domain=JobDomain.DATA_SCIENCE,
+                        location="Remote",
+                        compensation_label="Test",
+                        description="Isolation fixture",
+                        min_cgpa=0,
+                        max_active_backlogs=0,
+                        allowed_levels=["FOUNDATION"],
+                        status=JobStatus.OPEN,
+                        created_by=uuid.UUID(recruiter_two_id),
+                    ),
+                    JobApplication(job_id=job_one_id, student_id=student_one.id),
+                    JobApplication(job_id=job_two_id, student_id=student_two.id),
+                    StudentProfileRecord(
+                        student_roll=student_one_roll,
+                        full_name="Student One",
+                        iitm_email=student_one_email,
+                        personal_email="student.one.personal@example.test",
+                        mobile_number="1111111111",
+                    ),
+                    StudentProfileRecord(
+                        student_roll=student_two_roll,
+                        full_name="Student Two",
+                        iitm_email=student_two_email,
+                        personal_email="student.two.personal@example.test",
+                        mobile_number="2222222222",
+                    ),
+                    StudentResumeRecord(
+                        id="ISOLATION-RESUME-ONE",
+                        student_roll=student_one_roll,
+                        title="Resume One",
+                        target_role="Data Scientist",
+                        drive_url="https://example.test/one.pdf",
+                        file_size="10 KB",
+                        updated_at_label="2026-12-06",
+                        is_primary=True,
+                    ),
+                    StudentResumeRecord(
+                        id="ISOLATION-RESUME-TWO",
+                        student_roll=student_two_roll,
+                        title="Resume Two",
+                        target_role="Data Scientist",
+                        drive_url="https://example.test/two.pdf",
+                        file_size="10 KB",
+                        updated_at_label="2026-12-06",
+                        is_primary=True,
+                    ),
+                    PortalJobApplicationRecord(
+                        id=app_one_id,
+                        job_id=str(job_one_id),
+                        job_code=job_one_code,
+                        company_name="Shared Test Company",
+                        job_title="Role One",
+                        role_type="INTERNSHIP",
+                        student_roll=student_one_roll,
+                        student_name="Student One",
+                        student_cgpa="8.20",
+                        resume_title="Resume One",
+                        status="APPLIED",
+                        applied_at="2026-12-06T10:00:00+00:00",
+                    ),
+                    PortalJobApplicationRecord(
+                        id=app_two_id,
+                        job_id=str(job_two_id),
+                        job_code=job_two_code,
+                        company_name="Shared Test Company",
+                        job_title="Role Two",
+                        role_type="INTERNSHIP",
+                        student_roll=student_two_roll,
+                        student_name="Student Two",
+                        student_cgpa="8.40",
+                        resume_title="Resume Two",
+                        status="APPLIED",
+                        applied_at="2026-12-06T10:00:00+00:00",
+                    ),
+                    PortalInterviewRecord(
+                        id="ISOLATION-INTERVIEW-ONE",
+                        application_id=app_one_id,
+                        student_roll=student_one_roll,
+                        student_name="Student One",
+                        company_name="Shared Test Company",
+                        job_title="Role One",
+                        round_number=1,
+                        round_type="TECHNICAL",
+                        mode="ONLINE_MEET",
+                        scheduled_at="2026-12-15T10:00:00+00:00",
+                    ),
+                    PortalInterviewRecord(
+                        id="ISOLATION-INTERVIEW-TWO",
+                        application_id=app_two_id,
+                        student_roll=student_two_roll,
+                        student_name="Student Two",
+                        company_name="Shared Test Company",
+                        job_title="Role Two",
+                        round_number=1,
+                        round_type="TECHNICAL",
+                        mode="ONLINE_MEET",
+                        scheduled_at="2026-12-15T11:00:00+00:00",
+                    ),
+                    PortalOfferLetterRecord(
+                        id="ISOLATION-OFFER-ONE",
+                        offer_code="ISOLATION-OFFER-CODE-ONE",
+                        application_id=app_one_id,
+                        student_roll=student_one_roll,
+                        student_name="Student One",
+                        company_name="Shared Test Company",
+                        role_title="Role One",
+                        role_type="INTERNSHIP",
+                        ctc_lpa=10.0,
+                        joining_date="2027-01-01",
+                        expires_at="2026-12-20",
+                        status="ISSUED",
+                    ),
+                    PortalOfferLetterRecord(
+                        id="ISOLATION-OFFER-TWO",
+                        offer_code="ISOLATION-OFFER-CODE-TWO",
+                        application_id=app_two_id,
+                        student_roll=student_two_roll,
+                        student_name="Student Two",
+                        company_name="Shared Test Company",
+                        role_title="Role Two",
+                        role_type="INTERNSHIP",
+                        ctc_lpa=11.0,
+                        joining_date="2027-01-01",
+                        expires_at="2026-12-20",
+                        status="ISSUED",
+                    ),
+                    PortalStateSnapshot(
+                        scope_key="GLOBAL_PORTAL_STATE",
+                        payload={
+                            "registrations": [
+                                {"email": student_one_email, "fullName": "Student One", "role": "STUDENT"},
+                                {"email": student_two_email, "fullName": "Student Two", "role": "STUDENT"},
+                            ],
+                            "auditLogs": [{"message": "sensitive audit entry"}],
+                            "questionBank": [{"prompt": "private prompt", "correctIndex": 3}],
+                            "trainingStagesByRoll": {
+                                student_one_roll: [{"id": "STAGE-ONE"}],
+                                student_two_roll: [{"id": "STAGE-TWO"}],
+                            },
+                            "applications": [
+                                {"id": app_one_id, "studentRoll": student_one_roll},
+                                {"id": app_two_id, "studentRoll": student_two_roll},
+                            ],
+                        },
+                    ),
+                ]
+            )
+            await db.commit()
+
+        async def bootstrap(headers: dict[str, str], roll: str) -> dict:
+            response = await client.get(
+                "/api/v1/portal-state/bootstrap",
+                headers=headers,
+                params={"student_roll": roll},
+            )
+            assert response.status_code == 200
+            return response.json()
+
+        student_one = await bootstrap(student_one_headers, student_two_roll)
+        student_two = await bootstrap(student_two_headers, student_one_roll)
+        assert [app["id"] for app in student_one["snapshot"]["applications"]] == [app_one_id]
+        assert [app["id"] for app in student_two["snapshot"]["applications"]] == [app_two_id]
+        assert student_one["studentProfile"]["studentRoll"] == student_one_roll
+        assert student_two["studentProfile"]["studentRoll"] == student_two_roll
+        assert set(student_one["snapshot"]["trainingStagesByRoll"]) == {student_one_roll}
+        assert set(student_two["snapshot"]["trainingStagesByRoll"]) == {student_two_roll}
+        assert "auditLogs" not in student_one["snapshot"]
+        assert "questionBank" not in student_one["snapshot"]
+        assert [item["email"] for item in student_one["snapshot"]["registrations"]] == [student_one_email]
+
+        recruiter_one_own = await bootstrap(recruiter_one_headers, student_one_roll)
+        recruiter_one_other = await bootstrap(recruiter_one_headers, student_two_roll)
+        recruiter_two_own = await bootstrap(recruiter_two_headers, student_two_roll)
+        assert [row["email"] for row in recruiter_one_own["snapshot"]["registrations"]] == [student_one_email]
+        assert [row["email"] for row in recruiter_two_own["snapshot"]["registrations"]] == [student_two_email]
+        assert [app["id"] for app in recruiter_one_own["snapshot"]["applications"]] == [app_one_id]
+        assert [app["id"] for app in recruiter_one_other["snapshot"]["applications"]] == [app_one_id]
+        assert recruiter_one_own["studentProfile"]["studentRoll"] == student_one_roll
+        assert recruiter_one_own["snapshot"]["resumes"][0]["id"] == "ISOLATION-RESUME-ONE"
+        assert recruiter_one_other["studentProfile"] is None
+        assert recruiter_one_other["snapshot"]["resumes"] == []
+        assert [app["id"] for app in recruiter_two_own["snapshot"]["applications"]] == [app_two_id]
+        assert [item["id"] for item in recruiter_one_own["snapshot"]["interviews"]] == [
+            "ISOLATION-INTERVIEW-ONE"
+        ]
+        assert [item["id"] for item in recruiter_two_own["snapshot"]["offers"]] == ["ISOLATION-OFFER-TWO"]
+        assert "auditLogs" not in recruiter_one_own["snapshot"]
+        assert "questionBank" not in recruiter_one_own["snapshot"]
+
+        admin = await bootstrap(admin_headers, student_one_roll)
+        assert {app["id"] for app in admin["snapshot"]["applications"]} == {app_one_id, app_two_id}
+
+        recruiter_one_dossier = await client.get(
+            f"/api/v1/students/dossier/{student_one_id}",
+            headers=recruiter_one_headers,
+        )
+        assert recruiter_one_dossier.status_code == 200
+        recruiter_dossier = recruiter_one_dossier.json()
+        assert "email" not in recruiter_dossier
+        assert "personal_email" not in recruiter_dossier["profile"]
+        assert "phone" not in recruiter_dossier["profile"]
+        assert "gender" not in recruiter_dossier["profile"]
+        assert "category" not in recruiter_dossier["profile"]
+        assert "marksheet_drive_url" not in recruiter_dossier["profile"]
+        assert "drive_url" not in recruiter_dossier["resumes"][0]
+
+        admin_dossier = await client.get(
+            f"/api/v1/students/dossier/{student_one_id}",
+            headers=admin_headers,
+        )
+        assert admin_dossier.status_code == 200
+        assert "email" in admin_dossier.json()
+        assert "personal_email" in admin_dossier.json()["profile"]
+
+        recruiter_one_out_of_scope = await client.get(
+            f"/api/v1/students/dossier/{student_two_id}",
+            headers=recruiter_one_headers,
+        )
+        assert recruiter_one_out_of_scope.status_code == 404
+
+        recruiter_two_dossier = await client.get(
+            f"/api/v1/students/dossier/{student_two_id}",
+            headers=recruiter_two_headers,
+        )
+        assert recruiter_two_dossier.status_code == 200
+
+        recruiter_two_out_of_scope = await client.get(
+            f"/api/v1/students/dossier/{student_one_id}",
+            headers=recruiter_two_headers,
+        )
+        assert recruiter_two_out_of_scope.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_headers = await _auth_headers(client)
+
+        async def create_account(email: str, role: str, name: str) -> tuple[uuid.UUID, dict[str, str]]:
+            password = "StrongPass_123!"
+            created = await client.post(
+                "/api/v1/admin/users",
+                headers=admin_headers,
+                json={
+                    "email": email,
+                    "full_name": name,
+                    "role": role,
+                    "approval_status": "APPROVED",
+                    "password": password,
+                },
+            )
+            assert created.status_code == 201, created.text
+            login = await client.post(
+                "/api/v1/auth/sso-login",
+                json={"email": email, "password": password, "role": role},
+            )
+            assert login.status_code == 200, login.text
+            return uuid.UUID(created.json()["user_id"]), {
+                "Authorization": f"Bearer {login.json()['access_token']}"
+            }
+
+        suffix = uuid.uuid4().hex[:8]
+        recruiter_one_id, recruiter_one_headers = await create_account(
+            f"sync.recruiter.one.{suffix}@company.example", "RECRUITER", "Recruiter One"
+        )
+        recruiter_two_id, recruiter_two_headers = await create_account(
+            f"sync.recruiter.two.{suffix}@company.example", "RECRUITER", "Recruiter Two"
+        )
+        _, placement_coordinator_headers = await create_account(
+            f"sync.placement.coordinator.{suffix}@iitm.example",
+            "PLACEMENT_COORDINATOR",
+            "Placement Coordinator",
+        )
+        student_one_roll = f"26F{uuid.uuid4().hex[:7].upper()}"
+        student_two_roll = f"26F{uuid.uuid4().hex[:7].upper()}"
+        student_one_id, student_one_headers = await create_account(
+            f"{student_one_roll.lower()}@ds.study.iitm.ac.in", "STUDENT", "Student One"
+        )
+        student_two_id, _ = await create_account(
+            f"{student_two_roll.lower()}@ds.study.iitm.ac.in", "STUDENT", "Student Two"
+        )
+        examiner_id, examiner_headers = await create_account(
+            f"sync.examiner.{suffix}@study.iitm.ac.in", "EXAMINER", "Sync Examiner"
+        )
+
+        job_one_id = uuid.uuid4()
+        job_two_id = uuid.uuid4()
+        student_one = student_two = None
+        async with AsyncSessionLocal() as db:
+            student_one = (
+                await db.execute(select(Student).where(Student.user_id == student_one_id))
+            ).scalar_one()
+            student_two = (
+                await db.execute(select(Student).where(Student.user_id == student_two_id))
+            ).scalar_one()
+            db.add_all(
+                [
+                    JobPosting(
+                        id=job_one_id,
+                        job_code=f"SYNC-ONE-{suffix}",
+                        company_name="Company One",
+                        title="Data Engineer",
+                        role_type=JobRoleType.FULL_TIME,
+                        domain=JobDomain.DATA_SCIENCE,
+                        location="Remote",
+                        compensation_label="20 LPA",
+                        description="A persisted job owned by recruiter one.",
+                        min_cgpa=0,
+                        max_active_backlogs=10,
+                        allowed_levels=["FOUNDATION", "DIPLOMA", "BSC", "BS"],
+                        status=JobStatus.OPEN,
+                        created_by=recruiter_one_id,
+                    ),
+                    JobPosting(
+                        id=job_two_id,
+                        job_code=f"SYNC-TWO-{suffix}",
+                        company_name="Company Two",
+                        title="Software Engineer",
+                        role_type=JobRoleType.FULL_TIME,
+                        domain=JobDomain.SOFTWARE_DEVELOPMENT,
+                        location="Remote",
+                        compensation_label="22 LPA",
+                        description="A persisted job owned by recruiter two.",
+                        min_cgpa=0,
+                        max_active_backlogs=10,
+                        allowed_levels=["FOUNDATION", "DIPLOMA", "BSC", "BS"],
+                        status=JobStatus.OPEN,
+                        created_by=recruiter_two_id,
+                    ),
+                ]
+            )
+            await db.flush()
+            db.add_all(
+                [
+                    JobApplication(
+                        job_id=job_one_id,
+                        student_id=student_one.id,
+                        status=ApplicationStatus.APPLIED,
+                    ),
+                    JobApplication(
+                        job_id=job_two_id,
+                        student_id=student_one.id,
+                        status=ApplicationStatus.APPLIED,
+                    ),
+                    JobApplication(
+                        job_id=job_one_id,
+                        student_id=student_two.id,
+                        status=ApplicationStatus.APPLIED,
+                    ),
+                    PortalJobApplicationRecord(
+                        id="SYNC-OWN-APPLICATION",
+                        job_id=str(job_one_id),
+                        job_code=f"SYNC-ONE-{suffix}",
+                        company_name="Company One",
+                        job_title="Data Engineer",
+                        role_type=JobRoleType.FULL_TIME.value,
+                        student_roll=student_one_roll,
+                        student_name="Student One",
+                        student_cgpa=str(student_one.cgpa),
+                        resume_title="Resume",
+                        status=ApplicationStatus.APPLIED.value,
+                        applied_at="2026-12-01",
+                    ),
+                    PortalJobApplicationRecord(
+                        id="SYNC-FOREIGN-APPLICATION",
+                        job_id=str(job_two_id),
+                        job_code=f"SYNC-TWO-{suffix}",
+                        company_name="Company Two",
+                        job_title="Software Engineer",
+                        role_type=JobRoleType.FULL_TIME.value,
+                        student_roll=student_one_roll,
+                        student_name="Student One",
+                        student_cgpa=str(student_one.cgpa),
+                        resume_title="Resume",
+                        status=ApplicationStatus.APPLIED.value,
+                        applied_at="2026-12-01",
+                    ),
+                    PortalJobApplicationRecord(
+                        id="SYNC-OTHER-STUDENT-APPLICATION",
+                        job_id=str(job_one_id),
+                        job_code=f"SYNC-ONE-{suffix}",
+                        company_name="Company One",
+                        job_title="Data Engineer",
+                        role_type=JobRoleType.FULL_TIME.value,
+                        student_roll=student_two_roll,
+                        student_name="Student Two",
+                        student_cgpa=str(student_two.cgpa),
+                        resume_title="Resume",
+                        status=ApplicationStatus.APPLIED.value,
+                        applied_at="2026-12-01",
+                    ),
+                ]
+            )
+            await db.commit()
+
+        own_application_update = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": "SYNC-OWN-APPLICATION",
+                            "jobId": str(job_one_id),
+                            "studentRoll": student_two_roll,
+                            "studentName": "Forged Student",
+                            "companyName": "Forged Company",
+                            "status": "SHORTLISTED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert own_application_update.status_code == 200, own_application_update.text
+
+        recruiter_cannot_accept_offer = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": "SYNC-OWN-APPLICATION",
+                            "status": "OFFER_ACCEPTED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert recruiter_cannot_accept_offer.status_code == 403
+
+        foreign_application_update = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {"applications": [{"id": "SYNC-FOREIGN-APPLICATION", "status": "SHORTLISTED"}]}
+            },
+        )
+        assert foreign_application_update.status_code == 403
+
+        recruiter_application_create = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": "SYNC-FORGED-APPLICATION",
+                            "jobId": str(job_one_id),
+                            "studentRoll": student_two_roll,
+                            "status": "APPLIED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert recruiter_application_create.status_code == 403
+
+        student_job_id = uuid.uuid4()
+        async with AsyncSessionLocal() as db:
+            db.add(
+                JobPosting(
+                    id=student_job_id,
+                    job_code=f"SYNC-STUDENT-{suffix}",
+                    company_name="Company Two",
+                    title="Eligible Student Role",
+                    role_type=JobRoleType.INTERNSHIP,
+                    domain=JobDomain.DATA_SCIENCE,
+                    location="Remote",
+                    compensation_label="Internship",
+                    description="An open test internship for the student.",
+                    min_cgpa=0,
+                    max_active_backlogs=10,
+                    allowed_levels=[student_one.current_level.value],
+                    status=JobStatus.OPEN,
+                    created_by=recruiter_two_id,
+                )
+            )
+            await db.commit()
+
+        own_student_application = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_one_headers,
+            json={
+                "studentRoll": student_one_roll,
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": "SYNC-STUDENT-APPLICATION",
+                            "jobId": str(student_job_id),
+                            "studentRoll": student_one_roll,
+                            "studentName": "Forged Student",
+                            "studentCgpa": "10.0",
+                            "companyName": "Forged Company",
+                            "status": "APPLIED",
+                        }
+                    ]
+                },
+            },
+        )
+        assert own_student_application.status_code == 200, own_student_application.text
+        async with AsyncSessionLocal() as db:
+            saved_student_application = await db.get(PortalJobApplicationRecord, "SYNC-STUDENT-APPLICATION")
+            assert saved_student_application is not None
+            assert saved_student_application.student_roll == student_one_roll
+            assert saved_student_application.student_name == "Student One"
+            assert saved_student_application.company_name == "Company Two"
+
+        other_student_application = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_one_headers,
+            json={
+                "studentRoll": student_one_roll,
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": "SYNC-OTHER-STUDENT-APPLICATION",
+                            "status": "REJECTED",
+                        }
+                    ]
+                },
+            },
+        )
+        assert other_student_application.status_code == 403
+
+        own_interview = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "interviews": [
+                        {
+                            "id": "SYNC-OWN-INTERVIEW",
+                            "applicationId": "SYNC-OWN-APPLICATION",
+                            "studentRoll": student_two_roll,
+                            "studentName": "Forged Student",
+                            "companyName": "Forged Company",
+                            "jobTitle": "Forged Role",
+                            "roundNumber": 1,
+                            "roundType": "TECHNICAL_1",
+                            "mode": "ONLINE_MEET",
+                            "scheduledAt": "2027-01-01T10:00:00Z",
+                            "meetingLink": "https://meet.example.test/1",
+                            "panelistName": "Panel One",
+                            "status": "SCHEDULED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert own_interview.status_code == 200, own_interview.text
+        async with AsyncSessionLocal() as db:
+            saved_interview = await db.get(PortalInterviewRecord, "SYNC-OWN-INTERVIEW")
+            assert saved_interview is not None
+            assert saved_interview.student_roll == student_one_roll
+            assert saved_interview.student_name == "Student One"
+            assert saved_interview.company_name == "Company One"
+
+        foreign_interview = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "interviews": [
+                        {
+                            "id": "SYNC-FOREIGN-INTERVIEW",
+                            "applicationId": "SYNC-FOREIGN-APPLICATION",
+                            "roundNumber": 1,
+                            "roundType": "TECHNICAL_1",
+                            "mode": "ONLINE_MEET",
+                            "scheduledAt": "2027-01-02T10:00:00Z",
+                            "meetingLink": "https://meet.example.test/2",
+                            "panelistName": "Panel Two",
+                            "status": "SCHEDULED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert foreign_interview.status_code == 403
+
+        own_offer = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "applications": [{"id": "SYNC-OWN-APPLICATION", "status": "OFFERED"}],
+                    "offers": [
+                        {
+                            "id": "SYNC-OWN-OFFER",
+                            "offerCode": "SYNC-OFFER-OWN",
+                            "applicationId": "SYNC-OWN-APPLICATION",
+                            "studentRoll": student_two_roll,
+                            "studentName": "Forged Student",
+                            "companyName": "Forged Company",
+                            "roleTitle": "Forged Role",
+                            "roleType": "INTERNSHIP",
+                            "ctcLpa": 12.5,
+                            "joiningDate": "2027-06-01",
+                            "expiresAt": "2027-01-15",
+                            "status": "ISSUED",
+                        }
+                    ],
+                }
+            },
+        )
+        assert own_offer.status_code == 200, own_offer.text
+        async with AsyncSessionLocal() as db:
+            saved_offer = await db.get(PortalOfferLetterRecord, "SYNC-OWN-OFFER")
+            assert saved_offer is not None
+            assert saved_offer.student_roll == student_one_roll
+            assert saved_offer.student_name == "Student One"
+            assert saved_offer.company_name == "Company One"
+
+        foreign_offer = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=recruiter_one_headers,
+            json={
+                "snapshot": {
+                    "offers": [
+                        {
+                            "id": "SYNC-FOREIGN-OFFER",
+                            "applicationId": "SYNC-FOREIGN-APPLICATION",
+                            "offerCode": "SYNC-OFFER-FOREIGN",
+                            "ctcLpa": 15,
+                            "joiningDate": "2027-06-01",
+                            "expiresAt": "2027-01-15",
+                            "status": "ISSUED",
+                        }
+                    ]
+                }
+            },
+        )
+        assert foreign_offer.status_code == 403
+
+        examiner_forbidden = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=examiner_headers,
+            json={"snapshot": {"applications": [{"id": "SYNC-OWN-APPLICATION", "status": "REJECTED"}]}},
+        )
+        assert examiner_forbidden.status_code == 403
+
+        examiner_question_bank = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=examiner_headers,
+            json={
+                "snapshot": {
+                    "questionBank": [
+                        {
+                            "id": "SYNC-QUESTION",
+                            "domain": "DATA_SCIENCE",
+                            "track": "INTERNSHIP",
+                            "prompt": "Question",
+                            "options": ["A", "B"],
+                            "correctIndex": 0,
+                        }
+                    ]
+                }
+            },
+        )
+        assert examiner_question_bank.status_code == 403
+
+        valid_question_bank = {
+            "snapshot": {
+                "questionBank": [
+                    {
+                        "id": "SYNC-QUESTION",
+                        "domain": "DATA_SCIENCE",
+                        "track": "INTERNSHIP",
+                        "prompt": "Question",
+                        "options": ["A", "B"],
+                        "correctIndex": 0,
+                    }
+                ]
+            }
+        }
+        admin_question_bank = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json=valid_question_bank,
+        )
+        assert admin_question_bank.status_code == 200, admin_question_bank.text
+        coordinator_question_bank = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=placement_coordinator_headers,
+            json=valid_question_bank,
+        )
+        assert coordinator_question_bank.status_code == 200, coordinator_question_bank.text
+        coordinator_slot_pool = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=placement_coordinator_headers,
+            json={
+                "snapshot": {
+                    "examinerSlots": [
+                        {
+                            "id": "SYNC-OPEN-SLOT",
+                            "date": "2027-01-15",
+                            "slotTime": "10:00 AM",
+                            "instructor": "Examiner A",
+                            "instructorEmail": "examiner.a@example.test",
+                            "domain": "DATA_SCIENCE",
+                            "status": "OPEN",
+                        }
+                    ]
+                }
+            },
+        )
+        assert coordinator_slot_pool.status_code == 200, coordinator_slot_pool.text
+        coordinator_cannot_assign_slot_identity = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=placement_coordinator_headers,
+            json={
+                "snapshot": {
+                    "examinerSlots": [
+                        {
+                            "id": "SYNC-FORGED-ASSIGNMENT",
+                            "date": "2027-01-15",
+                            "slotTime": "11:00 AM",
+                            "instructor": "Examiner A",
+                            "instructorEmail": "examiner.a@example.test",
+                            "domain": "DATA_SCIENCE",
+                            "status": "REQUESTED",
+                            "requestedByEmail": "other.student@example.test",
+                            "requestedByName": "Forged Student",
+                        }
+                    ]
+                }
+            },
+        )
+        assert coordinator_cannot_assign_slot_identity.status_code == 403
+        student_question_bank = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_one_headers,
+            json=valid_question_bank,
+        )
+        assert student_question_bank.status_code == 403
+
+        student_cannot_write_admin_snapshot = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_one_headers,
+            json={"snapshot": {"auditLogs": [{"action": "FORGED"}]}},
+        )
+        assert student_cannot_write_admin_snapshot.status_code == 403
+
+        arbitrary_snapshot_field = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json={"snapshot": {"internalAuthorizationData": {"role": "SUPER_ADMIN"}}},
+        )
+        assert arbitrary_snapshot_field.status_code == 400
+
+        unknown_question_field = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json={
+                "snapshot": {
+                    "questionBank": [
+                        {
+                            "id": "UNKNOWN-NESTED-FIELD",
+                            "domain": "DATA_SCIENCE",
+                            "track": "INTERNSHIP",
+                            "prompt": "Question",
+                            "options": ["A", "B"],
+                            "correctIndex": 0,
+                            "ownerId": "forged-owner",
+                        }
+                    ]
+                }
+            },
+        )
+        assert unknown_question_field.status_code == 400
+
+        invalid_question_options = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json={
+                "snapshot": {
+                    "questionBank": [
+                        {
+                            "id": "INVALID-NESTED-LIST",
+                            "domain": "DATA_SCIENCE",
+                            "track": "INTERNSHIP",
+                            "prompt": "Question",
+                            "options": ["A", {"text": "B", "isCorrect": True}],
+                            "correctIndex": 0,
+                        }
+                    ]
+                }
+            },
+        )
+        assert invalid_question_options.status_code == 400
+
+        unknown_registration_profile_field = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json={
+                "snapshot": {
+                    "registrations": [
+                        {
+                            "id": "NESTED-REGISTRATION",
+                            "fullName": "Nested User",
+                            "email": "nested@example.test",
+                            "role": "STUDENT",
+                            "orgOrDept": "IITM",
+                            "status": "PENDING",
+                            "submittedAt": "2026-12-01",
+                            "studentProfileDetails": {
+                                "personalEmail": "nested.personal@example.test",
+                                "mobileNumber": "1234567890",
+                                "cgpa": "8.0",
+                                "activeBacklogs": 0,
+                                "programLevel": "BSC",
+                                "program": "BS_DATA_SCIENCE",
+                                "degreeType": "STANDALONE",
+                                "applyingTrack": "FULL_TIME",
+                                "targetDomain": "DATA_SCIENCE",
+                                "hasDiplomaDataScience": False,
+                                "hasDiplomaProgramming": False,
+                                "gender": "Prefer not to say",
+                                "stateName": "Tamil Nadu",
+                                "category": "GENERAL",
+                                "isWorkingProf": False,
+                                "adminOverride": True,
+                            },
+                        }
+                    ]
+                }
+            },
+        )
+        assert unknown_registration_profile_field.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_student_identity_uses_linked_record_not_email_prefix_or_payload() -> None:
+    transport = ASGITransport(app=app)
+    suffix = uuid.uuid4().hex[:8].upper()
+    registered_roll = f"26F{suffix}"
+    other_roll = f"26G{suffix}"
+    email = f"prefix-{suffix.lower()}@ds.study.iitm.ac.in"
+    password = "StudentPass_123!"
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_headers = await _auth_headers(client)
+        registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "password": password,
+                "full_name": "Mismatched Email Prefix",
+                "role": "STUDENT",
+                "student_profile": {
+                    "rollNumber": registered_roll,
+                    "program": "BS_DATA_SCIENCE",
+                    "currentLevel": "BSC",
+                    "degreeType": "STANDALONE",
+                    "cgpa": "8.42",
+                    "activeBacklogs": 0,
+                    "gender": "Prefer not to say",
+                    "personalEmail": f"personal-{suffix.lower()}@example.com",
+                    "mobileNumber": "+919876543210",
+                    "state": "Tamil Nadu",
+                    "category": "GENERAL",
+                },
+            },
+        )
+        assert registration.status_code == 201, registration.text
+        approval = await client.post(
+            f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approval.status_code == 200, approval.text
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={"email": email, "password": password, "role": "STUDENT"},
+        )
+        assert login.status_code == 200, login.text
+        student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        async with AsyncSessionLocal() as db:
+            db.add_all(
+                [
+                    PortalJobApplicationRecord(
+                        id=f"IDENTITY-OWN-{suffix}",
+                        job_id=f"job-own-{suffix}",
+                        job_code=f"IDENTITY-OWN-{suffix}",
+                        company_name="Own Company",
+                        job_title="Own Role",
+                        role_type="INTERNSHIP",
+                        student_roll=registered_roll,
+                        student_name="Mismatched Email Prefix",
+                        student_cgpa="8.42",
+                        resume_title="Own Resume",
+                        status="APPLIED",
+                        applied_at="2026-12-01",
+                    ),
+                    PortalJobApplicationRecord(
+                        id=f"IDENTITY-OTHER-{suffix}",
+                        job_id=f"job-other-{suffix}",
+                        job_code=f"IDENTITY-OTHER-{suffix}",
+                        company_name="Other Company",
+                        job_title="Other Role",
+                        role_type="INTERNSHIP",
+                        student_roll=other_roll,
+                        student_name="Other Student",
+                        student_cgpa="8.00",
+                        resume_title="Other Resume",
+                        status="APPLIED",
+                        applied_at="2026-12-01",
+                    ),
+                ]
+            )
+            await db.commit()
+
+        forged_sync = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=student_headers,
+            json={
+                "studentRoll": other_roll,
+                "studentProfile": {
+                    "studentRoll": other_roll,
+                    "headline": "My authenticated profile",
+                },
+            },
+        )
+        assert forged_sync.status_code == 200, forged_sync.text
+        async with AsyncSessionLocal() as db:
+            own_profile = await db.get(StudentProfileRecord, registered_roll)
+            other_profile = await db.get(StudentProfileRecord, other_roll)
+            assert own_profile is not None
+            assert own_profile.headline == "My authenticated profile"
+            assert other_profile is None
+
+        bootstrap = await client.get(
+            "/api/v1/portal-state/bootstrap",
+            headers=student_headers,
+            params={"student_roll": other_roll},
+        )
+        assert bootstrap.status_code == 200, bootstrap.text
+        data = bootstrap.json()
+        assert data["studentProfile"]["studentRoll"] == registered_roll
+        assert [row["id"] for row in data["snapshot"]["applications"]] == [f"IDENTITY-OWN-{suffix}"]
+
+
+@pytest.mark.asyncio
+async def test_brule35_pending_acceptance_rejects_different_existing_acceptance() -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+
+        # The legacy offer being reconciled by the portal sync.
+        replay_offer = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "pending-replay-legacy",
+            canonical_offer=False,
+            legacy_offer=True,
+            legacy_status="ACCEPTED",
+        )
+
+        # A different canonical offer has already been accepted.
+        other_accepted_offer = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.FULL_TIME,
+            "pending-replay-conflicting-canonical",
+            canonical_offer=True,
+            legacy_offer=False,
+            canonical_status=OfferStatus.ACCEPTED,
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": replay_offer["portal_application"].id,
+                            "status": ApplicationStatus.OFFER_ACCEPTED.value,
+                        }
+                    ]
+                }
+            },
+        )
+
+    assert response.status_code == 409
+    assert "BRULE-35" in response.json()["detail"]
+
+    # The failed sync must not persist the attempted reconciliation.
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        replay_application = await db.get(
+            PortalJobApplicationRecord,
+            replay_offer["portal_application"].id,
+        )
+        replay_legacy_offer = await db.get(
+            PortalOfferLetterRecord,
+            _legacy_offer_record(replay_offer).id,
+        )
+        conflicting_canonical_offer = await db.get(
+            OfferLetter,
+            _canonical_offer_record(other_accepted_offer).id,
+        )
+
+        assert refreshed_student is not None
+        assert replay_application is not None
+        assert replay_legacy_offer is not None
+        assert conflicting_canonical_offer is not None
+
+        assert refreshed_student.is_placed is False
+        assert replay_application.status == ApplicationStatus.OFFERED.value
+        assert replay_legacy_offer.status == OfferStatus.ACCEPTED.value
+        assert conflicting_canonical_offer.status == OfferStatus.ACCEPTED
+
+
+@pytest.mark.asyncio
+async def test_brule35_pending_acceptance_allows_replay_of_same_accepted_offer() -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+
+        replay_offer = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "pending-replay-same-legacy",
+            canonical_offer=False,
+            legacy_offer=True,
+            legacy_status="ACCEPTED",
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=headers,
+            json={
+                "snapshot": {
+                    "applications": [
+                        {
+                            "id": replay_offer["portal_application"].id,
+                            "status": ApplicationStatus.OFFER_ACCEPTED.value,
+                        }
+                    ]
+                }
+            },
+        )
+
+    assert response.status_code == 200
+
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        portal_application = await db.get(
+            PortalJobApplicationRecord,
+            replay_offer["portal_application"].id,
+        )
+        domain_application = await db.get(
+            JobApplication,
+            replay_offer["domain_application"].id,
+        )
+        legacy_offer = await db.get(
+            PortalOfferLetterRecord,
+            _legacy_offer_record(replay_offer).id,
+        )
+
+        assert refreshed_student is not None
+        assert portal_application is not None
+        assert domain_application is not None
+        assert legacy_offer is not None
+
+        assert refreshed_student.is_placed is True
+        assert portal_application.status == ApplicationStatus.OFFER_ACCEPTED.value
+        assert domain_application.status == ApplicationStatus.OFFER_ACCEPTED
+        assert legacy_offer.status == OfferStatus.ACCEPTED.value
+
+
+@pytest.mark.asyncio
+async def test_brule35_idempotent_offer_replay_rejects_different_accepted_offer() -> None:
+    async with TestSessionLocal() as db:
+        student = await db.scalar(select(Student).where(Student.roll_number == "22F3001234"))
+        assert student is not None
+
+        replay_offer = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.INTERNSHIP,
+            "idempotent-replay-legacy",
+            canonical_offer=False,
+            legacy_offer=True,
+            legacy_status=OfferStatus.ACCEPTED.value,
+        )
+
+        other_accepted_offer = await _seed_offer_workflow(
+            db,
+            student,
+            JobRoleType.FULL_TIME,
+            "idempotent-replay-conflicting-canonical",
+            canonical_offer=True,
+            legacy_offer=False,
+            canonical_status=OfferStatus.ACCEPTED,
+        )
+        await db.commit()
+
+    headers = await _seeded_student_auth_headers()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=headers,
+            json={
+                "snapshot": {
+                    "offers": [
+                        _legacy_offer_payload(
+                            _legacy_offer_record(replay_offer),
+                            OfferStatus.ACCEPTED.value,
+                        )
+                    ]
+                }
+            },
+        )
+
+    assert response.status_code == 409
+    assert "BRULE-35" in response.json()["detail"]
+
+    async with TestSessionLocal() as db:
+        refreshed_student = await db.get(Student, student.id)
+        replay_application = await db.get(
+            PortalJobApplicationRecord,
+            replay_offer["portal_application"].id,
+        )
+        conflicting_offer = await db.get(
+            OfferLetter,
+            _canonical_offer_record(other_accepted_offer).id,
+        )
+
+        assert refreshed_student is not None
+        assert replay_application is not None
+        assert conflicting_offer is not None
+
+        assert refreshed_student.is_placed is False
+        assert replay_application.status == ApplicationStatus.OFFERED.value
+        assert conflicting_offer.status == OfferStatus.ACCEPTED

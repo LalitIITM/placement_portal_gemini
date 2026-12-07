@@ -11,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.audit.service import record_audit_event
 from app.modules.iam.models import RoleName, User
 from app.modules.iam.security import CurrentPrincipal, require_roles
+from app.modules.placement.models import InterviewSchedule, InterviewStatus
+from app.modules.placement.offer_policy import (
+    BRULE49_CONFLICT_DETAIL,
+    lock_student_for_placement_policy,
+    student_has_placement_lock,
+)
 from app.modules.recruitment.models import (
     ApplicationStatus,
     JobApplication,
@@ -19,6 +25,7 @@ from app.modules.recruitment.models import (
     JobRoleType,
     JobStatus,
 )
+from app.modules.recruitment.status_transitions import is_application_transition_allowed
 from app.modules.student.models import AcademicStanding, Resume, Student
 from app.modules.student.router import _get_or_create_student
 from app.modules.training.models import ExaminerEvaluation, SkillBadge
@@ -443,6 +450,13 @@ async def apply_to_job(
     if job is None:
         raise HTTPException(status_code=404, detail="Job posting not found")
 
+    student = await lock_student_for_placement_policy(db, student.id)
+    if await student_has_placement_lock(db, student):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=BRULE49_CONFLICT_DETAIL,
+        )
+
     existing = (
         await db.execute(
             select(JobApplication).where(
@@ -599,15 +613,41 @@ async def update_application_status(
             status_code=403,
             detail="You are not authorised to update this application.",
         )
+    if payload.status == ApplicationStatus.OFFER_ACCEPTED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the student may accept an issued offer.",
+        )
+    if payload.status == ApplicationStatus.OFFERED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Use the offer issuance workflow to move an application to OFFERED.",
+        )
+    if not is_application_transition_allowed(app_row.status, payload.status):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invalid application status transition.",
+        )
+    if payload.status == ApplicationStatus.INTERVIEW_SCHEDULED:
+        scheduled_interview = (
+            await db.execute(
+                select(InterviewSchedule.id).where(
+                    InterviewSchedule.application_id == app_row.id,
+                    InterviewSchedule.status != InterviewStatus.CANCELLED,
+                )
+            )
+        ).scalar_one_or_none()
+        if scheduled_interview is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An interview must be scheduled before the application can enter INTERVIEW_SCHEDULED.",
+            )
+
     prev_status = app_row.status
     app_row.status = payload.status
 
     if payload.recruiter_remarks is not None:
         app_row.recruiter_remarks = payload.recruiter_remarks.strip()
-
-    # BRULE-21: Accepting a FULL_TIME offer locks student placement status
-    if payload.status == ApplicationStatus.OFFER_ACCEPTED and job.role_type == JobRoleType.FULL_TIME:
-        stu.is_placed = True
 
     await db.flush()
 

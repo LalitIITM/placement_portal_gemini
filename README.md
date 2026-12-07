@@ -80,6 +80,22 @@ VITE_API_BASE_URL=[http://127.0.0.1:8010](http://127.0.0.1:8010) npm run dev -- 
 
 ---
 
+## Running Backend Tests
+
+Backend tests reset database tables in their fixtures. Point `DATABASE_URL` at a dedicated disposable PostgreSQL database before running them; never use a development or production database. GitHub Actions uses its own PostgreSQL service database and explicitly disables live test suites.
+
+```powershell
+Set-Location backend
+$env:DATABASE_URL = "postgresql+asyncpg://<user>:<password>@localhost:5432/<disposable_test_db>"
+$env:RUN_LIVE_API_TESTS = "0"
+$env:RUN_LIVE_DEPLOYMENT_TESTS = "0"
+& .\.venv\Scripts\python.exe -m pytest
+```
+
+Live API and deployment checks are skipped by default and have no production URL defaults. To run them deliberately, set the relevant `RUN_LIVE_*` variable to `1`, provide the explicit `LIVE_BACKEND_URL` (and `LIVE_FRONTEND_URL` for deployment checks), and target an authorized disposable test deployment. The live registration check also requires `TEST_ADMIN_EMAIL` and `TEST_ADMIN_PASSWORD` so it can remove its test account. Because user creation/deletion is audited, immutable audit entries remain; never run live write checks against production.
+
+---
+
 ## Running End-to-End Tests (Playwright)
 
 `frontend/playwright.config.ts` automatically spins up isolated backend (`127.0.0.1:8010`) and frontend (`127.0.0.1:5174`) instances with `reuseExistingServer: false`.

@@ -1304,8 +1304,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                 <option value="APPLIED">APPLIED</option>
                                 <option value="SHORTLISTED">SHORTLISTED</option>
                                 <option value="INTERVIEW_SCHEDULED">INTERVIEW_SCHEDULED</option>
-                                <option value="OFFERED">OFFERED</option>
-                                <option value="OFFER_ACCEPTED">OFFER_ACCEPTED</option>
+                                <option value="OFFERED" disabled>OFFERED</option>
+                                <option value="OFFER_ACCEPTED" disabled>OFFER_ACCEPTED</option>
                                 <option value="REJECTED">REJECTED</option>
                               </select>
                             </td>
