@@ -102,6 +102,36 @@ async def revoke_sliding_session(session_id: str) -> None:
         )
 
 
+async def revoke_user_sessions(user_id: uuid.UUID) -> int:
+    """Revoke every active Redis session belonging to a user."""
+    try:
+        redis = get_redis()
+        target_user_id = str(user_id)
+        batch = []
+        revoked_count = 0
+
+        async for key in redis.scan_iter(match="session:*", count=200):
+            batch.append(key)
+
+            if len(batch) >= 200:
+                for session_key in batch:
+                    if await redis.get(session_key) == target_user_id:
+                        revoked_count += await redis.delete(session_key)
+                batch.clear()
+
+        for session_key in batch:
+            if await redis.get(session_key) == target_user_id:
+                revoked_count += await redis.delete(session_key)
+
+        return revoked_count
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Session service unavailable. User sessions could not be revoked.",
+        )
+
+
 class CurrentPrincipal:
     def __init__(self, user: User, active_role: RoleName, all_roles: list[RoleName], session_id: str):
         self.user = user

@@ -25,6 +25,7 @@ from app.modules.iam.security import (
     register_sliding_session,
     require_roles,
     revoke_sliding_session,
+    revoke_user_sessions,
     validate_email_for_role,
 )
 from app.modules.iam.seed import hash_password, verify_password
@@ -701,6 +702,7 @@ async def admin_update_user(
         )
 
     prev_role = user.user_roles[0].role.name if user.user_roles else RoleName.STUDENT
+    role_changed = payload.role is not None and payload.role != prev_role
     before = {
         "email": user.email,
         "full_name": user.full_name,
@@ -759,7 +761,10 @@ async def admin_update_user(
         await _ensure_student_record(db, user)
 
     await db.flush()
+    account_deactivated = payload.approval_status is not None and payload.approval_status != "APPROVED"
 
+    if role_changed or account_deactivated:
+        await revoke_user_sessions(user.id)
     await record_audit_event(
         db,
         actor_id=principal.user.id,
@@ -817,7 +822,7 @@ async def admin_delete_user(
         "full_name": user.full_name,
         "roles": [r.value for r in role_names],
     }
-
+    await revoke_user_sessions(user_id)
     # Delete any child records referencing students.id first
     # Clean up user-linked relational records.
     # Student child records are removed through FK ON DELETE CASCADE.
