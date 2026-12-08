@@ -69,8 +69,10 @@ async def register_sliding_session(session_id: str, user_id: uuid.UUID) -> None:
         ttl_seconds = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
         await redis.set(f"session:{session_id}", str(user_id), ex=ttl_seconds)
     except Exception:
-        # Allow graceful fallback if Redis is unreachable in local dev
-        pass
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Session service unavailable. Please try again.",
+        )
 
 
 async def touch_sliding_session(session_id: str) -> bool:
@@ -83,7 +85,10 @@ async def touch_sliding_session(session_id: str) -> bool:
         await redis.expire(key, settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         return True
     except Exception:
-        return True
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Session service unavailable. Please try again.",
+        )
 
 
 async def revoke_sliding_session(session_id: str) -> None:
@@ -91,7 +96,10 @@ async def revoke_sliding_session(session_id: str) -> None:
         redis = get_redis()
         await redis.delete(f"session:{session_id}")
     except Exception:
-        pass
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Session service unavailable. Logout could not be confirmed.",
+        )
 
 
 class CurrentPrincipal:

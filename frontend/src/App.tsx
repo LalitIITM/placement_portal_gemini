@@ -219,6 +219,7 @@ export default function App() {
   const [adminDirectorySearch, setAdminDirectorySearch] = useState("");
   const [adminNewFullName, setAdminNewFullName] = useState("");
   const [adminNewEmail, setAdminNewEmail] = useState("");
+  const [adminNewPassword, setAdminNewPassword] = useState("");
   const [adminNewRole, setAdminNewRole] =
     useState<Exclude<Role, "ADMIN">>("STUDENT");
   const [adminNewOrgOrDept, setAdminNewOrgOrDept] = useState("");
@@ -1070,6 +1071,8 @@ export default function App() {
     if (
       !adminNewFullName.trim() ||
       !adminNewEmail.trim() ||
+      !adminNewPassword ||
+      adminNewPassword.length < 12 ||
       (adminNewRole !== "STUDENT" && !adminNewOrgOrDept.trim())
     ) {
       setAdminCommandAlert({
@@ -1097,7 +1100,7 @@ export default function App() {
             role: toBackendRole(adminNewRole),
             organization_or_dept: cleanOrg || null,
             approval_status: adminNewStatus,
-            password: "123456", // Default password for new users
+            password: adminNewPassword,
           }),
         });
         if (!res.ok) {
@@ -1140,6 +1143,7 @@ export default function App() {
     );
     setAdminNewFullName("");
     setAdminNewEmail("");
+    setAdminNewPassword("");
     setAdminNewOrgOrDept("");
     setAdminCommandAlert({
       type: "OK",
@@ -2611,8 +2615,7 @@ export default function App() {
         const isAdmin = role === "ADMIN";
         const isStaff = isAdmin || role === "TRAINING_COORDINATOR";
         const canSyncTraining = isStaff;
-        const canSyncAts =
-          isStudent || isAdmin || role === "RECRUITER";
+        const canSyncAts = isStudent || isAdmin || role === "RECRUITER";
         const snapshot: Record<string, unknown> = {};
         const syncPayload: Record<string, unknown> = {
           studentRoll: rollToSave,
@@ -2637,8 +2640,7 @@ export default function App() {
             studentRoll: rollToSave,
             fullName,
             iitmEmail:
-              user?.email ||
-              `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
+              user?.email || `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
             personalEmail,
             mobileNumber,
             cgpa: cgpaInput,
@@ -2660,7 +2662,9 @@ export default function App() {
           };
         }
         if (canSyncAts) {
-          const ownRecords = <T extends { studentRoll: string }>(records: T[]) =>
+          const ownRecords = <T extends { studentRoll: string }>(
+            records: T[],
+          ) =>
             isStudent
               ? records.filter(
                   (record) =>
@@ -6769,6 +6773,8 @@ export default function App() {
                 setAdminNewFullName,
                 adminNewEmail,
                 setAdminNewEmail,
+                adminNewPassword,
+                setAdminNewPassword,
                 adminNewRole,
                 setAdminNewRole,
                 adminNewOrgOrDept,

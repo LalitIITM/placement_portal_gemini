@@ -18,15 +18,6 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.modules.audit.service import list_audit_logs, record_audit_event
 from app.modules.iam.models import ExaminerProfile, RecruiterProfile, Role, RoleName, User, UserRole
-from app.modules.student.models import (
-    DegreeType,
-    ProgramLevel,
-    ProgramType,
-    Student,
-    StudentCategory,
-    StudentProfile,
-    WorkDomain,
-)
 from app.modules.iam.security import (
     CurrentPrincipal,
     create_session_token,
@@ -37,6 +28,15 @@ from app.modules.iam.security import (
     validate_email_for_role,
 )
 from app.modules.iam.seed import hash_password, verify_password
+from app.modules.student.models import (
+    DegreeType,
+    ProgramLevel,
+    ProgramType,
+    Student,
+    StudentCategory,
+    StudentProfile,
+    WorkDomain,
+)
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["IAM & Audit"])
@@ -57,7 +57,7 @@ class GoogleLoginRequest(BaseModel):
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(default="123456", min_length=4, max_length=128)
+    password: str = Field(..., min_length=4, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=255)
     role: RoleName
     organization_or_dept: Optional[str] = Field(default=None, max_length=255)
@@ -274,7 +274,9 @@ async def _ensure_student_record(
         student_profile.present_company = (
             profile_details.present_company.strip() if profile_details.present_company else None
         )
-        student_profile.work_location = profile_details.work_location.strip() if profile_details.work_location else None
+        student_profile.work_location = (
+            profile_details.work_location.strip() if profile_details.work_location else None
+        )
         student_profile.current_ctc_lpa = profile_details.current_ctc_lpa
 
     await db.flush()
@@ -319,7 +321,7 @@ class AdminCreateUserRequest(BaseModel):
     role: RoleName
     organization_or_dept: Optional[str] = Field(default=None, max_length=255)
     approval_status: Literal["APPROVED", "PENDING", "REJECTED", "WITHDRAWN"] = "APPROVED"
-    password: str = Field(default="123456", min_length=4, max_length=128)
+    password: str = Field(..., min_length=4, max_length=128)
 
 
 class AdminUpdateUserRequest(BaseModel):
@@ -557,10 +559,7 @@ async def decide_registration(
         raise HTTPException(status_code=404, detail="User registration not found")
 
     target_roles = {user_role.role.name for user_role in user.user_roles}
-    if (
-        principal.active_role == RoleName.ADMIN
-        and RoleName.SUPER_ADMIN in target_roles
-    ):
+    if principal.active_role == RoleName.ADMIN and RoleName.SUPER_ADMIN in target_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorised to decide this registration.",
@@ -834,9 +833,7 @@ async def admin_delete_user(
 
     # Clean up denormalized records only for student accounts.
     if RoleName.STUDENT in role_names:
-        student = (
-            await db.execute(select(Student).where(Student.user_id == user.id))
-        ).scalar_one_or_none()
+        student = (await db.execute(select(Student).where(Student.user_id == user.id))).scalar_one_or_none()
         student_roll = student.roll_number.strip().upper() if student else None
         student_email = user.email.strip().lower()
 

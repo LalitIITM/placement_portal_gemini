@@ -15,7 +15,12 @@ async def test_examiner_signup_and_admin_approval_workflow():
         # 1. Admin self-registration is blocked
         bad_admin = await client.post(
             "/api/v1/auth/register",
-            json={"email": "rogue.admin@iitm.ac.in", "full_name": "Rogue", "role": "ADMIN"},
+            json={
+                "email": "rogue.admin@iitm.ac.in",
+                "password": "TestPassword123",
+                "full_name": "Rogue",
+                "role": "ADMIN",
+            },
         )
         assert bad_admin.status_code == 403
 
@@ -132,6 +137,7 @@ async def test_recruiter_and_examiner_onboarding_profiles_are_persisted():
                 "email": recruiter_email,
                 "full_name": "Example Recruiter",
                 "role": "RECRUITER",
+                "password": "RecruiterPass123",
                 "recruiter_profile": recruiter_profile,
             },
         )
@@ -141,6 +147,7 @@ async def test_recruiter_and_examiner_onboarding_profiles_are_persisted():
                 "email": examiner_email,
                 "full_name": "Example Examiner",
                 "role": "EXAMINER",
+                "password": "ExaminerPass123",
                 "examiner_profile": examiner_profile,
             },
         )

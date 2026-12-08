@@ -1756,7 +1756,7 @@ async def sync_portal_state(
                 )
 
             own_roll = authenticated_student.roll_number.strip().upper() if authenticated_student else ""
-
+            applications_entering_offered: set[str] = set()
             for record in apps_list:
                 if not isinstance(record, dict):
                     raise HTTPException(status_code=400, detail="Invalid application record.")
@@ -1926,6 +1926,8 @@ async def sync_portal_state(
                             detail="You are not authorised to modify this application.",
                         )
                     if requested_status != existing_app.status:
+                        if requested_status == ApplicationStatus.OFFERED.value:
+                            applications_entering_offered.add(existing_app.id)
                         if requested_status == ApplicationStatus.OFFER_ACCEPTED.value:
                             raise HTTPException(
                                 status_code=status.HTTP_403_FORBIDDEN,
@@ -2485,7 +2487,7 @@ async def sync_portal_state(
                             detail="An interview must exist before an application can enter INTERVIEW_SCHEDULED status.",
                         )
 
-                if application.status == ApplicationStatus.OFFERED.value:
+                if application.id in applications_entering_offered:
                     issued_offer = (
                         await db.execute(
                             select(PortalOfferLetterRecord.id).where(
