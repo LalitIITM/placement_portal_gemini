@@ -83,10 +83,28 @@ def _check_no_assignment_conflicts(conn, source_id, target_id, source_name):
 def upgrade() -> None:
     conn = op.get_bind()
 
-    # 1. Verify that both canonical roles exist.
+    # 1. Find legacy roles that actually need to be merged.
+    legacy_roles = (
+        conn.execute(
+            sa.text("""
+                SELECT id, name::text AS name
+                FROM roles
+                WHERE name::text IN (
+                    'SUPER_ADMIN',
+                    'PROGRAM_COORDINATOR'
+                )
+            """)
+        )
+        .mappings()
+        .all()
+    )
+
+    # Only require canonical targets when corresponding legacy roles exist.
     canonical_ids = {}
 
-    for role_name in set(ROLE_MERGES.values()):
+    required_targets = {ROLE_MERGES[legacy["name"]] for legacy in legacy_roles}
+
+    for role_name in required_targets:
         role_id = conn.execute(
             sa.text("""
                 SELECT id
@@ -97,7 +115,9 @@ def upgrade() -> None:
         ).scalar_one_or_none()
 
         if role_id is None:
-            raise RuntimeError(f"Required canonical role {role_name} does not exist.")
+            raise RuntimeError(
+                f"Cannot merge legacy roles: required canonical role {role_name} does not exist."
+            )
 
         canonical_ids[role_name] = role_id
 
@@ -144,20 +164,6 @@ def upgrade() -> None:
     )
 
     # 4. Check for conflicts before changing any assignments.
-    legacy_roles = (
-        conn.execute(
-            sa.text("""
-            SELECT id, name::text AS name
-            FROM roles
-            WHERE name::text IN (
-                'SUPER_ADMIN',
-                'PROGRAM_COORDINATOR'
-            )
-        """)
-        )
-        .mappings()
-        .all()
-    )
 
     for legacy in legacy_roles:
         target_name = ROLE_MERGES[legacy["name"]]
