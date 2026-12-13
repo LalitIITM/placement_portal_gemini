@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+
 import httpx
 import pytest
 
@@ -107,7 +108,9 @@ def _build_valid_payload(schema_name: str, openapi_schema: dict, overrides: dict
     return {**payload, **overrides}
 
 
-def _login_user(client: httpx.Client, openapi_schema: dict, email: str, password: str, role: str) -> str | None:
+def _login_user(
+    client: httpx.Client, openapi_schema: dict, email: str, password: str, role: str
+) -> str | None:
     """Attempt /sso-login and extract Bearer token."""
     login_payload = _build_valid_payload(
         "LoginRequest",
@@ -151,8 +154,10 @@ def _provision_role_account(
     reg_body = reg_res.json() if reg_res.status_code in (200, 201) else {}
     user_id = reg_body.get("id") or reg_body.get("user_id") or (reg_body.get("user") or {}).get("id")
 
-    token = reg_body.get("access_token") or reg_body.get("token") or _login_user(
-        client, openapi_schema, email, password, role
+    token = (
+        reg_body.get("access_token")
+        or reg_body.get("token")
+        or _login_user(client, openapi_schema, email, password, role)
     )
 
     # Approve via Admin endpoint if non-student account starts in PENDING state
@@ -250,7 +255,9 @@ def recruiter_auth(client: httpx.Client, openapi_schema: dict, admin_auth: dict)
     if not admin_auth["ready"]:
         yield _unavailable_auth("RECRUITER")
         return
-    account = _provision_role_account(client, openapi_schema, "RECRUITER", admin_headers=admin_auth["headers"])
+    account = _provision_role_account(
+        client, openapi_schema, "RECRUITER", admin_headers=admin_auth["headers"]
+    )
     yield account
     _delete_test_account(client, account["user_id"], admin_auth["headers"])
 
@@ -312,7 +319,9 @@ def test_every_swagger_endpoint_contract(client: httpx.Client, method: str, path
 def test_admin_user_lifecycle_and_audit_trail(client: httpx.Client, admin_auth: dict, openapi_schema: dict):
     """Verify POST/PATCH/DELETE /api/v1/admin/users and GET /api/v1/audit-logs."""
     if not admin_auth["ready"]:
-        pytest.skip("Set TEST_ADMIN_EMAIL & TEST_ADMIN_PASSWORD if Admin self-registration requires approval.")
+        pytest.skip(
+            "Set TEST_ADMIN_EMAIL & TEST_ADMIN_PASSWORD if Admin self-registration requires approval."
+        )
 
     headers = admin_auth["headers"]
 
@@ -439,7 +448,9 @@ def test_recruiter_and_placement_write_pipeline(
                             "end_time": "2026-12-20T15:00:00Z",
                         },
                     )
-                    int_res = client.post("/api/v1/placement/interviews", json=int_payload, headers=coord_headers)
+                    int_res = client.post(
+                        "/api/v1/placement/interviews", json=int_payload, headers=coord_headers
+                    )
                     assert int_res.status_code in (200, 201, 400, 409, 422), int_res.text
 
                     if int_res.status_code in (200, 201):
@@ -466,7 +477,9 @@ def test_recruiter_and_placement_write_pipeline(
                             "ctc_lpa": 14.5,
                         },
                     )
-                    offer_res = client.post("/api/v1/placement/offers", json=offer_payload, headers=coord_headers)
+                    offer_res = client.post(
+                        "/api/v1/placement/offers", json=offer_payload, headers=coord_headers
+                    )
                     assert offer_res.status_code in (200, 201, 400, 409, 422), offer_res.text
 
                     if offer_res.status_code in (200, 201):
@@ -509,8 +522,16 @@ def test_examiner_question_bank_and_evaluations(
 
     my_evals = client.get("/api/v1/training/examiner/evaluations/me", headers=ex_headers)
     if my_evals.status_code == 403:
-        pytest.skip("Examiner account is pending Admin approval (set TEST_ADMIN_EMAIL/PASSWORD to auto-approve).")
+        pytest.skip(
+            "Examiner account is pending Admin approval (set TEST_ADMIN_EMAIL/PASSWORD to auto-approve)."
+        )
     assert my_evals.status_code == 200
+
+    question_bank_res = client.get(
+        "/api/v1/training/question-bank",
+        headers=ex_headers,
+    )
+    assert question_bank_res.status_code == 403, question_bank_res.text
 
     q_payload = _build_valid_payload(
         "QuestionBankCreateIn",
@@ -563,7 +584,9 @@ def test_student_workspace_and_helpdesk_persistence(
         },
     )
     reg_res = client.put("/api/v1/students/me/registration", json=reg_profile, headers=headers)
-    assert reg_res.status_code in (200, 201), f"PUT /students/me/registration failed ({reg_res.status_code}): {reg_res.text}"
+    assert reg_res.status_code in (200, 201), (
+        f"PUT /students/me/registration failed ({reg_res.status_code}): {reg_res.text}"
+    )
 
     ws = client.get("/api/v1/students/me", headers=headers)
     assert ws.status_code == 200, f"GET /students/me failed ({ws.status_code}): {ws.text}"

@@ -27,7 +27,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
     setHdReplyDrafts,
   } = ctx;
 
-          const isStaff = user.role === "ADMIN" || user.role === "TRAINING_COORDINATOR";
+          const isStaff = user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR";
           const visibleTickets = helpdeskTickets
             .filter((t: HelpdeskTicketRecord) =>
               isStaff ? true : t.raisedByEmail.toLowerCase() === user.email.toLowerCase()

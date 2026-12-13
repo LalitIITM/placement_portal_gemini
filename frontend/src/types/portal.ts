@@ -4,7 +4,7 @@ export type Role =
   | "STUDENT"
   | "RECRUITER"
   | "EXAMINER"
-  | "TRAINING_COORDINATOR"
+  | "PLACEMENT_COORDINATOR"
   | "ADMIN";
 
 export type AuthMode = "SIGN_IN" | "SIGN_UP";
@@ -44,7 +44,7 @@ export interface StudentOnboardingDraft {
   fullName: string;
   rollNumber: string;
   email: string;
-  password : string;
+  password: string;
   personalEmail: string;
   mobileNumber: string;
   cgpa: string;
@@ -123,7 +123,7 @@ export interface RegistrationRequestRecord {
   status: RegistrationApprovalStatus;
   submittedAt: string;
   reviewedBy?: string;
-  paymentStatus?:"PENDING" | "PAID" | "NOT_REQUIRED";
+  paymentStatus?: "PENDING" | "PAID" | "NOT_REQUIRED";
   studentProfileDetails?: StudentOnboardingDetails;
   examinerProfileDetails?: ExaminerOnboardingDetails;
   recruiterProfileDetails?: RecruiterOnboardingDetails;
@@ -463,20 +463,24 @@ export interface StudentProfileSyncDTO {
 }
 
 export function toBackendRole(role: Role): string {
-  return role === "TRAINING_COORDINATOR" ? "PROGRAM_COORDINATOR" : role;
+  return role;
 }
 
 export function fromBackendRole(role: string): Role {
-  if (role === "PROGRAM_COORDINATOR") return "TRAINING_COORDINATOR";
-  if (role === "SUPER_ADMIN") return "ADMIN";
-  if (
-    role === "STUDENT" ||
-    role === "RECRUITER" ||
-    role === "EXAMINER" ||
-    role === "TRAINING_COORDINATOR" ||
-    role === "ADMIN"
-  ) {
-    return role;
-  }
-  return "STUDENT";
+  const normalizedRole = role.trim().toUpperCase();
+
+  const aliases: Record<string, Role> = {
+    STUDENT: "STUDENT",
+    RECRUITER: "RECRUITER",
+    EXAMINER: "EXAMINER",
+
+    PLACEMENT_COORDINATOR: "PLACEMENT_COORDINATOR",
+    PROGRAM_COORDINATOR: "PLACEMENT_COORDINATOR",
+    TRAINING_COORDINATOR: "PLACEMENT_COORDINATOR",
+
+    ADMIN: "ADMIN",
+    SUPER_ADMIN: "ADMIN",
+  };
+
+  return aliases[normalizedRole] ?? "STUDENT";
 }

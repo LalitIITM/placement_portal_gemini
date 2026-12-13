@@ -452,7 +452,7 @@ async def register_account(
     if payload.role not in SELF_REGISTERABLE_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator accounts cannot self-register. Contact Super Admin.",
+            detail="Administrator accounts cannot self-register. Contact Admin.",
         )
 
     validate_email_for_role(payload.email, payload.role)
@@ -515,7 +515,7 @@ async def register_account(
 @router.get("/admin/registrations", response_model=list[PendingRegistrationOut])
 async def list_registrations(
     status_filter: Optional[str] = None,
-    _: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    _: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> list[PendingRegistrationOut]:
     stmt = (
@@ -543,7 +543,7 @@ async def decide_registration(
     user_id: uuid.UUID,
     payload: RegistrationDecisionRequest,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
     stmt = (
@@ -558,13 +558,6 @@ async def decide_registration(
     user = (await db.execute(stmt)).scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="User registration not found")
-
-    target_roles = {user_role.role.name for user_role in user.user_roles}
-    if principal.active_role == RoleName.ADMIN and RoleName.SUPER_ADMIN in target_roles:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorised to decide this registration.",
-        )
 
     if user.approval_status == "APPROVED" and payload.decision == "REJECTED":
         raise HTTPException(
@@ -601,14 +594,9 @@ async def decide_registration(
 async def admin_create_user(
     payload: AdminCreateUserRequest,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
-    if payload.role == RoleName.SUPER_ADMIN and principal.active_role != RoleName.SUPER_ADMIN:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only a Super Admin may grant the Super Admin role.",
-        )
 
     normalized_email = payload.email.strip().lower()
     existing = (
@@ -676,7 +664,7 @@ async def admin_update_user(
     user_id: uuid.UUID,
     payload: AdminUpdateUserRequest,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
     stmt = (
@@ -692,13 +680,16 @@ async def admin_update_user(
     if user is None:
         raise HTTPException(status_code=404, detail="User record not found")
 
-    current_roles = {user_role.role.name for user_role in user.user_roles}
-    if principal.active_role != RoleName.SUPER_ADMIN and (
-        RoleName.SUPER_ADMIN in current_roles or payload.role == RoleName.SUPER_ADMIN
-    ):
+    role_names = {ur.role.name for ur in user.user_roles}
+
+    is_protected_admin = user.email.lower() == "placement.admin@iitm.ac.in" or (
+        RoleName.ADMIN in role_names and len(role_names) == 1
+    )
+
+    if is_protected_admin:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only a Super Admin may manage or grant the Super Admin role.",
+            status_code=403,
+            detail="Protected Admin accounts cannot be modified.",
         )
 
     prev_role = user.user_roles[0].role.name if user.user_roles else RoleName.STUDENT
@@ -790,7 +781,7 @@ async def admin_update_user(
 async def admin_delete_user(
     user_id: uuid.UUID,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     if user_id == principal.user.id:
@@ -806,14 +797,9 @@ async def admin_delete_user(
         raise HTTPException(status_code=404, detail="User record not found")
 
     role_names = {ur.role.name for ur in user.user_roles}
-    if RoleName.SUPER_ADMIN in role_names and principal.active_role != RoleName.SUPER_ADMIN:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only a Super Admin may delete a Super Admin account.",
-        )
 
     if user.email.lower() == "placement.admin@iitm.ac.in" or (
-        (RoleName.ADMIN in role_names or RoleName.SUPER_ADMIN in role_names) and len(role_names) == 1
+        (RoleName.ADMIN in role_names) and len(role_names) == 1
     ):
         raise HTTPException(status_code=403, detail="Protected Admin accounts cannot be deleted.")
 
@@ -1224,7 +1210,7 @@ async def get_me(principal: CurrentPrincipal = Depends(get_current_principal)) -
 async def get_audit_trail(
     limit: int = 50,
     entity_type: Optional[str] = None,
-    _: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    _: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditLogOut]:
     rows = await list_audit_logs(db, limit=min(limit, 200), entity_type=entity_type)

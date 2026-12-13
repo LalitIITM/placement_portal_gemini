@@ -7,7 +7,6 @@ const BACKEND_URL = (
 const ADMIN_EMAIL =
   process.env.TEST_ADMIN_EMAIL || "placement.admin@iitm.ac.in";
 const ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || "123456";
-const STUDENT_EMAIL = "22f3001013@ds.study.iitm.ac.in";
 const PASSWORD = "123456";
 
 async function apiLogin(
@@ -28,13 +27,14 @@ function authHeaders(token: string) {
 test.describe
   .serial("End-to-End Business Requirements & BRULE Verification (Steps A–F)", () => {
   let runId = "";
+  let studentEmail = "";
   let recruiterEmail = "";
   let examinerEmail = "";
   let adminToken = "";
   let recruiterToken = "";
   let examinerToken = "";
   let studentToken = "";
-  let studentRollNumber = "22F3001013";
+  let studentRollNumber = "";
   let createdJobId = "";
   let highCgpaJobId = "";
   let createdApplicationId = "";
@@ -48,6 +48,8 @@ test.describe
       `${Date.now().toString(36)}${Math.floor(Math.random() * 10000)}`.toUpperCase();
     recruiterEmail = `recruiter.${runId.toLowerCase()}@acme-corp.in`;
     examinerEmail = `examiner.${runId.toLowerCase()}@ds.iitm.ac.in`;
+
+    studentEmail = `e2e.${runId.toLowerCase()}@ds.study.iitm.ac.in`;
 
     // 1. BRULE-29: Reject non-institutional student email domain
     const badStudent = await request.post(
@@ -297,9 +299,9 @@ test.describe
     // Self-provision test student in clean CI environments (keeps production seed clean)
     await request.post(`${BACKEND_URL}/api/v1/auth/register`, {
       data: {
-        email: STUDENT_EMAIL,
+        email: studentEmail,
         password: PASSWORD,
-        full_name: "CI Test Student (22F3001013)",
+        full_name: `CI Test Student ${runId}`,
         role: "STUDENT",
       },
     });
@@ -314,7 +316,7 @@ test.describe
       if (Array.isArray(regs)) {
         for (const r of regs) {
           if (
-            String(r.email || "").toLowerCase() === STUDENT_EMAIL.toLowerCase()
+            String(r.email || "").toLowerCase() === studentEmail.toLowerCase()
           ) {
             const uid = r.user_id || r.id;
             await request.post(
@@ -332,7 +334,7 @@ test.describe
       }
     }
 
-    const stuLogin = await apiLogin(request, STUDENT_EMAIL, "STUDENT");
+    const stuLogin = await apiLogin(request, studentEmail, "STUDENT");
     expect(stuLogin.ok(), await stuLogin.text()).toBeTruthy();
     studentToken = (await stuLogin.json()).access_token;
 
@@ -396,6 +398,11 @@ test.describe
     if (existingWorkspace?.roll_number) {
       studentRollNumber = String(existingWorkspace.roll_number);
     }
+    expect(
+      studentRollNumber,
+      "Fresh E2E student must have an assigned roll number",
+    ).toBeTruthy();
+
     for (const r of existingWorkspace.resumes || []) {
       await request.delete(
         `${BACKEND_URL}/api/v1/students/me/resumes/${r.id}`,
@@ -723,7 +730,7 @@ test.describe
         data: {
           id: ticketId,
           ticketNumber: `HD-${runId}`,
-          raisedByEmail: STUDENT_EMAIL,
+          raisedByEmail: studentEmail,
           raisedByName: "IITM BS Student",
           raisedByRole: "STUDENT",
           category: "PLACEMENT",

@@ -826,7 +826,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   "STUDENT",
                   "RECRUITER",
                   "EXAMINER",
-                  "TRAINING_COORDINATOR",
+                  "PLACEMENT_COORDINATOR",
                   "ADMIN",
                 ] as Role[]
               ).map((r) => (
@@ -847,7 +847,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700"
                   }`}
                 >
-                  {r === "TRAINING_COORDINATOR" ? "COORDINATOR" : r}
+                  {r === "PLACEMENT_COORDINATOR" ? "COORDINATOR" : r}
                 </button>
               ))}
             </div>
@@ -947,7 +947,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       ? "lalit@iit.in"
                       : selectedRole === "EXAMINER"
                         ? "shyam@ds.iitm.ac.in"
-                        : selectedRole === "TRAINING_COORDINATOR"
+                        : selectedRole === "PLACEMENT_COORDINATOR"
                           ? "coordinator@study.iitm.ac.in"
                           : "placement.admin@iitm.ac.in"
                 }

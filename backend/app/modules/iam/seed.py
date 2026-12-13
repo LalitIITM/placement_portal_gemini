@@ -21,10 +21,8 @@ ROLE_DESCRIPTIONS = {
     RoleName.STUDENT: "IITM BS Student candidate",
     RoleName.RECRUITER: "Corporate Hiring Manager / Talent Partner",
     RoleName.EXAMINER: "Technical Viva & Assessment Examiner",
-    RoleName.PLACEMENT_COORDINATOR: "Student Placement Representative",
-    RoleName.ADMIN: "Placement Cell Operations Admin",
-    RoleName.SUPER_ADMIN: "System Super Administrator",
-    RoleName.PROGRAM_COORDINATOR: "Academic Program & Training Coordinator",
+    RoleName.PLACEMENT_COORDINATOR: "Placement, Academic Program & Training Coordinator",
+    RoleName.ADMIN: "Placement Cell Administrator",
 }
 
 
@@ -117,7 +115,7 @@ async def ensure_base_seed(db: AsyncSession) -> None:
         {
             "email": "coordinator@study.iitm.ac.in",
             "full_name": "Dr. Meera Nair (Training Coordinator)",
-            "role": RoleName.PROGRAM_COORDINATOR,
+            "role": RoleName.PLACEMENT_COORDINATOR,
             "org_or_dept": "IITM BS Career Readiness & Training Cell",
         },
         {

@@ -4,7 +4,18 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -17,8 +28,6 @@ class RoleName(str, enum.Enum):
     EXAMINER = "EXAMINER"
     PLACEMENT_COORDINATOR = "PLACEMENT_COORDINATOR"
     ADMIN = "ADMIN"
-    SUPER_ADMIN = "SUPER_ADMIN"
-    PROGRAM_COORDINATOR = "PROGRAM_COORDINATOR"
 
 
 class User(Base, TimestampMixin):
@@ -48,9 +57,7 @@ class User(Base, TimestampMixin):
 
 class RecruiterProfile(Base, TimestampMixin):
     __tablename__ = "recruiter_profiles"
-    __table_args__ = (
-        UniqueConstraint("user_id", name="uq_recruiter_profile_user"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", name="uq_recruiter_profile_user"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
@@ -79,9 +86,7 @@ class RecruiterProfile(Base, TimestampMixin):
 
 class ExaminerProfile(Base, TimestampMixin):
     __tablename__ = "examiner_profiles"
-    __table_args__ = (
-        UniqueConstraint("user_id", name="uq_examiner_profile_user"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", name="uq_examiner_profile_user"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
@@ -128,7 +133,9 @@ class RolePermission(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id", ondelete="CASCADE"), nullable=False)
-    permission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("permissions.id", ondelete="CASCADE"), nullable=False)
+    permission_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("permissions.id", ondelete="CASCADE"), nullable=False
+    )
 
     role: Mapped["Role"] = relationship("Role", back_populates="permissions")
     permission: Mapped["Permission"] = relationship("Permission")
@@ -141,8 +148,12 @@ class UserRole(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id", ondelete="CASCADE"), nullable=False)
-    assigned_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    assigned_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     user: Mapped["User"] = relationship("User", back_populates="user_roles", foreign_keys=[user_id])

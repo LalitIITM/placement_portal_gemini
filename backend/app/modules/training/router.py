@@ -196,7 +196,7 @@ class BadgeVerificationOut(BaseModel):
 async def list_question_bank(
     domain: Optional[QuizDomain] = Query(None),
     track: Optional[QuizTrack] = Query(None),
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.PLACEMENT_COORDINATOR, RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> list[QuestionBankOut]:
     stmt = select(QuizQuestionBank).where(QuizQuestionBank.is_active.is_(True))
@@ -715,7 +715,9 @@ async def submit_random_quiz_session(
 async def submit_examiner_evaluation(
     payload: ExaminerEvaluationIn,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.EXAMINER, RoleName.ADMIN)),
+    principal: CurrentPrincipal = Depends(
+        require_roles(RoleName.EXAMINER, RoleName.PLACEMENT_COORDINATOR, RoleName.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> ExaminerEvaluationOut:
     """Save an evaluation against the exact approved one-on-one session."""

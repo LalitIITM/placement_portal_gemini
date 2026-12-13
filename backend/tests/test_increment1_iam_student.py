@@ -415,9 +415,7 @@ async def test_deleting_examiner_preserves_student_evaluations():
             ).scalar_one()
 
             student = (
-                await session.execute(
-                    select(Student).where(Student.user_id == student_user.id)
-                )
+                await session.execute(select(Student).where(Student.user_id == student_user.id))
             ).scalar_one()
             student.roll_number = "PRESERVE001"
             student.program = ProgramType.BS_DATA_SCIENCE
@@ -500,7 +498,7 @@ async def test_deleting_examiner_preserves_student_evaluations():
 
 
 @pytest.mark.asyncio
-async def test_only_super_admin_can_grant_or_manage_super_admin_role():
+async def test_admin_can_grant_and_manage_admin_role_with_protected_admin_accounts():
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -515,53 +513,56 @@ async def test_only_super_admin_can_grant_or_manage_super_admin_role():
         assert admin_login.status_code == 200
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
+        # Create a pending ADMIN registration directly.
         async with AsyncSessionLocal() as session:
-            super_admin_role = (
-                await session.execute(select(Role).where(Role.name == RoleName.SUPER_ADMIN))
-            ).scalar_one()
-            pending_super_admin = User(
-                email="pending.security.super-admin@test.iitm.ac.in",
-                full_name="Pending Security Super Admin",
+            admin_role = (await session.execute(select(Role).where(Role.name == RoleName.ADMIN))).scalar_one()
+
+            pending_admin = User(
+                email="pending.security.admin@test.iitm.ac.in",
+                full_name="Pending Administrator",
                 is_active=False,
                 approval_status="PENDING",
                 password_hash=hash_password("StrongPass_123!"),
             )
-            session.add(pending_super_admin)
+            session.add(pending_admin)
             await session.flush()
-            pending_super_admin_id = pending_super_admin.id
+
+            pending_admin_id = pending_admin.id
+
             session.add(
                 UserRole(
-                    user_id=pending_super_admin.id,
-                    role_id=super_admin_role.id,
+                    user_id=pending_admin.id,
+                    role_id=admin_role.id,
                     is_primary=True,
                 )
             )
             await session.commit()
 
-        for decision in ("APPROVED", "REJECTED"):
-            denied_decision = await client.post(
-                f"/api/v1/admin/registrations/{pending_super_admin_id}/decision",
-                headers=admin_headers,
-                json={"decision": decision},
-            )
-            assert denied_decision.status_code == 403
-            assert denied_decision.json()["detail"] == (
-                "You are not authorised to decide this registration."
-            )
+        # ADMIN can decide an ADMIN registration.
+        approved_registration = await client.post(
+            f"/api/v1/admin/registrations/{pending_admin_id}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approved_registration.status_code == 200
+        assert approved_registration.json()["approval_status"] == "APPROVED"
 
-        denied_create = await client.post(
+        # ADMIN can create another ADMIN account.
+        created_admin = await client.post(
             "/api/v1/admin/users",
             headers=admin_headers,
             json={
-                "email": "admin.created.super@test.iitm.ac.in",
-                "full_name": "Denied Super Admin",
-                "role": "SUPER_ADMIN",
+                "email": "admin.created@test.iitm.ac.in",
+                "full_name": "Created Administrator",
+                "role": "ADMIN",
                 "approval_status": "APPROVED",
                 "password": "StrongPass_123!",
             },
         )
-        assert denied_create.status_code == 403
+        assert created_admin.status_code == 201
+        assert created_admin.json()["role"] == "ADMIN"
 
+        # ADMIN can create an ordinary user.
         ordinary_user = await client.post(
             "/api/v1/admin/users",
             headers=admin_headers,
@@ -576,89 +577,31 @@ async def test_only_super_admin_can_grant_or_manage_super_admin_role():
         assert ordinary_user.status_code == 201
         target_id = ordinary_user.json()["user_id"]
 
-        denied_promotion = await client.patch(
+        # ADMIN can promote an ordinary user to ADMIN.
+        promoted_admin = await client.patch(
             f"/api/v1/admin/users/{target_id}",
             headers=admin_headers,
-            json={"role": "SUPER_ADMIN"},
+            json={"role": "ADMIN"},
         )
-        assert denied_promotion.status_code == 403
+        assert promoted_admin.status_code == 200
+        assert promoted_admin.json()["role"] == "ADMIN"
 
-        async with AsyncSessionLocal() as session:
-            super_admin_role = (
-                await session.execute(select(Role).where(Role.name == RoleName.SUPER_ADMIN))
-            ).scalar_one()
-            super_admin = User(
-                email="security.super-admin@test.iitm.ac.in",
-                full_name="Security Super Admin",
-                is_active=True,
-                approval_status="APPROVED",
-                password_hash=hash_password("StrongPass_123!"),
-            )
-            session.add(super_admin)
-            await session.flush()
-            session.add(
-                UserRole(
-                    user_id=super_admin.id,
-                    role_id=super_admin_role.id,
-                    is_primary=True,
-                )
-            )
-            await session.commit()
-
-        super_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": "security.super-admin@test.iitm.ac.in",
-                "password": "StrongPass_123!",
-                "role": "SUPER_ADMIN",
-            },
-        )
-        assert super_login.status_code == 200
-        super_headers = {"Authorization": f"Bearer {super_login.json()['access_token']}"}
-
-        approved_super_admin = await client.post(
-            f"/api/v1/admin/registrations/{pending_super_admin_id}/decision",
-            headers=super_headers,
-            json={"decision": "APPROVED"},
-        )
-        assert approved_super_admin.status_code == 200
-        assert approved_super_admin.json()["approval_status"] == "APPROVED"
-
-        created_super_admin = await client.post(
-            "/api/v1/admin/users",
-            headers=super_headers,
-            json={
-                "email": "super.created@test.iitm.ac.in",
-                "full_name": "Created Super Admin",
-                "role": "SUPER_ADMIN",
-                "approval_status": "APPROVED",
-                "password": "StrongPass_123!",
-            },
-        )
-        assert created_super_admin.status_code == 201
-        assert created_super_admin.json()["role"] == "SUPER_ADMIN"
-
-        promoted_user = await client.patch(
-            f"/api/v1/admin/users/{target_id}",
-            headers=super_headers,
-            json={"role": "SUPER_ADMIN"},
-        )
-        assert promoted_user.status_code == 200
-        assert promoted_user.json()["role"] == "SUPER_ADMIN"
-
-        denied_super_admin_update = await client.patch(
+        # A sole-role ADMIN account remains protected from modification
+        # or deletion by another ADMIN.
+        protected_admin_update = await client.patch(
             f"/api/v1/admin/users/{target_id}",
             headers=admin_headers,
             json={"full_name": "Unauthorized edit"},
         )
-        assert denied_super_admin_update.status_code == 403
+        assert protected_admin_update.status_code == 403
 
-        denied_super_admin_delete = await client.delete(
+        protected_admin_delete = await client.delete(
             f"/api/v1/admin/users/{target_id}",
             headers=admin_headers,
         )
-        assert denied_super_admin_delete.status_code == 403
+        assert protected_admin_delete.status_code == 403
 
+        # ADMIN can approve ordinary registrations.
         registrations = [
             (
                 "STUDENT",
@@ -667,6 +610,7 @@ async def test_only_super_admin_can_grant_or_manage_super_admin_role():
             ("RECRUITER", f"recruiter.{uuid.uuid4().hex[:8]}@company.example"),
             ("EXAMINER", f"examiner.{uuid.uuid4().hex[:8]}@study.iitm.ac.in"),
         ]
+
         for role, email in registrations:
             registration = await client.post(
                 "/api/v1/auth/register",
@@ -678,6 +622,7 @@ async def test_only_super_admin_can_grant_or_manage_super_admin_role():
                 },
             )
             assert registration.status_code == 201, registration.text
+
             decision = await client.post(
                 f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
                 headers=admin_headers,

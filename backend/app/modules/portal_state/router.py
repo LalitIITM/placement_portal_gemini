@@ -325,8 +325,6 @@ def _validate_snapshot_enums(key: str, entry: dict[str, Any]) -> None:
             "STUDENT",
             "RECRUITER",
             "EXAMINER",
-            "PROGRAM_COORDINATOR",
-            "TRAINING_COORDINATOR",
             "PLACEMENT_COORDINATOR",
             "ADMIN",
         },
@@ -887,10 +885,8 @@ async def get_portal_bootstrap_state(
     normalized_roll = student_roll.strip().upper() or "21F3001013"
     role = principal.active_role
     staff_roles = {
-        RoleName.PROGRAM_COORDINATOR,
         RoleName.PLACEMENT_COORDINATOR,
         RoleName.ADMIN,
-        RoleName.SUPER_ADMIN,
     }
     is_staff = role in staff_roles
     is_student = role == RoleName.STUDENT
@@ -1089,7 +1085,7 @@ async def get_portal_bootstrap_state(
     ):
         global_payload.pop(key, None)
 
-    administrative_roles = {RoleName.ADMIN, RoleName.SUPER_ADMIN}
+    administrative_roles = {RoleName.ADMIN}
     if is_student or is_recruiter or is_examiner:
         registrations = global_payload.get("registrations")
         if isinstance(registrations, list):
@@ -1130,7 +1126,7 @@ async def get_portal_bootstrap_state(
         else:
             global_payload.pop("registrations", None)
 
-    if role not in {RoleName.ADMIN, RoleName.EXAMINER}:
+    if role not in {RoleName.ADMIN, RoleName.PLACEMENT_COORDINATOR}:
         global_payload.pop("questionBank", None)
     if role not in administrative_roles:
         global_payload.pop("auditLogs", None)
@@ -1429,9 +1425,8 @@ async def sync_portal_state(
 
     # 1. Training stages (BRULE-09: max 2 attempts)
     if payload.trainingStages and principal.active_role in {
-        RoleName.PROGRAM_COORDINATOR,
+        RoleName.PLACEMENT_COORDINATOR,
         RoleName.ADMIN,
-        RoleName.SUPER_ADMIN,
     }:
         existing_stages = await _ensure_roll_stages(db, normalized_roll)
         stage_map = {s.stage_id: s for s in existing_stages}
@@ -1474,9 +1469,8 @@ async def sync_portal_state(
                 )
 
         elif principal.active_role in {
-            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         }:
             for sub in payload.activitySubmissions:
                 await db.merge(
@@ -1501,9 +1495,8 @@ async def sync_portal_state(
 
         if principal.active_role in {
             RoleName.STUDENT,
-            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         }:
             existing_profile = await db.get(StudentProfileRecord, normalized_roll)
 
@@ -1546,10 +1539,8 @@ async def sync_portal_state(
     # 4. Helpdesk Tickets
     if payload.helpdeskTickets:
         staff_roles = {
-            RoleName.PROGRAM_COORDINATOR,
             RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         }
 
         is_student = principal.active_role == RoleName.STUDENT
@@ -1649,22 +1640,18 @@ async def sync_portal_state(
     if payload.snapshot:
         role = principal.active_role
         snapshot_write_roles = {
-            "registrations": {RoleName.ADMIN, RoleName.SUPER_ADMIN},
-            "jobs": {RoleName.RECRUITER, RoleName.ADMIN, RoleName.SUPER_ADMIN},
+            "registrations": {RoleName.ADMIN},
+            "jobs": {RoleName.RECRUITER, RoleName.ADMIN},
             "questionBank": {RoleName.ADMIN, RoleName.PLACEMENT_COORDINATOR},
             "trainingStagesByRoll": {
-                RoleName.PROGRAM_COORDINATOR,
                 RoleName.PLACEMENT_COORDINATOR,
                 RoleName.ADMIN,
-                RoleName.SUPER_ADMIN,
             },
             "examinerSlots": {
-                RoleName.PROGRAM_COORDINATOR,
                 RoleName.PLACEMENT_COORDINATOR,
                 RoleName.ADMIN,
-                RoleName.SUPER_ADMIN,
             },
-            "auditLogs": {RoleName.ADMIN, RoleName.SUPER_ADMIN},
+            "auditLogs": {RoleName.ADMIN},
         }
         for key, allowed_roles in snapshot_write_roles.items():
             if key in payload.snapshot and role not in allowed_roles:
@@ -1677,7 +1664,6 @@ async def sync_portal_state(
         if document_keys.intersection(payload.snapshot) and role not in {
             RoleName.STUDENT,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         }:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -1747,7 +1733,6 @@ async def sync_portal_state(
                 RoleName.STUDENT,
                 RoleName.RECRUITER,
                 RoleName.ADMIN,
-                RoleName.SUPER_ADMIN,
             }
             if principal.active_role not in ats_roles:
                 raise HTTPException(
@@ -1851,7 +1836,6 @@ async def sync_portal_state(
 
                     if principal.active_role == RoleName.STUDENT or principal.active_role in {
                         RoleName.ADMIN,
-                        RoleName.SUPER_ADMIN,
                     }:
                         is_ready, verified_badges = await _get_student_readiness_context(db, student.id)
                         eligibility = evaluate_student_eligibility(
@@ -1912,7 +1896,7 @@ async def sync_portal_state(
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail="Students cannot change application status.",
                         )
-                elif principal.active_role in {RoleName.RECRUITER, RoleName.ADMIN, RoleName.SUPER_ADMIN}:
+                elif principal.active_role in {RoleName.RECRUITER, RoleName.ADMIN}:
                     try:
                         job_uuid = uuid.UUID(existing_app.job_id)
                     except ValueError:
@@ -1986,7 +1970,6 @@ async def sync_portal_state(
                 RoleName.STUDENT,
                 RoleName.RECRUITER,
                 RoleName.ADMIN,
-                RoleName.SUPER_ADMIN,
             }
             if principal.active_role not in ats_roles:
                 raise HTTPException(
@@ -2181,7 +2164,6 @@ async def sync_portal_state(
                 RoleName.STUDENT,
                 RoleName.RECRUITER,
                 RoleName.ADMIN,
-                RoleName.SUPER_ADMIN,
             }
             if principal.active_role not in ats_roles:
                 raise HTTPException(
@@ -2534,10 +2516,8 @@ async def sync_portal_state(
 
         # Only authorised staff may modify the shared examiner slot pool.
         staff_roles = {
-            RoleName.PROGRAM_COORDINATOR,
             RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         }
 
         existing_ex_slots = (
@@ -2794,9 +2774,8 @@ async def approve_examiner_slot(
     slot_id: str,
     principal: CurrentPrincipal = Depends(
         require_roles(
-            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         )
     ),
     db: AsyncSession = Depends(get_db),
@@ -2923,9 +2902,8 @@ async def bulk_allot_examiner_slots(
     request: BulkExaminerSlotRequest,
     principal: CurrentPrincipal = Depends(
         require_roles(
-            RoleName.PROGRAM_COORDINATOR,
+            RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
         )
     ),
     db: AsyncSession = Depends(get_db),
@@ -3237,10 +3215,8 @@ async def list_helpdesk_tickets(
         # Never trust a student-supplied email filter.
         stmt = stmt.where(HelpdeskTicketRecord.raised_by_email == principal.user.email)
     elif principal.active_role in {
-        RoleName.PROGRAM_COORDINATOR,
         RoleName.PLACEMENT_COORDINATOR,
         RoleName.ADMIN,
-        RoleName.SUPER_ADMIN,
     }:
         # Staff may optionally filter by the ticket creator.
         if student_email:
@@ -3286,10 +3262,8 @@ async def create_helpdesk_ticket(
 ) -> HelpdeskTicketDTO:
     if principal.active_role not in {
         RoleName.STUDENT,
-        RoleName.PROGRAM_COORDINATOR,
         RoleName.PLACEMENT_COORDINATOR,
         RoleName.ADMIN,
-        RoleName.SUPER_ADMIN,
     }:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

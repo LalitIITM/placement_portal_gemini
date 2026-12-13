@@ -1429,9 +1429,9 @@ export default function App() {
     },
     {
       id: "REG-106",
-      fullName: "Dr. Meera Nair (Training Coordinator)",
+      fullName: "Dr. Meera Nair (Placement Coordinator)",
       email: "coordinator@study.iitm.ac.in",
-      role: "TRAINING_COORDINATOR",
+      role: "PLACEMENT_COORDINATOR",
       orgOrDept: "IITM BS Career Readiness & Training Cell",
       status: "APPROVED",
       submittedAt: "2026-11-11 16:00 IST",
@@ -1784,7 +1784,7 @@ export default function App() {
     });
     appendAudit(
       user?.email || "coordinator@study.iitm.ac.in",
-      user?.role || "TRAINING_COORDINATOR",
+      user?.role || "PLACEMENT_COORDINATOR",
       "QUIZ_BANK_BULK_IMPORT",
       `${parsed.length} Qs loaded (${bulkQMode}) from ${sourceLabel}`,
       "SUCCESS",
@@ -2284,7 +2284,7 @@ export default function App() {
             ? "GOVERNANCE"
             : mappedRole === "RECRUITER"
               ? "RECRUITER_COMPANY"
-              : mappedRole === "TRAINING_COORDINATOR" ||
+              : mappedRole === "PLACEMENT_COORDINATOR" ||
                   mappedRole === "EXAMINER"
                 ? "TRAINING"
                 : "IDENTITY",
@@ -2298,10 +2298,12 @@ export default function App() {
     };
   }, []);
 
-  // Load real PostgreSQL user registrations when Placement Admin signs in with a valid JWT
+  // Load real PostgreSQL user registrations for Admin
   useEffect(() => {
     if (!authToken || user?.role !== "ADMIN") return;
+
     let cancelled = false;
+
     (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/api/v1/admin/registrations`, {
@@ -2312,10 +2314,10 @@ export default function App() {
         if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
         setRegistrations(
           rows
-            .filter(
-              (r: Record<string, string>) =>
-                fromBackendRole(r.role) !== "ADMIN",
-            )
+            .filter((r: Record<string, string>) => {
+              const role = fromBackendRole(r.role);
+              return role !== "ADMIN";
+            })
             .map((r: Record<string, unknown>) => ({
               id: String(r.user_id || ""),
               fullName: String(r.full_name || ""),
@@ -2613,7 +2615,7 @@ export default function App() {
         const role = user?.role;
         const isStudent = role === "STUDENT";
         const isAdmin = role === "ADMIN";
-        const isStaff = isAdmin || role === "TRAINING_COORDINATOR";
+        const isStaff = isAdmin || role === "PLACEMENT_COORDINATOR";
         const canSyncTraining = isStaff;
         const canSyncAts = isStudent || isAdmin || role === "RECRUITER";
         const snapshot: Record<string, unknown> = {};
@@ -3062,7 +3064,7 @@ export default function App() {
             ? "GOVERNANCE"
             : resolvedRole === "RECRUITER"
               ? "RECRUITER_COMPANY"
-              : resolvedRole === "TRAINING_COORDINATOR" ||
+              : resolvedRole === "PLACEMENT_COORDINATOR" ||
                   resolvedRole === "EXAMINER"
                 ? "TRAINING"
                 : "IDENTITY",
@@ -5268,7 +5270,7 @@ export default function App() {
     );
     appendAudit(
       user?.email || "coordinator@iitm.ac.in",
-      "TRAINING_COORDINATOR",
+      "PLACEMENT_COORDINATOR",
       `ACTIVITY_${decision}`,
       `Submission ${submissionId} marked ${decision}`,
       "SUCCESS",
@@ -5323,7 +5325,7 @@ export default function App() {
       });
       appendAudit(
         user?.email || "coordinator@iitm.ac.in",
-        "TRAINING_COORDINATOR",
+        "PLACEMENT_COORDINATOR",
         "TRAINING_STAGE_UPDATED",
         `${coordTargetRoll} • ${stage.id}: ${parsed}/${stage.maxMarks} (Attempt ${nextAttempt}/2)`,
         "SUCCESS",
@@ -5347,7 +5349,7 @@ export default function App() {
       });
       appendAudit(
         user?.email || "coordinator@iitm.ac.in",
-        "TRAINING_COORDINATOR",
+        "PLACEMENT_COORDINATOR",
         "AI_MOCK_OUTCOME_UPDATED",
         `${coordTargetRoll} • ${stage.id}: ${outcome} (Attempt ${nextAttempt}/2)`,
         "SUCCESS",
@@ -5546,7 +5548,7 @@ export default function App() {
 
       appendAudit(
         user?.email || "coordinator@iitm.ac.in",
-        "TRAINING_COORDINATOR",
+        "PLACEMENT_COORDINATOR",
         "BATCH_TRAINING_CSV_UPLOADED",
         `Applied ${appliedCount} stage updates across ${updatesByRoll.size} student(s) (${errors.length} rejected)`,
         appliedCount > 0 ? "SUCCESS" : "BLOCKED",
@@ -6017,7 +6019,7 @@ export default function App() {
             {user.role === "ADMIN" ? (
               <div className="flex items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-bold tracking-wide">
-                  SUPER ADMIN • FULL CRUD &amp; OVERSIGHT
+                  ADMIN • FULL CRUD &amp; OVERSIGHT
                 </span>
               </div>
             ) : (
@@ -6111,7 +6113,7 @@ export default function App() {
                 Open • {applications.length} Applied)
               </button>
             </>
-          ) : user.role === "TRAINING_COORDINATOR" ? (
+          ) : user.role === "PLACEMENT_COORDINATOR" ? (
             <>
               <button
                 onClick={() => setActiveTab("TRAINING")}

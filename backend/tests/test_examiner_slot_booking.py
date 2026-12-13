@@ -152,6 +152,7 @@ async def test_single_student_slot_locking():
             )
 
             snap["examinerSlots"] = filtered_slots
+            snap.pop("questionBank", None)
             payload["snapshot"] = snap
 
             put_res = await client.put(

@@ -390,11 +390,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
   if (
     ctx.questionBanksOnly &&
-    (user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN")
+    (user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN")
   ) {
     return (
       <div className="space-y-6">
-        {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") &&
+        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
           ctx.questionBanksOnly &&
           (() => {
             const totalSlots = effectiveOneOnOneSlots.length;
@@ -919,7 +919,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             );
           })()}
 
-        {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") && (
+        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") && (
           <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1063,7 +1063,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") &&
+        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
           (() => {
             const prog = computeTrainingAndActivityProgress();
             return (
@@ -1560,7 +1560,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {(user.role === "TRAINING_COORDINATOR" || user.role === "ADMIN") &&
+        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
           (() => {
             const bankBuckets: {
               code: string;

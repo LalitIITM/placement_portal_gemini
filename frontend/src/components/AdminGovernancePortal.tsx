@@ -164,7 +164,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     (r: RegistrationRequestRecord) => r.role === "EXAMINER",
   );
   const coordinatorRegs = registrations.filter(
-    (r: RegistrationRequestRecord) => r.role === "TRAINING_COORDINATOR",
+    (r: RegistrationRequestRecord) => r.role === "PLACEMENT_COORDINATOR",
   );
   const vivaReadyCount = evaluations.filter(
     (e: { isPlacementReady?: boolean }) => e.isPlacementReady,
@@ -323,7 +323,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() =>
-                handleAdminDownloadRosterCsv("TRAINING_COORDINATOR")
+                handleAdminDownloadRosterCsv("PLACEMENT_COORDINATOR")
               }
               className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-semibold transition"
             >
@@ -419,7 +419,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <option value="STUDENT">STUDENT</option>
             <option value="RECRUITER">RECRUITER</option>
             <option value="EXAMINER">EXAMINER</option>
-            <option value="TRAINING_COORDINATOR">TRAINING_COORDINATOR</option>
+            <option value="PLACEMENT_COORDINATOR">PLACEMENT_COORDINATOR</option>
           </select>
           <input
             type="text"
@@ -472,7 +472,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 "STUDENT",
                 "RECRUITER",
                 "EXAMINER",
-                "TRAINING_COORDINATOR",
+                "PLACEMENT_COORDINATOR",
               ] as const
             ).map((rf) => (
               <button
@@ -575,8 +575,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           <option value="STUDENT">STUDENT</option>
                           <option value="RECRUITER">RECRUITER</option>
                           <option value="EXAMINER">EXAMINER</option>
-                          <option value="TRAINING_COORDINATOR">
-                            TRAINING_COORDINATOR
+                          <option value="PLACEMENT_COORDINATOR">
+                            PLACEMENT_COORDINATOR
                           </option>
                         </select>
                       ) : (
@@ -1572,7 +1572,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       </div>
                     )}
 
-                    {r.role === "TRAINING_COORDINATOR" && (
+                    {r.role === "PLACEMENT_COORDINATOR" && (
                       <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
                         <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
                           2. Training Coordinator Full Profile &amp; Governance

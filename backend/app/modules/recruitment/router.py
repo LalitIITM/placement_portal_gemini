@@ -405,7 +405,7 @@ async def update_job_posting(
 async def delete_job_posting(
     job_id: uuid.UUID,
     request: Request,
-    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.SUPER_ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     job = (await db.execute(select(JobPosting).where(JobPosting.id == job_id))).scalar_one_or_none()

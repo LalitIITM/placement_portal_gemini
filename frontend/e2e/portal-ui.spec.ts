@@ -1,8 +1,7 @@
 import { test, expect, Page } from "@playwright/test";
 
 const BACKEND_URL = (
-  process.env.LIVE_BACKEND_URL ||
-  "http://127.0.0.1:8000"
+  process.env.LIVE_BACKEND_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
 interface RoleTestCase {
@@ -46,7 +45,7 @@ const DASHBOARD_ROLES: RoleTestCase[] = [
     testEmail: "placement.admin@iitm.ac.in",
   },
   {
-    roleCode: "PROGRAM_COORDINATOR",
+    roleCode: "PLACEMENT_COORDINATOR",
     labelPatterns: [
       /training_coordinator/i,
       /training coordinator/i,
@@ -55,7 +54,7 @@ const DASHBOARD_ROLES: RoleTestCase[] = [
       /coordinator/i,
     ],
     expectedNavKeywords: [
-      /training|courses|analytics|interviews|offers|drives|students|overview|dashboard/i,
+      /activity evidence|question banks|helpdesk|examiner|placement readiness/i,
     ],
     testEmail: "coordinator@study.iitm.ac.in",
   },
@@ -422,11 +421,15 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await trainingTab.click();
       await page.waitForTimeout(600);
     }
-    await expect(page.locator("body")).toContainText(/Active Bank:\s*(2[4-9]|[3-9]\d)\s*Qs/i);
+    await expect(page.locator("body")).toContainText(
+      /Active Bank:\s*(2[4-9]|[3-9]\d)\s*Qs/i,
+    );
     await expect(page.locator("body")).not.toContainText(/Pool:\s*20\s*Qs/i);
 
     // 2. Verify Coordinator Question Bank 4-pool counts, search, inline edit, delete & CSV download
-    const coordRole = DASHBOARD_ROLES.find((r) => r.roleCode === "PROGRAM_COORDINATOR")!;
+    const coordRole = DASHBOARD_ROLES.find(
+      (r) => r.roleCode === "PLACEMENT_COORDINATOR",
+    )!;
     await signInAsRole(page, coordRole);
     const coordTrainingTab = page
       .locator('aside button, nav button, [role="tab"], button')
@@ -437,14 +440,26 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await page.waitForTimeout(600);
     }
 
-    await expect(page.locator("body")).toContainText(/All 4 Banks \((9[6-9]|\d{3,})\)/i);
-    await expect(page.locator("body")).toContainText(/DS • Internship \((2[4-9]|[3-9]\d)\)/i);
-    await expect(page.locator("body")).toContainText(/DS • Full-Time \((2[4-9]|[3-9]\d)\)/i);
-    await expect(page.locator("body")).toContainText(/SD • Internship \((2[4-9]|[3-9]\d)\)/i);
-    await expect(page.locator("body")).toContainText(/SD • Full-Time \((2[4-9]|[3-9]\d)\)/i);
+    await expect(page.locator("body")).toContainText(
+      /All 4 Banks \((9[6-9]|\d{3,})\)/i,
+    );
+    await expect(page.locator("body")).toContainText(
+      /DS • Internship \((2[4-9]|[3-9]\d)\)/i,
+    );
+    await expect(page.locator("body")).toContainText(
+      /DS • Full-Time \((2[4-9]|[3-9]\d)\)/i,
+    );
+    await expect(page.locator("body")).toContainText(
+      /SD • Internship \((2[4-9]|[3-9]\d)\)/i,
+    );
+    await expect(page.locator("body")).toContainText(
+      /SD • Full-Time \((2[4-9]|[3-9]\d)\)/i,
+    );
 
     // Trigger CSV export in Coordinator portal and verify file download
-    const coordDownloadPromise = page.waitForEvent("download", { timeout: 10000 }).catch(() => null);
+    const coordDownloadPromise = page
+      .waitForEvent("download", { timeout: 10000 })
+      .catch(() => null);
     const downloadCsvBtn = page
       .getByRole("button", { name: /Download All \(\d+\) CSV/i })
       .first();
@@ -452,7 +467,9 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await downloadCsvBtn.click();
       const download = await coordDownloadPromise;
       if (download) {
-        expect(download.suggestedFilename()).toMatch(/iitm_question_bank_.*\.csv$/i);
+        expect(download.suggestedFilename()).toMatch(
+          /iitm_question_bank_.*\.csv$/i,
+        );
       }
     }
 
@@ -468,9 +485,14 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await page.waitForTimeout(700);
     }
 
-    await expect(page.locator("body")).toContainText(/Quiz Question Bank Database/i);
+    await expect(page.locator("body")).toContainText(
+      /Quiz Question Bank Database/i,
+    );
 
-    const createForm = page.locator("form").filter({ hasText: /DomainData ScienceSoftware/i }).first();
+    const createForm = page
+      .locator("form")
+      .filter({ hasText: /DomainData ScienceSoftware/i })
+      .first();
     await expect(createForm).toBeVisible();
     const testPrompt = `E2E CRUD Verification Prompt ${Date.now().toString(36)}`;
     const updatedPrompt = `${testPrompt} (Updated)`;
@@ -484,30 +506,48 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await createForm.getByRole("button", { name: /Add Question/i }).click();
 
       // Search & verify created question
-      const searchBox = page.getByPlaceholder("Search questions or options...").last();
+      const searchBox = page
+        .getByPlaceholder("Search questions or options...")
+        .last();
       await searchBox.fill(testPrompt);
       await expect(page.locator("body")).toContainText(testPrompt);
 
       // Update inline (scoped to the created question row)
-      const qRow = page.locator("div.rounded-xl").filter({ hasText: testPrompt }).last();
+      const qRow = page
+        .locator("div.rounded-xl")
+        .filter({ hasText: testPrompt })
+        .last();
       await qRow.getByRole("button", { name: /^Edit$/i }).click();
-      const editCard = page.locator("div.rounded-xl").filter({ hasText: /Editing /i }).last();
-      await editCard.locator(`input[value="${testPrompt}"]`).fill(updatedPrompt);
+      const editCard = page
+        .locator("div.rounded-xl")
+        .filter({ hasText: /Editing /i })
+        .last();
+      await editCard
+        .locator(`input[value="${testPrompt}"]`)
+        .fill(updatedPrompt);
       await editCard.getByRole("button", { name: /Save Changes/i }).click();
       await searchBox.fill(updatedPrompt);
       await expect(page.locator("body")).toContainText(updatedPrompt);
 
       // Delete cleanly so test state stays pristine
-      const updatedRow = page.locator("div.rounded-xl").filter({ hasText: updatedPrompt }).last();
+      const updatedRow = page
+        .locator("div.rounded-xl")
+        .filter({ hasText: updatedPrompt })
+        .last();
       await updatedRow.getByRole("button", { name: /^Delete$/i }).click();
       await expect(page.locator("body")).not.toContainText(updatedPrompt);
       await page.waitForLoadState("networkidle");
     } finally {
       // Guarantee cleanup even if an assertion failed mid-test
-      const searchBox = page.getByPlaceholder("Search questions or options...").last();
+      const searchBox = page
+        .getByPlaceholder("Search questions or options...")
+        .last();
       if (await searchBox.isVisible().catch(() => false)) {
         await searchBox.fill(testPrompt);
-        const leftoverRow = page.locator("div.rounded-xl").filter({ hasText: testPrompt }).last();
+        const leftoverRow = page
+          .locator("div.rounded-xl")
+          .filter({ hasText: testPrompt })
+          .last();
         if (await leftoverRow.isVisible().catch(() => false)) {
           const delBtn = leftoverRow.getByRole("button", { name: /^Delete$/i });
           if (await delBtn.isVisible().catch(() => false)) {

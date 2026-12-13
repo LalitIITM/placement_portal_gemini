@@ -476,11 +476,9 @@ async def get_admin_student_dossier(
     principal: CurrentPrincipal = Depends(
         require_roles(
             RoleName.ADMIN,
-            RoleName.SUPER_ADMIN,
             RoleName.RECRUITER,
             RoleName.EXAMINER,
             RoleName.PLACEMENT_COORDINATOR,
-            RoleName.PROGRAM_COORDINATOR,
         )
     ),
     db: AsyncSession = Depends(get_db),
@@ -520,22 +518,17 @@ async def get_admin_student_dossier(
     if user is None and ref_clean and "@" not in ref_clean:
         requested_roll = ref_clean.upper()
         student = (
-            await db.execute(
-                select(Student).where(sql_func.upper(Student.roll_number) == requested_roll)
-            )
+            await db.execute(select(Student).where(sql_func.upper(Student.roll_number) == requested_roll))
         ).scalar_one_or_none()
         if student is not None:
             user = await db.get(User, student.user_id)
 
-    student_stmt = (
-        select(Student)
-        .options(
-            selectinload(Student.profile),
-            selectinload(Student.skills),
-            selectinload(Student.projects),
-            selectinload(Student.experiences),
-            selectinload(Student.resumes),
-        )
+    student_stmt = select(Student).options(
+        selectinload(Student.profile),
+        selectinload(Student.skills),
+        selectinload(Student.projects),
+        selectinload(Student.experiences),
+        selectinload(Student.resumes),
     )
     if user:
         student_stmt = student_stmt.where(Student.user_id == user.id)
@@ -558,14 +551,10 @@ async def get_admin_student_dossier(
             sql_func.lower(StudentProfileRecord.iitm_email) == resolved_email.lower()
         )
     elif inferred_roll:
-        profile_stmt = profile_stmt.where(
-            sql_func.upper(StudentProfileRecord.student_roll) == inferred_roll
-        )
+        profile_stmt = profile_stmt.where(sql_func.upper(StudentProfileRecord.student_roll) == inferred_roll)
     else:
         profile_stmt = None
-    prof_rec = (
-        (await db.execute(profile_stmt)).scalar_one_or_none() if profile_stmt is not None else None
-    )
+    prof_rec = (await db.execute(profile_stmt)).scalar_one_or_none() if profile_stmt is not None else None
 
     if student is None and prof_rec is None:
         raise HTTPException(status_code=404, detail="Student dossier not found")
@@ -599,8 +588,7 @@ async def get_admin_student_dossier(
                 select(OneOnOneSlotRecordModel.id)
                 .where(
                     sql_func.lower(OneOnOneSlotRecordModel.instructor_email) == examiner_email,
-                    sql_func.lower(OneOnOneSlotRecordModel.student_email)
-                    == resolved_email.strip().lower(),
+                    sql_func.lower(OneOnOneSlotRecordModel.student_email) == resolved_email.strip().lower(),
                 )
                 .limit(1)
             )

@@ -1378,7 +1378,7 @@ async def test_activity_submission_identity_and_review_protection() -> None:
             json={
                 "email": "activity.coordinator@iitm.ac.in",
                 "full_name": "Activity Coordinator",
-                "role": "PROGRAM_COORDINATOR",
+                "role": "PLACEMENT_COORDINATOR",
                 "approval_status": "APPROVED",
                 "password": "123456",
             },
@@ -1403,7 +1403,7 @@ async def test_activity_submission_identity_and_review_protection() -> None:
             json={
                 "email": "activity.coordinator@iitm.ac.in",
                 "password": "123456",
-                "role": "PROGRAM_COORDINATOR",
+                "role": "PLACEMENT_COORDINATOR",
             },
         )
         assert coordinator_login.status_code == 200
@@ -1797,7 +1797,7 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
             json={
                 "email": coordinator_email,
                 "full_name": "Helpdesk Coordinator",
-                "role": "PROGRAM_COORDINATOR",
+                "role": "PLACEMENT_COORDINATOR",
                 "approval_status": "APPROVED",
                 "password": "123456",
             },
@@ -1822,7 +1822,7 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
             json={
                 "email": coordinator_email,
                 "password": "123456",
-                "role": "PROGRAM_COORDINATOR",
+                "role": "PLACEMENT_COORDINATOR",
             },
         )
         assert coordinator_login.status_code == 200
@@ -1901,7 +1901,7 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
             assert ticket.escalation_count == 1
             assert len(ticket.comments) == 1
             assert ticket.comments[0]["author"] == "Helpdesk Coordinator"
-            assert ticket.comments[0]["role"] == "PROGRAM_COORDINATOR"
+            assert ticket.comments[0]["role"] == "PLACEMENT_COORDINATOR"
             assert ticket.comments[0]["text"] == "We are investigating your issue."
 
 
@@ -1915,7 +1915,7 @@ async def test_helpdesk_ticket_visibility_by_role() -> None:
         users = [
             ("21f3001021@ds.study.iitm.ac.in", "Visibility Student One", "STUDENT"),
             ("21f3001022@ds.study.iitm.ac.in", "Visibility Student Two", "STUDENT"),
-            ("visibility.coordinator@iitm.ac.in", "Visibility Coordinator", "PROGRAM_COORDINATOR"),
+            ("visibility.coordinator@iitm.ac.in", "Visibility Coordinator", "PLACEMENT_COORDINATOR"),
         ]
 
         for email, name, role in users:
@@ -1947,7 +1947,7 @@ async def test_helpdesk_ticket_visibility_by_role() -> None:
         student2_headers = await login(student2_email, "STUDENT")
         coordinator_headers = await login(
             "visibility.coordinator@iitm.ac.in",
-            "PROGRAM_COORDINATOR",
+            "PLACEMENT_COORDINATOR",
         )
 
         # Each student creates one ticket.
@@ -2429,8 +2429,8 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
 
         data_a = response_a.json()["snapshot"]
         data_b = response_b.json()["snapshot"]
-        assert data_a["questionBank"] == [{"id": "EXAMINER-QUESTION"}]
-        assert data_b["questionBank"] == [{"id": "EXAMINER-QUESTION"}]
+        assert "questionBank" not in data_a
+        assert "questionBank" not in data_b
         assert [row["email"] for row in data_a["registrations"]] == ["21f3001041@ds.study.iitm.ac.in"]
         assert [row["email"] for row in data_b["registrations"]] == ["21f3001042@ds.study.iitm.ac.in"]
 
@@ -3318,7 +3318,7 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
         arbitrary_snapshot_field = await client.put(
             "/api/v1/portal-state/sync",
             headers=admin_headers,
-            json={"snapshot": {"internalAuthorizationData": {"role": "SUPER_ADMIN"}}},
+            json={"snapshot": {"internalAuthorizationData": {"role": "ADMIN"}}},
         )
         assert arbitrary_snapshot_field.status_code == 400
 
