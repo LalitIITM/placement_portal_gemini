@@ -431,10 +431,14 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       (r) => r.roleCode === "PLACEMENT_COORDINATOR",
     )!;
     await signInAsRole(page, coordRole);
-    const coordTrainingTab = page
-      .locator('aside button, nav button, [role="tab"], button')
-      .filter({ hasText: /question banks/i })
-      .first();
+    const coordTrainingTab = page.getByRole("button", {
+      name: /training\s*&\s*operations/i,
+    });
+    await expect(coordTrainingTab).toBeVisible();
+    await coordTrainingTab.click();
+    await expect(page.locator("body")).toContainText(
+      /All 4 Banks \((9[6-9]|\d{3,})\)/i,
+    );
     if (await coordTrainingTab.isVisible().catch(() => false)) {
       await coordTrainingTab.click();
       await page.waitForTimeout(600);
@@ -476,14 +480,20 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     // 3. Verify Admin Governance Question Bank CRUD (Create -> Read -> Update -> Delete) + CSV download
     const adminRole = DASHBOARD_ROLES.find((r) => r.roleCode === "ADMIN")!;
     await signInAsRole(page, adminRole);
-    const govTab = page
-      .locator('aside button, nav button, [role="tab"], button')
-      .filter({ hasText: /question banks/i })
-      .first();
-    if (await govTab.isVisible().catch(() => false)) {
-      await govTab.click();
-      await page.waitForTimeout(700);
-    }
+    const govTab = page.getByRole("button", {
+      name: /training\s*&\s*operations/i,
+    });
+
+    await expect(govTab).toBeVisible();
+    await govTab.click();
+
+    await expect(page.locator("body")).toContainText(
+      /Quiz Question Bank Database/i,
+    );
+
+    await expect(page.locator("body")).toContainText(
+      /Quiz Question Bank Database/i,
+    );
 
     await expect(page.locator("body")).toContainText(
       /Quiz Question Bank Database/i,

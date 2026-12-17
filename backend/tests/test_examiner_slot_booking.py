@@ -23,6 +23,74 @@ async def setup_db():
     yield
 
 
+async def register_approved_student(
+    client: AsyncClient,
+    admin_headers: dict[str, str],
+    *,
+    email: str,
+    full_name: str,
+    roll_number: str,
+) -> dict[str, str]:
+    """Create a Student through the real signup and approval workflow."""
+    registration = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "full_name": full_name,
+            "role": "STUDENT",
+            "password": "TestPassword123!",
+            "organization_or_dept": "IITM BS DS",
+            "student_profile": {
+                "roll_number": roll_number,
+                "program": "BS_DATA_SCIENCE",
+                "current_level": "DIPLOMA",
+                "degree_type": "STANDALONE",
+                "cgpa": "7.50",
+                "active_backlogs": 0,
+                "gender": "Not specified",
+                "personal_email": email,
+                "mobile_number": "9876543210",
+                "state": "Tamil Nadu",
+                "category": "GENERAL",
+                "is_working_professional": False,
+                "applying_track": "INTERNSHIP",
+                "target_domain": "DATA_SCIENCE",
+            },
+        },
+    )
+    assert registration.status_code == 201, registration.text
+
+    approval = await client.post(
+        f"/api/v1/admin/registrations/{registration.json()['user_id']}/decision",
+        headers=admin_headers,
+        json={"decision": "APPROVED"},
+    )
+    assert approval.status_code == 200, approval.text
+
+    login = await client.post(
+        "/api/v1/auth/sso-login",
+        json={
+            "email": email,
+            "password": "TestPassword123!",
+            "role": "STUDENT",
+        },
+    )
+    assert login.status_code == 200, login.text
+
+    student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # GET /me is intentionally read-only: it verifies the Student record
+    # created by the explicit signup workflow above.
+    workspace = await client.get(
+        "/api/v1/students/me",
+        headers=student_headers,
+    )
+    assert workspace.status_code == 200, workspace.text
+    assert workspace.json().get("roll_number") == roll_number
+
+    return student_headers
+
+
 @pytest.mark.asyncio
 async def test_single_student_slot_locking():
     transport = ASGITransport(app=app)
@@ -32,6 +100,8 @@ async def test_single_student_slot_locking():
 
     student_a_email = f"slotlock.a.{suffix}@ds.study.iitm.ac.in"
     student_b_email = f"slotlock.b.{suffix}@ds.study.iitm.ac.in"
+    student_a_roll = f"SLA{suffix.upper()}"
+    student_b_roll = f"SLB{suffix.upper()}"
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # Unauthenticated booking must be rejected
@@ -88,24 +158,21 @@ async def test_single_student_slot_locking():
         examiner_a_headers = await register_examiner(examiner_a_email, "Slot Lock Examiner A")
         examiner_b_headers = await register_examiner(examiner_b_email, "Slot Lock Examiner B")
 
-        # Create two test students
-        for email, name in [
-            (student_a_email, "Student A"),
-            (student_b_email, "Student B"),
-        ]:
-            create_res = await client.post(
-                "/api/v1/admin/users",
-                headers=admin_headers,
-                json={
-                    "email": email,
-                    "full_name": name,
-                    "role": "STUDENT",
-                    "organization_or_dept": "IITM BS DS",
-                    "approval_status": "APPROVED",
-                    "password": "TestPassword123!",
-                },
-            )
-            assert create_res.status_code in (200, 201)
+        # Create canonical Student records through explicit signup.
+        headers_a = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_a_email,
+            full_name="Student A",
+            roll_number=student_a_roll,
+        )
+        headers_b = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_b_email,
+            full_name="Student B",
+            roll_number=student_b_roll,
+        )
 
         # ADMIN cannot book a student slot
         admin_book = await client.post(
@@ -118,7 +185,7 @@ async def test_single_student_slot_locking():
         try:
             # Seed an OPEN slot via ADMIN sync
             sync_res = await client.get(
-                "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
+                f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=admin_headers,
             )
             assert sync_res.status_code == 200
@@ -163,22 +230,14 @@ async def test_single_student_slot_locking():
             assert put_res.status_code == 200, put_res.text
 
             check_res = await client.get(
-                "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
+                f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=admin_headers,
             )
             assert check_res.status_code == 200
 
-            # Login as Student A
-            login_a = await client.post(
-                "/api/v1/auth/sso-login",
-                json={"email": student_a_email, "password": "TestPassword123!", "role": "STUDENT"},
-            )
-            assert login_a.status_code == 200
-            headers_a = {"Authorization": f"Bearer {login_a.json()['access_token']}"}
-
             # Student must not be able to modify the shared examiner slot pool.
             student_state = await client.get(
-                "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
+                f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=headers_a,
             )
             assert student_state.status_code == 200
@@ -211,7 +270,7 @@ async def test_single_student_slot_locking():
 
             # Verify the authoritative slot pool remains unchanged.
             admin_check = await client.get(
-                "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
+                f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=admin_headers,
             )
             assert admin_check.status_code == 200
@@ -221,14 +280,6 @@ async def test_single_student_slot_locking():
 
             assert test_slot_id in admin_slot_ids
             assert forged_slot_id not in admin_slot_ids
-
-            # Login as Student B
-            login_b = await client.post(
-                "/api/v1/auth/sso-login",
-                json={"email": student_b_email, "password": "TestPassword123!", "role": "STUDENT"},
-            )
-            assert login_b.status_code == 200
-            headers_b = {"Authorization": f"Bearer {login_b.json()['access_token']}"}
 
             # Student B cannot book the same slot
             # Student B books a different slot.
@@ -336,7 +387,7 @@ async def test_single_student_slot_locking():
         finally:
             # Cleanup test slot using ADMIN
             verify_res = await client.get(
-                "/api/v1/portal-state/bootstrap?student_roll=21F3001013",
+                f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=admin_headers,
             )
             if verify_res.status_code == 200:
@@ -381,6 +432,8 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
 
     student_a_email = f"bulk.a.{suffix}@ds.study.iitm.ac.in"
     student_b_email = f"bulk.b.{suffix}@ds.study.iitm.ac.in"
+    student_a_roll = f"BKA{suffix.upper()}"
+    student_b_roll = f"BKB{suffix.upper()}"
     examiner_email = f"bulk.examiner.{suffix}@test.iitm.ac.in"
 
     created_slot_ids = []
@@ -403,7 +456,7 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
                 "/api/v1/portal-state/sync",
                 headers=admin_headers,
                 json={
-                    "studentRoll": student_a_email.split("@", 1)[0].upper(),
+                    "studentRoll": student_a_roll,
                     "snapshot": {"examinerSlots": []},
                 },
             )
@@ -429,44 +482,21 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
             )
             assert approval.status_code == 200, approval.text
 
-            # Create two approved students
-            for email, name in [
-                (student_a_email, "Bulk Student A"),
-                (student_b_email, "Bulk Student B"),
-            ]:
-                create_res = await client.post(
-                    "/api/v1/admin/users",
-                    headers=admin_headers,
-                    json={
-                        "email": email,
-                        "full_name": name,
-                        "role": "STUDENT",
-                        "organization_or_dept": "IITM BS DS",
-                        "approval_status": "APPROVED",
-                        "password": "TestPassword123!",
-                    },
-                )
-                assert create_res.status_code in (200, 201), create_res.text
-
-                student_login = await client.post(
-                    "/api/v1/auth/sso-login",
-                    json={
-                        "email": email,
-                        "password": "TestPassword123!",
-                        "role": "STUDENT",
-                    },
-                )
-                assert student_login.status_code == 200, student_login.text
-
-                student_headers = {"Authorization": (f"Bearer {student_login.json()['access_token']}")}
-
-                # Creates the Student record through the normal student API
-                workspace = await client.get(
-                    "/api/v1/students/me",
-                    headers=student_headers,
-                )
-                assert workspace.status_code == 200, workspace.text
-                assert workspace.json().get("roll_number")
+            # Create both canonical Student records through explicit signup.
+            await register_approved_student(
+                client,
+                admin_headers,
+                email=student_a_email,
+                full_name="Bulk Student A",
+                roll_number=student_a_roll,
+            )
+            await register_approved_student(
+                client,
+                admin_headers,
+                email=student_b_email,
+                full_name="Bulk Student B",
+                roll_number=student_b_roll,
+            )
 
             # Submit both direct allotments in one batch
             allotment = await client.post(
@@ -535,6 +565,8 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
 
     student_a_email = f"bulksec.a.{suffix}@ds.study.iitm.ac.in"
     student_b_email = f"bulksec.b.{suffix}@ds.study.iitm.ac.in"
+    student_a_roll = f"BSA{suffix.upper()}"
+    student_b_roll = f"BSB{suffix.upper()}"
     examiner_email = f"bulksec.examiner.{suffix}@test.iitm.ac.in"
     pending_examiner_email = f"bulksec.pending.{suffix}@test.iitm.ac.in"
     unknown_student_email = f"bulksec.unknown.{suffix}@ds.study.iitm.ac.in"
@@ -559,7 +591,7 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
                 "/api/v1/portal-state/sync",
                 headers=admin_headers,
                 json={
-                    "studentRoll": student_a_email.split("@", 1)[0].upper(),
+                    "studentRoll": student_a_roll,
                     "snapshot": {"examinerSlots": []},
                 },
             )
@@ -598,41 +630,21 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
             )
             assert pending_registration.status_code == 201, pending_registration.text
 
-            # Create approved students and initialise their Student records.
-            for email, name in [
-                (student_a_email, "Bulk Security Student A"),
-                (student_b_email, "Bulk Security Student B"),
-            ]:
-                create_res = await client.post(
-                    "/api/v1/admin/users",
-                    headers=admin_headers,
-                    json={
-                        "email": email,
-                        "full_name": name,
-                        "role": "STUDENT",
-                        "organization_or_dept": "IITM BS DS",
-                        "approval_status": "APPROVED",
-                        "password": "TestPassword123!",
-                    },
-                )
-                assert create_res.status_code in (200, 201), create_res.text
-
-                student_login = await client.post(
-                    "/api/v1/auth/sso-login",
-                    json={
-                        "email": email,
-                        "password": "TestPassword123!",
-                        "role": "STUDENT",
-                    },
-                )
-                assert student_login.status_code == 200, student_login.text
-
-                student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
-                workspace = await client.get(
-                    "/api/v1/students/me",
-                    headers=student_headers,
-                )
-                assert workspace.status_code == 200, workspace.text
+            # Create both canonical Student records through explicit signup.
+            await register_approved_student(
+                client,
+                admin_headers,
+                email=student_a_email,
+                full_name="Bulk Security Student A",
+                roll_number=student_a_roll,
+            )
+            await register_approved_student(
+                client,
+                admin_headers,
+                email=student_b_email,
+                full_name="Bulk Security Student B",
+                roll_number=student_b_roll,
+            )
 
             base_slot = {
                 "student_email": student_a_email,

@@ -297,42 +297,56 @@ test.describe
     request,
   }) => {
     // Self-provision test student in clean CI environments (keeps production seed clean)
-    await request.post(`${BACKEND_URL}/api/v1/auth/register`, {
-      data: {
-        email: studentEmail,
-        password: PASSWORD,
-        full_name: `CI Test Student ${runId}`,
-        role: "STUDENT",
-      },
-    });
-    const regsRes = await request.get(
-      `${BACKEND_URL}/api/v1/admin/registrations`,
+    // Self-provision a canonical Student through complete registration.
+    const studentRegistration = await request.post(
+      `${BACKEND_URL}/api/v1/auth/register`,
       {
-        headers: authHeaders(adminToken),
+        data: {
+          email: studentEmail,
+          password: PASSWORD,
+          full_name: `CI Test Student ${runId}`,
+          role: "STUDENT",
+          organization_or_dept: "IITM BS Data Science",
+          student_profile: {
+            rollNumber: `26F${runId}`,
+            program: "BS_DATA_SCIENCE",
+            currentLevel: "BSC",
+            degreeType: "STANDALONE",
+            cgpa: "8.40",
+            activeBacklogs: 0,
+            gender: "Prefer not to say",
+            personalEmail: `personal.${runId.toLowerCase()}@example.com`,
+            mobileNumber: "9876543210",
+            state: "Tamil Nadu",
+            category: "GENERAL",
+            isWorkingProfessional: false,
+            applyingTrack: "FULL_TIME",
+            targetDomain: "DATA_SCIENCE",
+          },
+        },
       },
     );
-    if (regsRes.ok()) {
-      const regs = await regsRes.json();
-      if (Array.isArray(regs)) {
-        for (const r of regs) {
-          if (
-            String(r.email || "").toLowerCase() === studentEmail.toLowerCase()
-          ) {
-            const uid = r.user_id || r.id;
-            await request.post(
-              `${BACKEND_URL}/api/v1/admin/registrations/${uid}/decision`,
-              {
-                headers: authHeaders(adminToken),
-                data: {
-                  decision: "APPROVED",
-                  remarks: "CI E2E self-provision",
-                },
-              },
-            );
-          }
-        }
-      }
-    }
+
+    const registrationText = await studentRegistration.text();
+    expect(studentRegistration.status(), registrationText).toBe(201);
+
+    const registeredStudent = JSON.parse(registrationText);
+    expect(registeredStudent.user_id).toBeTruthy();
+
+    // Approve the newly registered student.
+    const studentApproval = await request.post(
+      `${BACKEND_URL}/api/v1/admin/registrations/${registeredStudent.user_id}/decision`,
+      {
+        headers: authHeaders(adminToken),
+        data: {
+          decision: "APPROVED",
+          remarks: "CI E2E self-provision",
+        },
+      },
+    );
+
+    const approvalText = await studentApproval.text();
+    expect(studentApproval.status(), approvalText).toBe(200);
 
     const stuLogin = await apiLogin(request, studentEmail, "STUDENT");
     expect(stuLogin.ok(), await stuLogin.text()).toBeTruthy();
