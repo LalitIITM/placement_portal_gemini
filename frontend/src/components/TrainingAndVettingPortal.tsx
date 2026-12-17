@@ -37,6 +37,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     data: any | null;
   } | null>(null);
   const [coordinatorStudentSearch, setCoordinatorStudentSearch] = useState("");
+  const [coordinatorExaminerSearch, setCoordinatorExaminerSearch] =
+    useState("");
+  const [coordinatorExaminerProfile, setCoordinatorExaminerProfile] = useState<
+    any | null
+  >(null);
   const toDriveEmbedUrl = (rawUrl: string) => {
     const m = rawUrl.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
     if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
@@ -297,6 +302,28 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const approvedStudents = registrations.filter(
     (r: any) => r.role === "STUDENT" && r.status === "APPROVED",
   );
+  const coordinatorExaminers = approvedExaminers.filter((reg: any) => {
+    const query = coordinatorExaminerSearch.trim().toLowerCase();
+    if (!query) return true;
+
+    const profile = reg.examinerProfileDetails || {};
+    return [
+      reg.fullName,
+      reg.email,
+      reg.id,
+      reg.orgOrDept,
+      profile.category,
+      profile.organization,
+      profile.designation,
+      profile.evaluationDomain,
+      profile.specializations,
+      profile.preferredTimeWindow,
+    ].some((value) =>
+      String(value || "")
+        .toLowerCase()
+        .includes(query),
+    );
+  });
 
   const handleStudentPickSingleSlot = async (slotId: string) => {
     if (bookingSlotId) return;
@@ -719,6 +746,302 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </div>
                   </form>
                 </div>
+
+                {user.role === "PLACEMENT_COORDINATOR" && (
+                  <section className="p-4 rounded-xl bg-slate-950 border border-indigo-500/30 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <UserCheck className="w-4 h-4 text-indigo-400" />
+                          Approved Examiners Directory
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Review examiner expertise, domain coverage, contact
+                          details and declared viva capacity before creating
+                          manual 1-on-1 slots.
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
+                        {coordinatorExaminers.length} Approved Examiners
+                      </span>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={coordinatorExaminerSearch}
+                      onChange={(e) =>
+                        setCoordinatorExaminerSearch(e.target.value)
+                      }
+                      placeholder="Search examiner, organization, domain or specialization..."
+                      className="w-full md:w-[28rem] px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder:text-slate-500"
+                    />
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                            <th className="py-2.5 pr-3">Examiner</th>
+                            <th className="py-2.5 pr-3">
+                              Organization / Designation
+                            </th>
+                            <th className="py-2.5 pr-3">Evaluation Domain</th>
+                            <th className="py-2.5 pr-3">Viva Capacity</th>
+                            <th className="py-2.5 text-right">Profile</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70 text-xs">
+                          {coordinatorExaminers.map((reg: any) => {
+                            const profile = reg.examinerProfileDetails || {};
+                            return (
+                              <tr
+                                key={reg.id}
+                                className="hover:bg-slate-900/70"
+                              >
+                                <td className="py-3 pr-3">
+                                  <div className="font-semibold text-white">
+                                    {reg.fullName || "Name unavailable"}
+                                  </div>
+                                  <div className="text-[11px] text-slate-400 mt-0.5">
+                                    {reg.email}
+                                  </div>
+                                  <div className="text-[10px] text-emerald-300 mt-1">
+                                    APPROVED
+                                  </div>
+                                </td>
+                                <td className="py-3 pr-3 text-slate-300">
+                                  <div>
+                                    {profile.organization ||
+                                      reg.orgOrDept ||
+                                      "Not provided"}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 mt-0.5">
+                                    {profile.designation ||
+                                      "Designation not provided"}
+                                  </div>
+                                </td>
+                                <td className="py-3 pr-3 text-slate-300">
+                                  <div>
+                                    {String(
+                                      profile.evaluationDomain ||
+                                        "Not specified",
+                                    ).replace(/_/g, " ")}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 mt-0.5">
+                                    {profile.specializations ||
+                                      "No specializations listed"}
+                                  </div>
+                                </td>
+                                <td className="py-3 pr-3 text-slate-300">
+                                  <div>
+                                    {profile.weeklyVivaCapacity ??
+                                      "Not specified"}{" "}
+                                    / week
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 mt-0.5">
+                                    {profile.preferredTimeWindow ||
+                                      "Time preference not provided"}
+                                  </div>
+                                </td>
+                                <td className="py-3 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCoordinatorExaminerProfile(reg)
+                                    }
+                                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold"
+                                  >
+                                    View Profile
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {coordinatorExaminers.length === 0 && (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="py-7 text-center text-slate-500"
+                              >
+                                No approved examiner profiles match this search.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+
+                {coordinatorExaminerProfile &&
+                  user.role === "PLACEMENT_COORDINATOR" &&
+                  (() => {
+                    const reg = coordinatorExaminerProfile;
+                    const profile = reg.examinerProfileDetails || {};
+                    const safeUrl = (value: unknown) =>
+                      typeof value === "string" && /^https?:\/\//i.test(value)
+                        ? value
+                        : null;
+                    const profileLinks = [
+                      {
+                        label: "LinkedIn Profile",
+                        url: safeUrl(profile.linkedinUrl),
+                      },
+                      {
+                        label: "Portfolio / Scholar Profile",
+                        url: safeUrl(profile.portfolioOrScholarUrl),
+                      },
+                      {
+                        label: "CV / Resume",
+                        url: safeUrl(profile.cvDriveUrl),
+                      },
+                    ].filter((item) => item.url);
+                    const category = String(
+                      profile.category || "Not provided",
+                    ).replace(/_/g, " ");
+                    const domain = String(
+                      profile.evaluationDomain || "Not provided",
+                    ).replace(/_/g, " ");
+
+                    return (
+                      <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-3 sm:p-6">
+                        <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl">
+                          <div className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 p-4 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-white">
+                                {reg.fullName} — Examiner Profile
+                              </h3>
+                              <p className="text-xs text-slate-400 mt-1">
+                                {reg.email} • User ID: {reg.id}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCoordinatorExaminerProfile(null)
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs shrink-0"
+                            >
+                              Close ✕
+                            </button>
+                          </div>
+
+                          <div className="p-5 space-y-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold">
+                                APPROVED EXAMINER
+                              </span>
+                              <span className="px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold">
+                                {category}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                              {[
+                                [
+                                  "Organization",
+                                  profile.organization || reg.orgOrDept,
+                                ],
+                                ["Designation", profile.designation],
+                                ["Mobile Number", profile.mobileNumber],
+                                [
+                                  "Years of Experience",
+                                  profile.yearsExperience,
+                                ],
+                                ["Evaluation Domain", domain],
+                                ["Specializations", profile.specializations],
+                                [
+                                  "Weekly Viva Capacity",
+                                  profile.weeklyVivaCapacity,
+                                ],
+                                [
+                                  "Preferred Time Window",
+                                  profile.preferredTimeWindow,
+                                ],
+                                [
+                                  "Conflict of Interest Declaration",
+                                  profile.coiAccepted === true
+                                    ? "Accepted"
+                                    : profile.coiAccepted === false
+                                      ? "Not accepted"
+                                      : "Not recorded",
+                                ],
+                              ].map(([label, value]) => (
+                                <div
+                                  key={String(label)}
+                                  className="p-3 rounded-lg bg-slate-900 border border-slate-800"
+                                >
+                                  <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                                    {label}
+                                  </div>
+                                  <div className="text-slate-200 mt-1 whitespace-pre-wrap">
+                                    {value === null ||
+                                    value === undefined ||
+                                    value === ""
+                                      ? "Not provided"
+                                      : String(value)}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="space-y-2">
+                              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+                                Professional Links
+                              </h4>
+                              {profileLinks.length > 0 ? (
+                                <div className="flex flex-wrap gap-2">
+                                  {profileLinks.map((item) => (
+                                    <a
+                                      key={item.label}
+                                      href={item.url || undefined}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="px-3 py-2 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-semibold hover:bg-sky-500/20"
+                                    >
+                                      {item.label} ↗
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-slate-500">
+                                  No professional links supplied.
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-800 pt-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setManualSlotInstructor(reg.fullName || "");
+                                  setExPoolInstructor(reg.fullName || "");
+                                  setCoordinatorExaminerProfile(null);
+                                }}
+                                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                              >
+                                Use for Manual Slot
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCoordinatorExaminerProfile(null)
+                                }
+                                className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                              >
+                                Close
+                              </button>
+                            </div>
+                            <p className="text-[10px] text-slate-500">
+                              Declared capacity and preferred time are
+                              onboarding details, not live availability. Confirm
+                              the examiner's current availability before
+                              publishing a slot.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                 {/* Examiner Availability Pool & Student Single-Slot Allotment */}
                 <div className="p-4 rounded-xl bg-slate-950 border border-indigo-500/30 space-y-3 text-xs">

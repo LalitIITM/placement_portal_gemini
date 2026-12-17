@@ -2488,7 +2488,8 @@ export default function App() {
         if (
           Array.isArray(snap.registrations) &&
           snap.registrations.length > 0 &&
-          user?.role !== "ADMIN"
+          user?.role !== "ADMIN" &&
+          user?.role !== "PLACEMENT_COORDINATOR"
         ) {
           setRegistrations(
             snap.registrations.filter(

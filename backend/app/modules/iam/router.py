@@ -600,10 +600,13 @@ async def list_registrations(
         assigned_roles = [getattr(ur.role.name, "value", ur.role.name) for ur in u.user_roles]
 
         if principal.active_role == RoleName.PLACEMENT_COORDINATOR:
-            # Coordinators can view Student registrations only.
-            if RoleName.STUDENT.value not in assigned_roles:
+            # Coordinators can view Students and approved Examiners.
+            if RoleName.STUDENT.value in assigned_roles:
+                primary_role = RoleName.STUDENT.value
+            elif RoleName.EXAMINER.value in assigned_roles and u.approval_status == "APPROVED":
+                primary_role = RoleName.EXAMINER.value
+            else:
                 continue
-            primary_role = RoleName.STUDENT.value
         else:
             # Preserve existing Admin behaviour.
             primary_role = u.user_roles[0].role.name if u.user_roles else RoleName.STUDENT
