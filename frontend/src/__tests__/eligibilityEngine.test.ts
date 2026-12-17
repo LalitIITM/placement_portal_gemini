@@ -1,18 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateDriveEligibility, type EligibilityContext } from "../utils/eligibilityEngine.js";
+import {
+  evaluateDriveEligibility,
+  type EligibilityContext,
+} from "../utils/eligibilityEngine.js";
 import { INITIAL_JOBS, INITIAL_TRACKS } from "../data/seedCatalog.js";
 import type { JobDriveItem } from "../types/portal.js";
 
-const razorpayJob: JobDriveItem = INITIAL_JOBS.find((j) => j.id === "job-razorpay-ft")!;
-const flipkartInternJob: JobDriveItem = INITIAL_JOBS.find((j) => j.id === "job-flipkart-intern")!;
+const razorpayJob: JobDriveItem = INITIAL_JOBS.find(
+  (j) => j.id === "job-razorpay-ft",
+)!;
+const flipkartInternJob: JobDriveItem = INITIAL_JOBS.find(
+  (j) => j.id === "job-flipkart-intern",
+)!;
 
-function makeEligibleContext(overrides: Partial<EligibilityContext> = {}): EligibilityContext {
+function makeEligibleContext(
+  overrides: Partial<EligibilityContext> = {},
+): EligibilityContext {
   return {
     cgpa: 8.6,
     activeBacklogs: 0,
     programLevel: "BS",
-    studentApplyingTrack: "BOTH",
+    studentApplyingTrack: "FULL_TIME",
     isPlaced: false,
     latestEvaluation: {
       id: "ev-1",
@@ -58,27 +67,53 @@ test("evaluateDriveEligibility approves student meeting all BRULE-21..25 require
 });
 
 test("BRULE-21 blocks already-placed student from full-time drives but allows internships", () => {
-  const ftRes = evaluateDriveEligibility(razorpayJob, makeEligibleContext({ isPlaced: true }));
+  const ftRes = evaluateDriveEligibility(
+    razorpayJob,
+    makeEligibleContext({ isPlaced: true }),
+  );
   assert.equal(ftRes.eligible, false);
   assert.ok(ftRes.reasons.some((r) => r.startsWith("BRULE-21:")));
 
-  const internRes = evaluateDriveEligibility(flipkartInternJob, makeEligibleContext({ isPlaced: true }));
+  const internRes = evaluateDriveEligibility(
+    flipkartInternJob,
+    makeEligibleContext({ isPlaced: true }),
+  );
   assert.equal(internRes.eligible, true);
 });
 
-test("BRULE-22 enforces registered student track compatibility", () => {
-  const res = evaluateDriveEligibility(
-    razorpayJob,
-    makeEligibleContext({ studentApplyingTrack: "INTERNSHIP" })
+test("Registered track restricts internship-only students from full-time drives", () => {
+  const context = makeEligibleContext({
+    studentApplyingTrack: "INTERNSHIP",
+  });
+
+  const fullTimeResult = evaluateDriveEligibility(razorpayJob, context);
+  assert.equal(fullTimeResult.eligible, false);
+  assert.ok(
+    fullTimeResult.reasons.some((r) =>
+      r.includes("full-time applications are not permitted"),
+    ),
   );
-  assert.equal(res.eligible, false);
-  assert.ok(res.reasons.some((r) => r.startsWith("BRULE-22:")));
+
+  const internshipResult = evaluateDriveEligibility(flipkartInternJob, context);
+  assert.equal(internshipResult.eligible, true);
+});
+
+test("FULL_TIME registration allows both internship and full-time drives", () => {
+  const context = makeEligibleContext({
+    studentApplyingTrack: "FULL_TIME",
+  });
+
+  const fullTimeResult = evaluateDriveEligibility(razorpayJob, context);
+  const internshipResult = evaluateDriveEligibility(flipkartInternJob, context);
+
+  assert.equal(fullTimeResult.eligible, true);
+  assert.equal(internshipResult.eligible, true);
 });
 
 test("BRULE-23 enforces minimum CGPA and maximum active backlogs", () => {
   const res = evaluateDriveEligibility(
     razorpayJob,
-    makeEligibleContext({ cgpa: 7.9, activeBacklogs: 1 })
+    makeEligibleContext({ cgpa: 7.9, activeBacklogs: 1 }),
   );
   assert.equal(res.eligible, false);
   const brule23Reasons = res.reasons.filter((r) => r.startsWith("BRULE-23:"));
@@ -88,7 +123,7 @@ test("BRULE-23 enforces minimum CGPA and maximum active backlogs", () => {
 test("BRULE-24 blocks program levels outside drive allowedLevels", () => {
   const res = evaluateDriveEligibility(
     razorpayJob,
-    makeEligibleContext({ programLevel: "DIPLOMA" })
+    makeEligibleContext({ programLevel: "DIPLOMA" }),
   );
   assert.equal(res.eligible, false);
   assert.ok(res.reasons.some((r) => r.startsWith("BRULE-24:")));
@@ -108,7 +143,7 @@ test("BRULE-25 requires >=75% track quiz badge, examiner readiness, and required
           issuedAt: "2026-11-28",
         },
       ],
-    })
+    }),
   );
   assert.equal(res.eligible, false);
   const brule25Reasons = res.reasons.filter((r) => r.startsWith("BRULE-25:"));

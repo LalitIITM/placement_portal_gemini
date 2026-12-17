@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from app.main import app
+from app.modules.iam.models import User
 from app.modules.iam.seed import ensure_base_seed
 from app.modules.placement.models import OfferLetter, OfferStatus
 from app.modules.portal_state.models import (
@@ -29,7 +30,7 @@ from app.modules.recruitment.models import (
     JobRoleType,
     JobStatus,
 )
-from app.modules.student.models import Student
+from app.modules.student.models import ProgramType, Student, StudentProfile
 from app.shared.database import AsyncSessionLocal, Base, engine
 
 TestSessionLocal = AsyncSessionLocal
@@ -61,6 +62,17 @@ async def _auth_headers(client: AsyncClient) -> dict[str, str]:
     )
     assert res.status_code == 200
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def _add_canonical_student(db, user_id: uuid.UUID, roll: str) -> Student:
+    student = Student(
+        user_id=user_id,
+        roll_number=roll,
+        program=ProgramType.BS_DATA_SCIENCE,
+    )
+    student.profile = StudentProfile()
+    db.add(student)
+    return student
 
 
 async def _student_auth_headers(client: AsyncClient) -> dict[str, str]:
@@ -245,6 +257,13 @@ async def test_portal_state_requires_auth_and_enforces_student_roll_ownership() 
             },
         )
         assert create_stu.status_code in (200, 201, 409)
+        async with AsyncSessionLocal() as db:
+            _add_canonical_student(
+                db,
+                uuid.UUID(create_stu.json()["user_id"]),
+                "21F3001013",
+            )
+            await db.commit()
 
         stu_login = await client.post(
             "/api/v1/auth/sso-login",
@@ -284,7 +303,13 @@ async def test_portal_state_roundtrip_persistence() -> None:
 
         job_id = uuid.uuid4()
         async with AsyncSessionLocal() as db:
-            student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one()
+            student = Student(
+                user_id=uuid.UUID(student_created.json()["user_id"]),
+                roll_number=roll,
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+            db.add(student)
+            await db.flush()
             db.add(
                 JobPosting(
                     id=job_id,
@@ -327,6 +352,30 @@ async def test_portal_state_roundtrip_persistence() -> None:
                 )
             )
             await db.commit()
+
+        seed_stages = await client.put(
+            "/api/v1/portal-state/sync",
+            json={
+                "studentRoll": roll,
+                "trainingStages": [
+                    {
+                        "id": "L1-S1",
+                        "level": 1,
+                        "stageNum": 1,
+                        "title": "Placement Prep",
+                        "description": "Video-based communication training",
+                        "evaluationType": "MARKS",
+                        "maxMarks": 20,
+                        "minRequired": 14,
+                        "obtainedMarks": 0,
+                        "attemptsUsed": 0,
+                        "maxAttempts": 2,
+                        "statusText": "PENDING",
+                    }
+                ],
+            },
+        )
+        assert seed_stages.status_code == 200, seed_stages.text
 
         boot = await client.get(
             "/api/v1/portal-state/bootstrap",
@@ -514,8 +563,8 @@ async def test_portal_state_roundtrip_persistence() -> None:
         assert len(snap["resumes"]) == 1
         assert snap["resumes"][0]["title"] == "ML Engineer Resume"
         # Normalized slots and evaluations cannot be written through generic sync.
-        assert "oneOnOneSlots" not in snap
-        assert "evaluations" not in snap
+        assert snap["oneOnOneSlots"] == []
+        assert snap["evaluations"] == []
         assert len(snap["applications"]) == 1
         assert len(snap["interviews"]) == 1
         assert len(snap["offers"]) == 1
@@ -527,8 +576,32 @@ async def test_brule_09_max_two_training_stage_attempts() -> None:
     """BRULE-09: Rejects training stage updates exceeding 2 attempts with 409 Conflict."""
     roll = "23F1001009"
     transport = ASGITransport(app=app)
+
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         client.headers.update(await _auth_headers(client))
+        seed_stages = await client.put(
+            "/api/v1/portal-state/sync",
+            json={
+                "studentRoll": roll,
+                "trainingStages": [
+                    {
+                        "id": "L1-S1",
+                        "level": 1,
+                        "stageNum": 1,
+                        "title": "Placement Prep",
+                        "description": "Video-based communication training",
+                        "evaluationType": "MARKS",
+                        "maxMarks": 20,
+                        "minRequired": 14,
+                        "obtainedMarks": 0,
+                        "attemptsUsed": 0,
+                        "maxAttempts": 2,
+                        "statusText": "PENDING",
+                    }
+                ],
+            },
+        )
+        assert seed_stages.status_code == 200, seed_stages.text
         boot = await client.get("/api/v1/portal-state/bootstrap", params={"student_roll": roll})
         stage = dict(boot.json()["trainingStages"][0])
 
@@ -573,6 +646,41 @@ async def test_student_cannot_modify_training_stage_results() -> None:
             },
         )
         assert create_stu.status_code in (200, 201, 409)
+        async with AsyncSessionLocal() as db:
+            student_user = (await db.execute(select(User).where(User.email == email))).scalar_one()
+
+            existing_student = (
+                await db.execute(select(Student).where(Student.user_id == student_user.id))
+            ).scalar_one_or_none()
+
+            if existing_student is None:
+                _add_canonical_student(db, student_user.id, roll)
+
+            await db.commit()
+        seed_stages = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=admin_headers,
+            json={
+                "studentRoll": roll,
+                "trainingStages": [
+                    {
+                        "id": "L1-S1",
+                        "level": 1,
+                        "stageNum": 1,
+                        "title": "Placement Prep",
+                        "description": "Video-based communication training",
+                        "evaluationType": "MARKS",
+                        "maxMarks": 20,
+                        "minRequired": 14,
+                        "obtainedMarks": 0,
+                        "attemptsUsed": 0,
+                        "maxAttempts": 2,
+                        "statusText": "PENDING",
+                    }
+                ],
+            },
+        )
+        assert seed_stages.status_code == 200, seed_stages.text
 
         login = await client.post(
             "/api/v1/auth/sso-login",
@@ -707,7 +815,14 @@ async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
                 },
             )
             assert response.status_code in (200, 201), response.text
-
+            # Add the student to the canonical database.
+            async with AsyncSessionLocal() as db:
+                _add_canonical_student(
+                    db,
+                    uuid.UUID(response.json()["user_id"]),
+                    roll,
+                )
+                await db.commit()
             login = await client.post(
                 "/api/v1/auth/sso-login",
                 json={
@@ -814,7 +929,13 @@ async def test_brule_49_placed_student_application_lockout() -> None:
         first_job_id = uuid.uuid4()
         second_job_id = uuid.uuid4()
         async with AsyncSessionLocal() as db:
-            student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one()
+            student = Student(
+                user_id=uuid.UUID(student_created.json()["user_id"]),
+                roll_number=roll,
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+            db.add(student)
+            await db.flush()
             for job_id, code, title in (
                 (first_job_id, "FT-01", "Backend Engineer"),
                 (second_job_id, "FT-02", "Platform Engineer"),
@@ -1370,6 +1491,13 @@ async def test_activity_submission_identity_and_review_protection() -> None:
             },
         )
         assert student_res.status_code == 201
+        async with AsyncSessionLocal() as db:
+            _add_canonical_student(
+                db,
+                uuid.UUID(student_res.json()["user_id"]),
+                roll,
+            )
+            await db.commit()
 
         # Create Coordinator
         coordinator_res = await client.post(
@@ -1558,19 +1686,17 @@ async def test_student_cannot_override_profile_administrative_fields() -> None:
         assert login.status_code == 200
         student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-        # Establish administrative values directly in the database.
+        # Establish administrative values in canonical records.
         async with AsyncSessionLocal() as db:
-            db.add(
-                StudentProfileRecord(
-                    student_roll=roll,
-                    full_name="Profile Security Student",
-                    iitm_email=student_email,
-                    cgpa="8.50",
-                    active_backlogs=1,
-                    is_suspended=True,
-                    no_show_count=3,
-                )
+            student = _add_canonical_student(
+                db,
+                uuid.UUID(created.json()["user_id"]),
+                roll,
             )
+            student.cgpa = 8.50
+            student.active_backlogs = 1
+            student.is_suspended = True
+            student.no_show_count = 3
             await db.commit()
 
         # Student attempts to remove suspension and reset no-show count.
@@ -1592,15 +1718,19 @@ async def test_student_cannot_override_profile_administrative_fields() -> None:
         )
         assert response.status_code == 200
 
+        # Verify the changes were not applied to the canonical records.
         async with AsyncSessionLocal() as db:
-            profile = await db.get(StudentProfileRecord, roll)
-            assert profile is not None
-            assert profile.is_suspended is True
-            assert profile.no_show_count == 3
-            assert profile.iitm_email == student_email
+            student = (await db.execute(select(Student).where(Student.roll_number == roll))).scalar_one()
+
+            user = await db.get(User, student.user_id)
+
+            assert student.is_suspended is True
+            assert student.no_show_count == 3
+            assert user.email == student_email
+
             # Self-declared academic fields remain editable.
-            assert profile.cgpa == "9.50"
-            assert profile.active_backlogs == 0
+            assert str(student.cgpa) == "9.50"
+            assert student.active_backlogs == 0
 
 
 @pytest.mark.asyncio
@@ -1628,6 +1758,14 @@ async def test_helpdesk_ticket_identity_ownership_and_student_permissions() -> N
                 },
             )
             assert res.status_code in (200, 201, 409)
+
+            async with AsyncSessionLocal() as db:
+                _add_canonical_student(
+                    db,
+                    uuid.UUID(res.json()["user_id"]),
+                    email.split("@")[0].upper(),
+                )
+                await db.commit()
 
         # Login as the first student.
         login1 = await client.post(
@@ -1789,7 +1927,13 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
             },
         )
         assert student_res.status_code == 201
-
+        async with AsyncSessionLocal() as db:
+            _add_canonical_student(
+                db,
+                uuid.UUID(student_res.json()["user_id"]),
+                roll,
+            )
+            await db.commit()
         # Create Coordinator.
         coordinator_res = await client.post(
             "/api/v1/admin/users",
@@ -1931,6 +2075,14 @@ async def test_helpdesk_ticket_visibility_by_role() -> None:
                 },
             )
             assert res.status_code == 201
+            if role == "STUDENT":
+                async with AsyncSessionLocal() as db:
+                    _add_canonical_student(
+                        db,
+                        uuid.UUID(res.json()["user_id"]),
+                        email.split("@")[0].upper(),
+                    )
+                    await db.commit()
 
         async def login(email: str, role: str) -> dict[str, str]:
             response = await client.post(
@@ -2039,6 +2191,13 @@ async def test_student_cannot_see_another_students_one_on_one_slots() -> None:
                 },
             )
             assert response.status_code == 201
+            async with AsyncSessionLocal() as db:
+                _add_canonical_student(
+                    db,
+                    uuid.UUID(response.json()["user_id"]),
+                    email.split("@")[0].upper(),
+                )
+                await db.commit()
 
         async def login(email: str) -> dict[str, str]:
             response = await client.post(
@@ -2113,7 +2272,7 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
         admin_headers = await _auth_headers(client)
 
         # Create a student account.
-        await client.post(
+        student_created = await client.post(
             "/api/v1/admin/users",
             headers=admin_headers,
             json={
@@ -2125,6 +2284,16 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity():
                 "password": "123456",
             },
         )
+        assert student_created.status_code == 201, student_created.text
+
+        # Explicitly provision the canonical Student record.
+        async with AsyncSessionLocal() as db:
+            _add_canonical_student(
+                db,
+                uuid.UUID(student_created.json()["user_id"]),
+                "21F3001013",
+            )
+            await db.commit()
 
         student_login = await client.post(
             "/api/v1/auth/sso-login",
@@ -2336,14 +2505,43 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
         headers_b = await register_and_login_examiner(examiner_b, "Examiner B")
 
         async with AsyncSessionLocal() as db:
+            student_rolls = ("21F3001041", "21F3001042", "21F3001043")
+
+            # Retain legacy profiles temporarily for portal-state bootstrap.
             student_profiles = [
                 StudentProfileRecord(
                     student_roll=roll,
                     full_name=f"Student {roll[-1]}",
                     iitm_email=f"{roll.lower()}@ds.study.iitm.ac.in",
                 )
-                for roll in ("21F3001041", "21F3001042", "21F3001043")
+                for roll in student_rolls
             ]
+
+            # Create canonical User records.
+            student_users = [
+                User(
+                    email=f"{roll.lower()}@ds.study.iitm.ac.in",
+                    full_name=f"Student {roll[-1]}",
+                )
+                for roll in student_rolls
+            ]
+            db.add_all(student_users)
+            await db.flush()
+
+            # Create canonical Student records linked by user_id.
+            db.add_all(
+                [
+                    Student(
+                        user_id=user.id,
+                        roll_number=roll,
+                        program=ProgramType.BS_DATA_SCIENCE,
+                    )
+                    for user, roll in zip(student_users, student_rolls)
+                ]
+            )
+
+            await db.flush()
+
             db.add_all(
                 [
                     *student_profiles,
@@ -2540,12 +2738,19 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
         app_two_id = "ISOLATION-APP-TWO"
 
         async with AsyncSessionLocal() as db:
-            student_one = (
-                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_one_id)))
-            ).scalar_one()
-            student_two = (
-                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_two_id)))
-            ).scalar_one()
+            student_one = Student(
+                user_id=uuid.UUID(student_one_id),
+                roll_number=student_one_roll,
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+            student_two = Student(
+                user_id=uuid.UUID(student_two_id),
+                roll_number=student_two_roll,
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+
+            db.add_all([student_one, student_two])
+            await db.flush()
             db.add_all(
                 [
                     JobPosting(
@@ -2582,19 +2787,15 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
                     ),
                     JobApplication(job_id=job_one_id, student_id=student_one.id),
                     JobApplication(job_id=job_two_id, student_id=student_two.id),
-                    StudentProfileRecord(
-                        student_roll=student_one_roll,
-                        full_name="Student One",
-                        iitm_email=student_one_email,
+                    StudentProfile(
+                        student_id=student_one.id,
                         personal_email="student.one.personal@example.test",
-                        mobile_number="1111111111",
+                        phone="1111111111",
                     ),
-                    StudentProfileRecord(
-                        student_roll=student_two_roll,
-                        full_name="Student Two",
-                        iitm_email=student_two_email,
+                    StudentProfile(
+                        student_id=student_two.id,
                         personal_email="student.two.personal@example.test",
-                        mobile_number="2222222222",
+                        phone="2222222222",
                     ),
                     StudentResumeRecord(
                         id="ISOLATION-RESUME-ONE",
@@ -2852,20 +3053,16 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
         student_two_id, _ = await create_account(
             f"{student_two_roll.lower()}@ds.study.iitm.ac.in", "STUDENT", "Student Two"
         )
-        examiner_id, examiner_headers = await create_account(
-            f"sync.examiner.{suffix}@study.iitm.ac.in", "EXAMINER", "Sync Examiner"
-        )
+        examiner_email = f"sync.examiner.{suffix}@study.iitm.ac.in"
+        examiner_id, examiner_headers = await create_account(examiner_email, "EXAMINER", "Sync Examiner")
 
         job_one_id = uuid.uuid4()
         job_two_id = uuid.uuid4()
-        student_one = student_two = None
+
         async with AsyncSessionLocal() as db:
-            student_one = (
-                await db.execute(select(Student).where(Student.user_id == student_one_id))
-            ).scalar_one()
-            student_two = (
-                await db.execute(select(Student).where(Student.user_id == student_two_id))
-            ).scalar_one()
+            student_one = _add_canonical_student(db, student_one_id, student_one_roll)
+            student_two = _add_canonical_student(db, student_two_id, student_two_roll)
+            await db.flush()
             db.add_all(
                 [
                     JobPosting(
@@ -3270,7 +3467,7 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
                             "date": "2027-01-15",
                             "slotTime": "10:00 AM",
                             "instructor": "Examiner A",
-                            "instructorEmail": "examiner.a@example.test",
+                            "instructorEmail": examiner_email,
                             "domain": "DATA_SCIENCE",
                             "status": "OPEN",
                         }
@@ -3279,6 +3476,73 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
             },
         )
         assert coordinator_slot_pool.status_code == 200, coordinator_slot_pool.text
+
+        unknown_examiner_slot = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=placement_coordinator_headers,
+            json={
+                "snapshot": {
+                    "examinerSlots": [
+                        {
+                            "id": "SYNC-UNKNOWN-EXAMINER",
+                            "date": "2027-01-16",
+                            "slotTime": "10:00 AM",
+                            "instructor": "Unknown Examiner",
+                            "instructorEmail": f"unknown.examiner.{suffix}@example.test",
+                            "domain": "DATA_SCIENCE",
+                            "status": "OPEN",
+                        }
+                    ]
+                }
+            },
+        )
+        assert unknown_examiner_slot.status_code == 404
+
+        pending_examiner_email = f"sync.pending.examiner.{suffix}@study.iitm.ac.in"
+        pending_registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": pending_examiner_email,
+                "full_name": "Pending Sync Examiner",
+                "role": "EXAMINER",
+                "password": "StrongPass_123!",
+                "organization_or_dept": "Test Panel",
+            },
+        )
+        assert pending_registration.status_code == 201, pending_registration.text
+
+        examiner_directory = await client.get(
+            "/api/v1/examiners/approved",
+            headers=placement_coordinator_headers,
+        )
+        assert examiner_directory.status_code == 200, examiner_directory.text
+
+        directory_emails = {item["email"].lower() for item in examiner_directory.json()}
+
+        assert f"sync.examiner.{suffix}@study.iitm.ac.in" in directory_emails
+        assert pending_examiner_email not in directory_emails
+
+        pending_examiner_slot = await client.put(
+            "/api/v1/portal-state/sync",
+            headers=placement_coordinator_headers,
+            json={
+                "snapshot": {
+                    "examinerSlots": [
+                        {
+                            "id": "SYNC-PENDING-EXAMINER",
+                            "date": "2027-01-17",
+                            "slotTime": "10:00 AM",
+                            "instructor": "Pending Sync Examiner",
+                            "instructorEmail": pending_examiner_email,
+                            "domain": "DATA_SCIENCE",
+                            "status": "OPEN",
+                        }
+                    ]
+                }
+            },
+        )
+        assert pending_examiner_slot.status_code == 403
+
         coordinator_cannot_assign_slot_identity = await client.put(
             "/api/v1/portal-state/sync",
             headers=placement_coordinator_headers,
@@ -3290,7 +3554,7 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
                             "date": "2027-01-15",
                             "slotTime": "11:00 AM",
                             "instructor": "Examiner A",
-                            "instructorEmail": "examiner.a@example.test",
+                            "instructorEmail": examiner_email,
                             "domain": "DATA_SCIENCE",
                             "status": "REQUESTED",
                             "requestedByEmail": "other.student@example.test",
@@ -3433,6 +3697,8 @@ async def test_student_identity_uses_linked_record_not_email_prefix_or_payload()
                     "mobileNumber": "+919876543210",
                     "state": "Tamil Nadu",
                     "category": "GENERAL",
+                    "applyingTrack": "FULL_TIME",
+                    "targetDomain": "DATA_SCIENCE",
                 },
             },
         )
@@ -3498,11 +3764,21 @@ async def test_student_identity_uses_linked_record_not_email_prefix_or_payload()
         )
         assert forged_sync.status_code == 200, forged_sync.text
         async with AsyncSessionLocal() as db:
-            own_profile = await db.get(StudentProfileRecord, registered_roll)
-            other_profile = await db.get(StudentProfileRecord, other_roll)
+            own_student = (
+                await db.execute(select(Student).where(Student.roll_number == registered_roll))
+            ).scalar_one()
+
+            own_profile = (
+                await db.execute(select(StudentProfile).where(StudentProfile.student_id == own_student.id))
+            ).scalar_one_or_none()
+
+            other_student = (
+                await db.execute(select(Student).where(Student.roll_number == other_roll))
+            ).scalar_one_or_none()
+
             assert own_profile is not None
             assert own_profile.headline == "My authenticated profile"
-            assert other_profile is None
+            assert other_student is None
 
         bootstrap = await client.get(
             "/api/v1/portal-state/bootstrap",

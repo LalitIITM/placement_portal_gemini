@@ -28,23 +28,23 @@ An end-to-end campus placement, technical readiness, and recruitment governance 
 
 ```text
 placement_platform_gemini/
-├── backend/
-│   ├── alembic/                 # Database schema migrations
-│   └── app/
-│       ├── main.py              # FastAPI entrypoint & router registration
-│       └── modules/
-│           ├── audit/           # Immutable audit trail service
-│           ├── iam/             # SSO/auth, JWT security, role guards & approval workflows
-│           ├── placement/       # Interviews, offers, helpdesk & placement analytics
-│           ├── portal_state/    # Cross-role state synchronization
-│           ├── recruitment/     # Job postings, eligibility checks & ATS transitions
-│           ├── student/         # Student profiles, skills & 3-resume cap enforcement
-│           └── training/        # Courses, timed quizzes, question banks & evaluations
-└── frontend/
-    ├── e2e/
-    │   └── workflows.spec.ts    # Full 13-test Playwright E2E & BRULE verification suite
-    ├── playwright.config.ts     # Isolated E2E runner config (Backend :8010, Frontend :5174)
-    └── package.json
+â”œâ”€â”€ backend/
+â”‚   â”œâ”€â”€ alembic/                 # Database schema migrations
+â”‚   â””â”€â”€ app/
+â”‚       â”œâ”€â”€ main.py              # FastAPI entrypoint & router registration
+â”‚       â””â”€â”€ modules/
+â”‚           â”œâ”€â”€ audit/           # Immutable audit trail service
+â”‚           â”œâ”€â”€ iam/             # SSO/auth, JWT security, role guards & approval workflows
+â”‚           â”œâ”€â”€ placement/       # Interviews, offers, helpdesk & placement analytics
+â”‚           â”œâ”€â”€ portal_state/    # Cross-role state synchronization
+â”‚           â”œâ”€â”€ recruitment/     # Job postings, eligibility checks & ATS transitions
+â”‚           â”œâ”€â”€ student/         # Student profiles, skills & 3-resume cap enforcement
+â”‚           â””â”€â”€ training/        # Courses, timed quizzes, question banks & evaluations
+â””â”€â”€ frontend/
+    â”œâ”€â”€ e2e/
+    â”‚   â””â”€â”€ workflows.spec.ts    # Full 13-test Playwright E2E & BRULE verification suite
+    â”œâ”€â”€ playwright.config.ts     # Isolated E2E runner config (Backend :8010, Frontend :5174)
+    â””â”€â”€ package.json
 ```
 
 ---
@@ -122,3 +122,15 @@ npm run test:e2e:report
 - **Step D (Examiner & Training RBAC)**: Separation of duties (`EXAMINER` blocked from creating question banks with `403`, `ADMIN`/`PLACEMENT_COORDINATOR` permitted), 1-on-1 candidate evaluation submission, and Student receipt.
 - **Step E (ATS, Interviews & Offers)**: Status progression (`SHORTLISTED` -> `INTERVIEW_SCHEDULED`), interview slot scheduling, offer release, and Student offer acceptance.
 - **Step F (Governance, Helpdesk & Audit)**: Helpdesk ticket lifecycle sync, placement analytics verification, and immutable audit log entries.
+
+
+
+
+
+
+
+
+
+Google OAuth Client ID: YOUR_GOOGLE_OAUTH_CLIENT_ID
+
+Google OAuth Client Secret: YOUR_GOOGLE_OAUTH_CLIENT_SECRET

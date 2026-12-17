@@ -186,7 +186,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   type="password"
                   autoComplete="new-password"
                   required
-                  minLength={4}
+                  minLength={6}
                   value={studentDraft.password}
                   onChange={(e) =>
                     setStudentDraft({
@@ -194,7 +194,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       password: e.target.value,
                     })
                   }
-                  placeholder="Minimum 4 characters"
+                  placeholder="Minimum 6 characters"
                   className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -426,8 +426,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                           : studentDraft.hasDiplomaProgramming,
                         applyingTrack:
                           !isDegree &&
-                          (studentDraft.applyingTrack === "FULL_TIME" ||
-                            studentDraft.applyingTrack === "BOTH")
+                          studentDraft.applyingTrack === "FULL_TIME"
                             ? "INTERNSHIP"
                             : studentDraft.applyingTrack,
                       });

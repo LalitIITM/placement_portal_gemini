@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -63,11 +64,22 @@ class WorkDomain(str, enum.Enum):
     OTHERS = "OTHERS"
 
 
+class StudentApplyingTrack(str, enum.Enum):
+    INTERNSHIP = "INTERNSHIP"
+    FULL_TIME = "FULL_TIME"
+
+
+class StudentTargetDomain(str, enum.Enum):
+    DATA_SCIENCE = "DATA_SCIENCE"
+    SOFTWARE_DEVELOPMENT = "SOFTWARE_DEVELOPMENT"
+
+
 class Student(Base, TimestampMixin):
     __tablename__ = "students"
     __table_args__ = (
         CheckConstraint("cgpa >= 0.00 AND cgpa <= 10.00", name="ck_student_cgpa_range"),
         CheckConstraint("active_backlogs >= 0", name="ck_student_non_negative_backlogs"),
+        CheckConstraint("no_show_count >= 0", name="ck_student_non_negative_no_show_count"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=generate_uuid)
@@ -90,7 +102,29 @@ class Student(Base, TimestampMixin):
         nullable=False,
     )
     is_placed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    applying_track: Mapped[Optional[StudentApplyingTrack]] = mapped_column(
+        Enum(StudentApplyingTrack, name="student_applying_track_enum"),
+        nullable=True,
+    )
 
+    target_domain: Mapped[Optional[StudentTargetDomain]] = mapped_column(
+        Enum(StudentTargetDomain, name="student_target_domain_enum"),
+        nullable=True,
+    )
+
+    is_suspended: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+    )
+
+    no_show_count: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default=text("0"),
+        nullable=False,
+    )
     profile: Mapped[Optional["StudentProfile"]] = relationship(
         "StudentProfile", back_populates="student", uselist=False, cascade="all, delete-orphan"
     )

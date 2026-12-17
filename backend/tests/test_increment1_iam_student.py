@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -10,7 +11,12 @@ from app.modules.audit.service import ImmutableAuditError
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.iam.seed import ensure_base_seed, hash_password
 from app.modules.portal_state.models import PortalExaminerEvaluationRecord
-from app.modules.student.models import ProgramType, Student
+from app.modules.student.models import (
+    ProgramType,
+    Student,
+    StudentExperience,
+    StudentProject,
+)
 from app.modules.training.models import ExaminerEvaluation
 from app.shared.database import AsyncSessionLocal, Base, engine
 
@@ -152,6 +158,254 @@ async def test_max_three_active_resumes_brule_55():
             headers=headers,
         )
         assert retry.status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_student_project_and_experience_crud():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "22f3001234@ds.study.iitm.ac.in",
+                "full_name": "Aarav Sharma",
+                "password": "123456",
+                "role": "STUDENT",
+            },
+        )
+        assert login.status_code == 200
+
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        # 1. Create project.
+        created = await client.post(
+            "/api/v1/students/me/projects",
+            json={
+                "title": "Placement Analytics Platform",
+                "description": "Built a student placement analytics platform.",
+                "tech_stack": "Python, FastAPI, React",
+                "repo_url": "https://github.com/example/project",
+                "start_date": "2026-01-01",
+                "end_date": "2026-03-31",
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+
+        project = created.json()["projects"][0]
+        project_id = project["id"]
+        assert project["title"] == "Placement Analytics Platform"
+
+        # 2. Update project.
+        updated = await client.patch(
+            f"/api/v1/students/me/projects/{project_id}",
+            json={
+                "title": "Placement Analytics Platform v2",
+                "tech_stack": "Python, FastAPI, React, PostgreSQL",
+            },
+            headers=headers,
+        )
+        assert updated.status_code == 200
+        assert updated.json()["projects"][0]["title"] == ("Placement Analytics Platform v2")
+
+        # 3. Reject invalid project dates.
+        invalid_project = await client.post(
+            "/api/v1/students/me/projects",
+            json={
+                "title": "Invalid Project",
+                "description": "Invalid date range.",
+                "start_date": "2026-04-01",
+                "end_date": "2026-03-01",
+            },
+            headers=headers,
+        )
+        assert invalid_project.status_code == 422
+
+        # 4. Create experience.
+        experience_created = await client.post(
+            "/api/v1/students/me/experiences",
+            json={
+                "organization": "DataMidaz",
+                "role_title": "Data Analyst",
+                "experience_type": "FULL_TIME",
+                "description": "Worked on analytics and data engineering.",
+                "start_date": "2026-04-01",
+                "is_current": True,
+            },
+            headers=headers,
+        )
+        assert experience_created.status_code == 201
+
+        experience = experience_created.json()["experiences"][0]
+        experience_id = experience["id"]
+        assert experience["organization"] == "DataMidaz"
+
+        # 5. Update experience.
+        experience_updated = await client.patch(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            json={
+                "role_title": "Senior Data Analyst",
+                "description": "Updated experience description.",
+            },
+            headers=headers,
+        )
+        assert experience_updated.status_code == 200
+        assert experience_updated.json()["experiences"][0]["role_title"] == ("Senior Data Analyst")
+
+        # 6. Reject an end date for a current experience.
+        invalid_experience = await client.patch(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            json={"end_date": "2026-12-31"},
+            headers=headers,
+        )
+        assert invalid_experience.status_code == 422
+
+        # 7. Delete project.
+        project_deleted = await client.delete(
+            f"/api/v1/students/me/projects/{project_id}",
+            headers=headers,
+        )
+        assert project_deleted.status_code == 200
+        assert all(p["id"] != project_id for p in project_deleted.json()["projects"])
+
+        # 8. Delete experience.
+        experience_deleted = await client.delete(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            headers=headers,
+        )
+        assert experience_deleted.status_code == 200
+        assert all(e["id"] != experience_id for e in experience_deleted.json()["experiences"])
+
+        # 9. Verify deleted records cannot be accessed again.
+        missing_project = await client.patch(
+            f"/api/v1/students/me/projects/{project_id}",
+            json={"title": "Should Not Exist"},
+            headers=headers,
+        )
+        assert missing_project.status_code == 404
+
+        missing_experience = await client.patch(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            json={"role_title": "Should Not Exist"},
+            headers=headers,
+        )
+        assert missing_experience.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_student_cannot_modify_another_students_project_or_experience():
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Login as Student A.
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "22f3001234@ds.study.iitm.ac.in",
+                "full_name": "Aarav Sharma",
+                "password": "123456",
+                "role": "STUDENT",
+            },
+        )
+        assert login.status_code == 200
+
+        student_a_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        # Provision Student B and their records directly.
+        async with AsyncSessionLocal() as session:
+            student_role = (
+                await session.execute(select(Role).where(Role.name == RoleName.STUDENT))
+            ).scalar_one()
+
+            user_b = User(
+                email="isolation.student@ds.study.iitm.ac.in",
+                full_name="Isolation Test Student",
+                password_hash=hash_password("OtherPass_123!"),
+                is_active=True,
+                approval_status="APPROVED",
+            )
+            session.add(user_b)
+            await session.flush()
+
+            session.add(
+                UserRole(
+                    user_id=user_b.id,
+                    role_id=student_role.id,
+                    is_primary=True,
+                )
+            )
+
+            student_b = Student(
+                user_id=user_b.id,
+                roll_number="ISOLATION001",
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+            session.add(student_b)
+            await session.flush()
+
+            foreign_project = StudentProject(
+                student_id=student_b.id,
+                title="Student B Private Project",
+                description="Must remain inaccessible to Student A.",
+            )
+
+            foreign_experience = StudentExperience(
+                student_id=student_b.id,
+                organization="Student B Private Organization",
+                role_title="Research Intern",
+                experience_type="INTERNSHIP",
+                start_date=date(2026, 1, 1),
+            )
+
+            session.add_all([foreign_project, foreign_experience])
+            await session.flush()
+
+            project_id = str(foreign_project.id)
+            experience_id = str(foreign_experience.id)
+
+            await session.commit()
+
+        # Student A must not update Student B's project.
+        project_update = await client.patch(
+            f"/api/v1/students/me/projects/{project_id}",
+            json={"title": "Unauthorized modification"},
+            headers=student_a_headers,
+        )
+        assert project_update.status_code == 404
+
+        # Student A must not delete Student B's project.
+        project_delete = await client.delete(
+            f"/api/v1/students/me/projects/{project_id}",
+            headers=student_a_headers,
+        )
+        assert project_delete.status_code == 404
+
+        # Student A must not update Student B's experience.
+        experience_update = await client.patch(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            json={"role_title": "Unauthorized modification"},
+            headers=student_a_headers,
+        )
+        assert experience_update.status_code == 404
+
+        # Student A must not delete Student B's experience.
+        experience_delete = await client.delete(
+            f"/api/v1/students/me/experiences/{experience_id}",
+            headers=student_a_headers,
+        )
+        assert experience_delete.status_code == 404
+
+        # Verify that Student B's records remain unchanged.
+        async with AsyncSessionLocal() as session:
+            project = await session.get(StudentProject, uuid.UUID(project_id))
+            experience = await session.get(StudentExperience, uuid.UUID(experience_id))
+
+            assert project is not None
+            assert project.title == "Student B Private Project"
+
+            assert experience is not None
+            assert experience.role_title == "Research Intern"
 
 
 @pytest.mark.asyncio
@@ -414,11 +668,13 @@ async def test_deleting_examiner_preserves_student_evaluations():
                 )
             ).scalar_one()
 
-            student = (
-                await session.execute(select(Student).where(Student.user_id == student_user.id))
-            ).scalar_one()
-            student.roll_number = "PRESERVE001"
-            student.program = ProgramType.BS_DATA_SCIENCE
+            # Explicitly create the canonical Student record.
+            student = Student(
+                user_id=student_user.id,
+                roll_number="PRESERVE001",
+                program=ProgramType.BS_DATA_SCIENCE,
+            )
+            session.add(student)
             await session.flush()
 
             training_eval = ExaminerEvaluation(
@@ -612,14 +868,34 @@ async def test_admin_can_grant_and_manage_admin_role_with_protected_admin_accoun
         ]
 
         for role, email in registrations:
+            registration_payload = {
+                "email": email,
+                "full_name": f"Pending {role.title()}",
+                "role": role,
+                "password": "StrongPass_123!",
+            }
+
+            if role == "STUDENT":
+                registration_payload["student_profile"] = {
+                    "rollNumber": f"26F{uuid.uuid4().hex[:7].upper()}",
+                    "program": "BS_DATA_SCIENCE",
+                    "currentLevel": "BSC",
+                    "degreeType": "STANDALONE",
+                    "cgpa": "8.00",
+                    "activeBacklogs": 0,
+                    "gender": "Not specified",
+                    "personalEmail": (f"student.{uuid.uuid4().hex[:10]}@example.com"),
+                    "mobileNumber": "9876543210",
+                    "state": "Tamil Nadu",
+                    "category": "GENERAL",
+                    "isWorkingProfessional": False,
+                    "applyingTrack": "FULL_TIME",
+                    "targetDomain": "DATA_SCIENCE",
+                }
+
             registration = await client.post(
                 "/api/v1/auth/register",
-                json={
-                    "email": email,
-                    "full_name": f"Pending {role.title()}",
-                    "role": role,
-                    "password": "StrongPass_123!",
-                },
+                json=registration_payload,
             )
             assert registration.status_code == 201, registration.text
 

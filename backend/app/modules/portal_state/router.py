@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, false, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.modules.audit.service import record_audit_event
 from app.modules.iam.models import Role, RoleName, User, UserRole
@@ -34,7 +36,6 @@ from app.modules.portal_state.models import (
     PortalJobApplicationRecord,
     PortalOfferLetterRecord,
     PortalStateSnapshot,
-    StudentProfileRecord,
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
@@ -53,7 +54,18 @@ from app.modules.recruitment.status_transitions import (
     is_interview_transition_allowed,
     is_offer_transition_allowed,
 )
-from app.modules.student.models import Student
+from app.modules.student.models import (
+    DegreeType,
+    ProgramLevel,
+    ProgramType,
+    Student,
+    StudentApplyingTrack,
+    StudentCategory,
+    StudentProfile,
+    StudentSkill,
+    StudentTargetDomain,
+    WorkDomain,
+)
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/portal-state", tags=["Portal Persistence"])
@@ -609,19 +621,6 @@ DEFAULT_STAGE_ROWS = [
     },
 ]
 
-DEMO_STAGE_OVERRIDES = {
-    "L1-S1": (17, 1, "PASSED"),
-    "L1-S2": (16, 1, "PASSED"),
-    "L1-S3": (16, 2, "PASSED"),
-    "L1-S4": (34, 1, "PASSED"),
-    "L1-S5": (17, 1, "PASSED"),
-    "L2-S1": (15, 1, "PASSED"),
-    "L2-S2": (23, 1, "PASSED"),
-    "L2-S3": (22, 1, "PASSED"),
-    "L3-S1": (18, 1, "PASSED"),
-    "L3-S2": (0, 1, "Hire"),
-    "L3-S3": (0, 0, "No"),
-}
 
 DEFAULT_ACTIVITIES = []
 
@@ -662,37 +661,73 @@ class ActivitySubmissionDTO(BaseModel):
 class StudentProfileDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # Student identity
     studentRoll: str
-    fullName: str = ""
-    iitmEmail: str = ""
-    personalEmail: str = ""
-    mobileNumber: str = ""
-    cgpa: str = "8.20"
-    activeBacklogs: int = 0
-    programLevel: str = "BSC"
-    degreeType: str = "STANDALONE"
-    applyingTrack: str = "FULL_TIME"
-    targetDomain: str = "DATA_SCIENCE"
-    headline: str = ""
-    githubUrl: str = ""
-    linkedinUrl: str = ""
-    kaggleUrl: str = ""
-    portfolioUrl: str = ""
-    skills: list[str] = Field(default_factory=list)
-    projects: list[dict[str, Any]] = Field(default_factory=list)
-    experiences: list[dict[str, Any]] = Field(default_factory=list)
-    isSuspended: bool = False
-    noShowCount: int = 0
+    fullName: Optional[str] = None
+    iitmEmail: Optional[str] = None
+
+    # Academic and placement details
+    program: Optional[ProgramType] = None
+    programLevel: Optional[ProgramLevel] = None
+    degreeType: Optional[DegreeType] = None
+    cgpa: Optional[Decimal] = Field(default=None, ge=Decimal("0"), le=Decimal("10"))
+    activeBacklogs: Optional[int] = Field(default=None, ge=0)
+    applyingTrack: Optional[StudentApplyingTrack] = None
+    targetDomain: Optional[StudentTargetDomain] = None
+
+    # Personal details
+    gender: Optional[str] = None
+    category: Optional[str] = None
+    personalEmail: Optional[str] = None
+    mobileNumber: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+
+    # Professional details
+    isWorkingProfessional: Optional[bool] = None
+    category: Optional[StudentCategory] = None
+    yearsOfExperience: Optional[Decimal] = Field(default=None, ge=Decimal("0"), le=Decimal("50"))
+    workDomain: Optional[WorkDomain] = None
+    currentCtcLpa: Optional[Decimal] = Field(default=None, ge=Decimal("0"), le=Decimal("500"))
+
+    presentCompany: Optional[str] = None
+    workLocation: Optional[str] = None
+
+    # Career profile
+    headline: Optional[str] = None
+    bio: Optional[str] = None
+    githubUrl: Optional[str] = None
+    linkedinUrl: Optional[str] = None
+    kaggleUrl: Optional[str] = None
+    portfolioUrl: Optional[str] = None
+    preferredRoles: Optional[str] = None
+    preferredLocations: Optional[str] = None
+    isOpenToRelocate: Optional[bool] = None
+
+    # Marksheet metadata
+    marksheetFileName: Optional[str] = None
+    marksheetSizeBytes: Optional[int] = None
+    marksheetUploadedAt: Optional[str] = None
+
+    # Child records
+    skills: Optional[list[str]] = None
+    projects: Optional[list[dict[str, Any]]] = None
+    experiences: Optional[list[dict[str, Any]]] = None
+
+    # Administrative fields
+    isSuspended: Optional[bool] = None
+    noShowCount: Optional[int] = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def validate_nested_records(self) -> "StudentProfileDTO":
-        for project in self.projects:
+        for project in self.projects or []:
             _validate_snapshot_object(
                 project,
                 {"id", "title", "description", "techStack", "repoUrl", "liveUrl"},
                 "student project",
             )
-        for experience in self.experiences:
+
+        for experience in self.experiences or []:
             _validate_snapshot_object(
                 experience,
                 {
@@ -707,6 +742,7 @@ class StudentProfileDTO(BaseModel):
                 },
                 "student experience",
             )
+
         return self
 
 
@@ -751,7 +787,7 @@ class HelpdeskTicketDTO(BaseModel):
 class PortalSyncPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    studentRoll: str = Field(default="21F3001013")
+    studentRoll: str = Field(default="")
     trainingStages: list[TrainingStageDTO] = Field(default_factory=list)
     activitySubmissions: list[ActivitySubmissionDTO] = Field(default_factory=list)
     studentProfile: Optional[StudentProfileDTO] = None
@@ -776,29 +812,32 @@ class BulkExaminerSlotRequest(BaseModel):
 
 
 async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTrainingStageRecord]:
-    normalized_roll = roll.strip().upper() or "21F3001013"
+    normalized_roll = roll.strip().upper()
+
+    if not normalized_roll:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A valid student roll number is required to initialize training stages.",
+        )
+
     rows = (
         (
             await db.execute(
                 select(StudentTrainingStageRecord)
                 .where(StudentTrainingStageRecord.student_roll == normalized_roll)
-                .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+                .order_by(
+                    StudentTrainingStageRecord.level,
+                    StudentTrainingStageRecord.stage_num,
+                )
             )
         )
         .scalars()
         .all()
     )
+
     if not rows:
-        is_demo_roll = normalized_roll in {"21F3001013", "22F3001234"}
-        rows_to_insert = []
-        for item in DEFAULT_STAGE_ROWS:
-            row_data = dict(item)
-            if is_demo_roll and item["stage_id"] in DEMO_STAGE_OVERRIDES:
-                marks, attempts, st = DEMO_STAGE_OVERRIDES[item["stage_id"]]
-                row_data["obtained_marks"] = marks
-                row_data["attempts_used"] = attempts
-                row_data["status_text"] = st
-            rows_to_insert.append({"student_roll": normalized_roll, **row_data})
+        rows_to_insert = [{"student_roll": normalized_roll, **dict(item)} for item in DEFAULT_STAGE_ROWS]
+
         stmt = (
             pg_insert(StudentTrainingStageRecord.__table__)
             .values(rows_to_insert)
@@ -806,17 +845,22 @@ async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTraini
         )
         await db.execute(stmt)
         await db.flush()
+
         rows = (
             (
                 await db.execute(
                     select(StudentTrainingStageRecord)
                     .where(StudentTrainingStageRecord.student_roll == normalized_roll)
-                    .order_by(StudentTrainingStageRecord.level, StudentTrainingStageRecord.stage_num)
+                    .order_by(
+                        StudentTrainingStageRecord.level,
+                        StudentTrainingStageRecord.stage_num,
+                    )
                 )
             )
             .scalars()
             .all()
         )
+
     return list(rows)
 
 
@@ -839,29 +883,28 @@ async def _ensure_activities(
     return list(rows)
 
 
-async def _ensure_student_profile(db: AsyncSession, roll: str) -> StudentProfileRecord:
-    normalized_roll = roll.strip().upper() or "21F3001013"
-    prof = (
-        await db.execute(
-            select(StudentProfileRecord).where(StudentProfileRecord.student_roll == normalized_roll)
+async def _get_student_record(db: AsyncSession, roll: str) -> Optional[Student]:
+    normalized_roll = roll.strip().upper()
+
+    if not normalized_roll:
+        return None
+
+    result = await db.execute(
+        select(Student)
+        .options(
+            selectinload(Student.profile),
+            selectinload(Student.skills),
+            selectinload(Student.projects),
+            selectinload(Student.experiences),
         )
-    ).scalar_one_or_none()
-    if prof is None:
-        prof = StudentProfileRecord(
-            student_roll=normalized_roll,
-            full_name=normalized_roll,
-            iitm_email=f"{normalized_roll.lower()}@ds.study.iitm.ac.in",
-            cgpa="8.45" if normalized_roll in {"21F3001013", "22F3001234"} else "8.00",
-            skills=["Python", "SQL", "FastAPI", "React", "Machine Learning"],
-        )
-        db.add(prof)
-        await db.flush()
-    return prof
+        .where(func.upper(Student.roll_number) == normalized_roll)
+    )
+    return result.scalar_one_or_none()
 
 
 @router.get("/sync", response_model=PortalSyncPayload)
 async def get_portal_sync_alias(
-    student_roll: str = "21F3001013",
+    student_roll: str = "",
     scope_student_only: bool = False,
     principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
@@ -876,13 +919,13 @@ async def get_portal_sync_alias(
 
 @router.get("/bootstrap", response_model=PortalSyncPayload)
 async def get_portal_bootstrap_state(
-    student_roll: str = "21F3001013",
+    student_roll: str = "",
     scope_student_only: bool = False,
     principal: CurrentPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> PortalSyncPayload:
     """Hydrates roll-isolated stages, activities, profile, resumes, slots, evaluations, applications, offers, and helpdesk tickets from normalized PostgreSQL tables."""
-    normalized_roll = student_roll.strip().upper() or "21F3001013"
+    normalized_roll = student_roll.strip().upper()
     role = principal.active_role
     staff_roles = {
         RoleName.PLACEMENT_COORDINATOR,
@@ -943,16 +986,7 @@ async def get_portal_bootstrap_state(
                 )
             ).scalars()
         }
-        examiner_rolls.update(
-            roll.strip().upper()
-            for roll in (
-                await db.execute(
-                    select(StudentProfileRecord.student_roll).where(
-                        func.lower(StudentProfileRecord.iitm_email).in_(assigned_emails)
-                    )
-                )
-            ).scalars()
-        )
+
         examiner_rolls.update(
             roll.strip().upper()
             for roll in (
@@ -979,13 +1013,35 @@ async def get_portal_bootstrap_state(
     ):
         student_activity_roll = normalized_roll
 
-    stage_rows = await _ensure_roll_stages(db, normalized_roll) if can_view_training_data else []
+    stage_rows = (
+        (
+            await db.execute(
+                select(StudentTrainingStageRecord)
+                .where(StudentTrainingStageRecord.student_roll == normalized_roll)
+                .order_by(
+                    StudentTrainingStageRecord.level,
+                    StudentTrainingStageRecord.stage_num,
+                )
+            )
+        )
+        .scalars()
+        .all()
+        if can_view_training_data and normalized_roll
+        else []
+    )
+
     act_rows = (
         await _ensure_activities(db, roll=student_activity_roll)
         if is_staff or is_student or examiner_has_roll_access
         else []
     )
-    profile_row = await _ensure_student_profile(db, normalized_roll) if can_view_student_profile else None
+    student_row = (
+        await _get_student_record(db, normalized_roll)
+        if can_view_student_profile and normalized_roll
+        else None
+    )
+
+    student_user = await db.get(User, student_row.user_id) if student_row is not None else None
 
     # Normalized resumes per student roll
     resume_rows = (
@@ -1100,16 +1156,7 @@ async def get_portal_bootstrap_state(
                     )
                 ).scalars()
             }
-            scoped_student_emails.update(
-                email.strip().lower()
-                for email in (
-                    await db.execute(
-                        select(StudentProfileRecord.iitm_email).where(
-                            func.upper(StudentProfileRecord.student_roll).in_(scoped_rolls)
-                        )
-                    )
-                ).scalars()
-            )
+
             global_payload["registrations"] = [
                 registration
                 for registration in registrations
@@ -1147,7 +1194,27 @@ async def get_portal_bootstrap_state(
 
     if is_student:
         examiner_slots = global_payload.get("examinerSlots", [])
+
         if isinstance(examiner_slots, list):
+            examiner_users = (
+                (
+                    await db.execute(
+                        select(User)
+                        .join(UserRole, UserRole.user_id == User.id)
+                        .join(Role, Role.id == UserRole.role_id)
+                        .where(Role.name == RoleName.EXAMINER)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+            approved_examiner_emails = {
+                str(examiner.email).strip().lower()
+                for examiner in examiner_users
+                if examiner.is_active and str(examiner.approval_status).upper() == "APPROVED"
+            }
+
             global_payload["examinerSlots"] = [
                 {
                     key: value
@@ -1156,9 +1223,12 @@ async def get_portal_bootstrap_state(
                 }
                 for slot in examiner_slots
                 if isinstance(slot, dict)
+                and str(slot.get("instructorEmail", slot.get("instructor_email", "")) or "").strip().lower()
+                in approved_examiner_emails
             ]
         else:
             global_payload.pop("examinerSlots", None)
+
     elif is_examiner:
         examiner_email = principal.user.email.strip().lower()
         examiner_slots = global_payload.get("examinerSlots", [])
@@ -1175,7 +1245,7 @@ async def get_portal_bootstrap_state(
     elif not is_staff:
         global_payload.pop("examinerSlots", None)
 
-    roll_docs_key = f"STUDENT_DOCS::{normalized_roll}"
+    roll_docs_key = f"STUDENT_DOCS::{normalized_roll}" if normalized_roll else None
     roll_docs_row = (
         (
             await db.execute(
@@ -1208,46 +1278,44 @@ async def get_portal_bootstrap_state(
         else None
     )
 
-    if slot_rows:
-        global_payload["oneOnOneSlots"] = [
-            {
-                "id": s.id,
-                "studentEmail": s.student_email,
-                "studentName": s.student_name,
-                "date": s.date,
-                "slotTime": s.slot_time,
-                "instructor": s.instructor,
-                "instructorEmail": s.instructor_email,
-                "status": s.status,
-                "instructorFeedback": s.instructor_feedback,
-                "isPlacementReady": s.is_placement_ready,
-                "programmingRating": s.programming_rating,
-                "dataScienceRating": s.data_science_rating,
-                "communicationRating": s.communication_rating,
-                "remedialTasks": s.remedial_tasks or [],
-                "completedAt": s.completed_at,
-            }
-            for s in slot_rows
-        ]
+    global_payload["oneOnOneSlots"] = [
+        {
+            "id": s.id,
+            "studentEmail": s.student_email,
+            "studentName": s.student_name,
+            "date": s.date,
+            "slotTime": s.slot_time,
+            "instructor": s.instructor,
+            "instructorEmail": s.instructor_email,
+            "status": s.status,
+            "instructorFeedback": s.instructor_feedback,
+            "isPlacementReady": s.is_placement_ready,
+            "programmingRating": s.programming_rating,
+            "dataScienceRating": s.data_science_rating,
+            "communicationRating": s.communication_rating,
+            "remedialTasks": s.remedial_tasks or [],
+            "completedAt": s.completed_at,
+        }
+        for s in slot_rows
+    ]
 
-    if eval_rows:
-        global_payload["evaluations"] = [
-            {
-                "id": e.id,
-                "studentRoll": e.student_roll,
-                "examinerEmail": e.examiner_email,
-                "skillsets": e.skillsets or [],
-                "programmingRating": e.programming_rating,
-                "dataScienceRating": e.data_science_rating,
-                "communicationRating": e.communication_rating,
-                "isPlacementReady": e.is_placement_ready,
-                "performingExceptionallyGood": e.performing_exceptionally_good,
-                "remedialTasks": e.remedial_tasks or [],
-                "notes": e.notes,
-                "evaluatedAt": e.evaluated_at,
-            }
-            for e in eval_rows
-        ]
+    global_payload["evaluations"] = [
+        {
+            "id": e.id,
+            "studentRoll": e.student_roll,
+            "examinerEmail": e.examiner_email,
+            "skillsets": e.skillsets or [],
+            "programmingRating": e.programming_rating,
+            "dataScienceRating": e.data_science_rating,
+            "communicationRating": e.communication_rating,
+            "isPlacementReady": e.is_placement_ready,
+            "performingExceptionallyGood": e.performing_exceptionally_good,
+            "remedialTasks": e.remedial_tasks or [],
+            "notes": e.notes,
+            "evaluatedAt": e.evaluated_at,
+        }
+        for e in eval_rows
+    ]
 
     if app_rows:
         global_payload["applications"] = [
@@ -1346,29 +1414,52 @@ async def get_portal_bootstrap_state(
         ],
         studentProfile=(
             StudentProfileDTO(
-                studentRoll=profile_row.student_roll,
-                fullName=profile_row.full_name,
-                iitmEmail=profile_row.iitm_email,
-                personalEmail=profile_row.personal_email,
-                mobileNumber=profile_row.mobile_number,
-                cgpa=profile_row.cgpa,
-                activeBacklogs=profile_row.active_backlogs,
-                programLevel=profile_row.program_level,
-                degreeType=profile_row.degree_type,
-                applyingTrack=profile_row.applying_track,
-                targetDomain=profile_row.target_domain,
-                headline=profile_row.headline,
-                githubUrl=profile_row.github_url,
-                linkedinUrl=profile_row.linkedin_url,
-                kaggleUrl=profile_row.kaggle_url,
-                portfolioUrl=profile_row.portfolio_url,
-                skills=profile_row.skills or [],
-                projects=profile_row.projects or [],
-                experiences=profile_row.experiences or [],
-                isSuspended=profile_row.is_suspended,
-                noShowCount=profile_row.no_show_count,
+                studentRoll=student_row.roll_number,
+                fullName=student_user.full_name,
+                iitmEmail=student_user.email,
+                personalEmail=student_row.profile.personal_email or "",
+                mobileNumber=student_row.profile.phone or "",
+                cgpa=str(student_row.cgpa),
+                activeBacklogs=student_row.active_backlogs,
+                program=student_row.program,
+                programLevel=student_row.current_level.value,
+                degreeType=student_row.degree_type.value,
+                applyingTrack=student_row.applying_track,
+                targetDomain=student_row.target_domain,
+                headline=student_row.profile.headline or "",
+                githubUrl=student_row.profile.github_url or "",
+                linkedinUrl=student_row.profile.linkedin_url or "",
+                kaggleUrl=student_row.profile.kaggle_url or "",
+                portfolioUrl=student_row.profile.portfolio_url or "",
+                skills=[skill.skill_name for skill in student_row.skills],
+                projects=[
+                    {
+                        "id": str(project.id),
+                        "title": project.title,
+                        "description": project.description,
+                        "techStack": project.tech_stack,
+                        "repoUrl": project.repo_url,
+                        "liveUrl": project.live_url,
+                    }
+                    for project in student_row.projects
+                ],
+                experiences=[
+                    {
+                        "id": str(experience.id),
+                        "organization": experience.organization,
+                        "roleTitle": experience.role_title,
+                        "experienceType": experience.experience_type,
+                        "description": experience.description,
+                        "isCurrent": experience.is_current,
+                        "startDate": (experience.start_date.isoformat() if experience.start_date else None),
+                        "endDate": (experience.end_date.isoformat() if experience.end_date else None),
+                    }
+                    for experience in student_row.experiences
+                ],
+                isSuspended=student_row.is_suspended,
+                noShowCount=student_row.no_show_count,
             )
-            if profile_row
+            if (student_row is not None and student_row.profile is not None and student_user is not None)
             else None
         ),
         helpdeskTickets=[
@@ -1421,13 +1512,21 @@ async def sync_portal_state(
             )
         normalized_roll = authenticated_student.roll_number.strip().upper()
     else:
-        normalized_roll = payload.studentRoll.strip().upper() or "21F3001013"
+        normalized_roll = (
+            "" if principal.active_role == RoleName.RECRUITER else payload.studentRoll.strip().upper()
+        )
 
     # 1. Training stages (BRULE-09: max 2 attempts)
     if payload.trainingStages and principal.active_role in {
         RoleName.PLACEMENT_COORDINATOR,
         RoleName.ADMIN,
     }:
+        if not normalized_roll:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a student before saving training stages.",
+            )
+
         existing_stages = await _ensure_roll_stages(db, normalized_roll)
         stage_map = {s.stage_id: s for s in existing_stages}
         for st in payload.trainingStages:
@@ -1489,8 +1588,14 @@ async def sync_portal_state(
                     )
                 )
 
-    # 3. Student Career & Academic Profile
+        # 3. Student Career & Academic Profile
     if payload.studentProfile:
+        if not normalized_roll:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a student before saving student profile information.",
+            )
+
         p = payload.studentProfile
 
         if principal.active_role in {
@@ -1498,43 +1603,154 @@ async def sync_portal_state(
             RoleName.PLACEMENT_COORDINATOR,
             RoleName.ADMIN,
         }:
-            existing_profile = await db.get(StudentProfileRecord, normalized_roll)
-
-            if principal.active_role == RoleName.STUDENT:
-                # Preserve administrative fields against student tampering.
-                is_suspended = existing_profile.is_suspended if existing_profile else False
-                no_show_count = existing_profile.no_show_count if existing_profile else 0
-                profile_email = principal.user.email
-            else:
-                is_suspended = p.isSuspended
-                no_show_count = p.noShowCount
-                profile_email = p.iitmEmail
-
-            await db.merge(
-                StudentProfileRecord(
-                    student_roll=normalized_roll,
-                    full_name=p.fullName,
-                    iitm_email=profile_email,
-                    personal_email=p.personalEmail,
-                    mobile_number=p.mobileNumber,
-                    cgpa=p.cgpa,
-                    active_backlogs=p.activeBacklogs,
-                    program_level=p.programLevel,
-                    degree_type=p.degreeType,
-                    applying_track=p.applyingTrack,
-                    target_domain=p.targetDomain,
-                    headline=p.headline,
-                    github_url=p.githubUrl,
-                    linkedin_url=p.linkedinUrl,
-                    kaggle_url=p.kaggleUrl,
-                    portfolio_url=p.portfolioUrl,
-                    skills=p.skills,
-                    projects=p.projects,
-                    experiences=p.experiences,
-                    is_suspended=is_suspended,
-                    no_show_count=no_show_count,
-                )
+            # Only update an existing canonical Student.
+            # Never fabricate a Student from portal sync.
+            result = await db.execute(
+                select(Student)
+                .options(selectinload(Student.profile))
+                .where(func.upper(Student.roll_number) == normalized_roll)
             )
+            student = result.scalar_one_or_none()
+
+            if student is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Canonical student record was not found.",
+                )
+
+            supplied = p.model_fields_set
+
+            # Academic and placement fields.
+            if "program" in supplied and p.program is not None:
+                student.program = p.program
+
+            if "programLevel" in supplied and p.programLevel is not None:
+                student.current_level = p.programLevel
+
+            if "degreeType" in supplied and p.degreeType is not None:
+                student.degree_type = p.degreeType
+
+            if "cgpa" in supplied and p.cgpa is not None:
+                student.cgpa = p.cgpa
+
+            if "activeBacklogs" in supplied and p.activeBacklogs is not None:
+                student.active_backlogs = p.activeBacklogs
+
+            if "applyingTrack" in supplied:
+                student.applying_track = p.applyingTrack
+
+            if "targetDomain" in supplied:
+                student.target_domain = p.targetDomain
+
+            # Administrative fields cannot be changed by a Student.
+            if principal.active_role in {
+                RoleName.PLACEMENT_COORDINATOR,
+                RoleName.ADMIN,
+            }:
+                if "isSuspended" in supplied and p.isSuspended is not None:
+                    student.is_suspended = p.isSuspended
+
+                if "noShowCount" in supplied and p.noShowCount is not None:
+                    student.no_show_count = p.noShowCount
+
+            # Ensure the one-to-one canonical profile exists.
+            profile = student.profile
+
+            if profile is None:
+                profile = StudentProfile(student_id=student.id)
+                db.add(profile)
+                await db.flush()
+
+            # Personal information.
+            if "gender" in supplied:
+                profile.gender = p.gender
+
+            if "category" in supplied and p.category is not None:
+                profile.category = p.category
+
+            if "personalEmail" in supplied:
+                profile.personal_email = p.personalEmail.strip().lower() if p.personalEmail else None
+
+            if "mobileNumber" in supplied:
+                profile.phone = p.mobileNumber
+
+            if "city" in supplied:
+                profile.city = p.city
+
+            if "state" in supplied:
+                profile.state = p.state
+
+            # Professional information.
+            if "isWorkingProfessional" in supplied and p.isWorkingProfessional is not None:
+                profile.is_working_professional = p.isWorkingProfessional
+
+            if "yearsOfExperience" in supplied:
+                profile.years_of_experience = p.yearsOfExperience
+
+            if "workDomain" in supplied:
+                profile.work_domain = p.workDomain
+
+            if "presentCompany" in supplied:
+                profile.present_company = p.presentCompany
+
+            if "workLocation" in supplied:
+                profile.work_location = p.workLocation
+
+            if "currentCtcLpa" in supplied:
+                profile.current_ctc_lpa = p.currentCtcLpa
+
+            # Career profile.
+            if "headline" in supplied:
+                profile.headline = p.headline
+
+            if "bio" in supplied:
+                profile.bio = p.bio
+
+            if "githubUrl" in supplied:
+                profile.github_url = p.githubUrl
+
+            if "linkedinUrl" in supplied:
+                profile.linkedin_url = p.linkedinUrl
+
+            if "kaggleUrl" in supplied:
+                profile.kaggle_url = p.kaggleUrl
+
+            if "portfolioUrl" in supplied:
+                profile.portfolio_url = p.portfolioUrl
+
+            if "preferredRoles" in supplied:
+                profile.preferred_roles = p.preferredRoles
+
+            if "preferredLocations" in supplied:
+                profile.preferred_locations = p.preferredLocations
+
+            if "isOpenToRelocate" in supplied and p.isOpenToRelocate is not None:
+                profile.is_open_to_relocate = p.isOpenToRelocate
+
+            # Skills are additive here. Empty arrays must never delete
+            # skills already stored in the canonical child table.
+            if p.skills:
+                existing_result = await db.execute(
+                    select(StudentSkill.skill_name).where(StudentSkill.student_id == student.id)
+                )
+                existing_skills = {name.strip().casefold() for name in existing_result.scalars().all()}
+
+                for skill_name in p.skills:
+                    clean_skill = skill_name.strip()
+
+                    if clean_skill and clean_skill.casefold() not in existing_skills:
+                        db.add(
+                            StudentSkill(
+                                student_id=student.id,
+                                skill_name=clean_skill,
+                            )
+                        )
+                        existing_skills.add(clean_skill.casefold())
+
+            # fullName and iitmEmail are identity fields owned by User.
+            # Marksheet metadata is owned by the marksheet upload endpoint.
+            # Project and experience writes will be handled separately
+            # through canonical child-record persistence.
 
     # 4. Helpdesk Tickets
     if payload.helpdeskTickets:
@@ -2542,6 +2758,7 @@ async def sync_portal_state(
 
             merged_ex_slots = []
             seen_ids = set()
+            seen_examiner_slots = set()
 
             for inc in incoming_ex_slots:
                 if not isinstance(inc, dict):
@@ -2570,11 +2787,126 @@ async def sync_portal_state(
                 else:
                     incoming_status = str(inc.get("status", "OPEN")).upper()
                     has_request_identity = bool(inc.get("requestedByEmail") or inc.get("requestedByName"))
+
                     if incoming_status != "OPEN" or has_request_identity:
                         raise HTTPException(
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail="Booking identity and status must be managed through slot workflows.",
                         )
+
+                    # Preserve unchanged legacy OPEN slots. They will not be exposed to
+                    # students unless their examiner account is verified at bootstrap.
+                    unchanged = (
+                        prev is not None
+                        and all(
+                            str(inc.get(field, "") or "").strip() == str(prev.get(field, "") or "").strip()
+                            for field in ("date", "slotTime", "instructor", "domain")
+                        )
+                        and str(inc.get("instructorEmail", inc.get("instructor_email", "")) or "")
+                        .strip()
+                        .lower()
+                        == str(prev.get("instructorEmail", prev.get("instructor_email", "")) or "")
+                        .strip()
+                        .lower()
+                    )
+
+                    if unchanged:
+                        old_email = (
+                            str(prev.get("instructorEmail", prev.get("instructor_email", "")) or "")
+                            .strip()
+                            .lower()
+                        )
+                        old_date = str(prev.get("date", "") or "").strip()
+                        old_time = str(prev.get("slotTime", "") or "").strip()
+
+                        if old_email and old_date and old_time:
+                            seen_examiner_slots.add((old_email, old_date, old_time.casefold()))
+
+                        merged_ex_slots.append(prev)
+                        continue
+
+                    examiner_email = (
+                        str(inc.get("instructorEmail", inc.get("instructor_email", "")) or "").strip().lower()
+                    )
+
+                    if not examiner_email:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Slot {sid}: Examiner Email is required.",
+                        )
+
+                    date_value = str(inc.get("date", "") or "").strip()
+                    try:
+                        parsed_date = datetime.strptime(date_value, "%Y-%m-%d").date()
+                        if parsed_date.strftime("%Y-%m-%d") != date_value:
+                            raise ValueError()
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Slot {sid}: date must be YYYY-MM-DD.",
+                        )
+
+                    if parsed_date < datetime.now(timezone.utc).date():
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Slot {sid}: past dates are not allowed.",
+                        )
+
+                    slot_time = str(inc.get("slotTime", "") or "").strip()
+                    if not slot_time:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Slot {sid}: slot time is required.",
+                        )
+
+                    examiner = (
+                        await db.execute(
+                            select(User)
+                            .join(UserRole, UserRole.user_id == User.id)
+                            .join(Role, Role.id == UserRole.role_id)
+                            .where(
+                                func.lower(User.email) == examiner_email,
+                                Role.name == RoleName.EXAMINER,
+                            )
+                            .with_for_update()
+                        )
+                    ).scalar_one_or_none()
+
+                    if examiner is None:
+                        raise HTTPException(
+                            status_code=404,
+                            detail=f"Slot {sid}: registered Examiner account not found.",
+                        )
+
+                    if not examiner.is_active or str(examiner.approval_status).upper() != "APPROVED":
+                        raise HTTPException(
+                            status_code=403,
+                            detail=f"Slot {sid}: Examiner account is inactive or not approved.",
+                        )
+
+                    examiner_name = str(examiner.full_name or "").strip()
+                    if not examiner_name:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Slot {sid}: registered Examiner name is missing.",
+                        )
+
+                    examiner_key = (
+                        examiner.email.strip().lower(),
+                        date_value,
+                        slot_time.casefold(),
+                    )
+                    if examiner_key in seen_examiner_slots:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f"Slot {sid}: duplicate Examiner date/time.",
+                        )
+
+                    seen_examiner_slots.add(examiner_key)
+
+                    # The registered account is authoritative for identity and display name.
+                    inc["instructorEmail"] = examiner.email.strip().lower()
+                    inc["instructor"] = examiner_name
                     merged_ex_slots.append(inc)
 
             for prev in existing_ex_slots:

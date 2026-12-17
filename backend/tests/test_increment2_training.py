@@ -239,6 +239,22 @@ async def test_examiner_can_evaluate_only_approved_assigned_student():
                 "role": "STUDENT",
                 "password": "StudentPass_123!",
                 "organization_or_dept": "IIT Madras",
+                "student_profile": {
+                    "rollNumber": "22F3001235",
+                    "program": "BS_DATA_SCIENCE",
+                    "currentLevel": "BSC",
+                    "degreeType": "STANDALONE",
+                    "cgpa": "8.00",
+                    "activeBacklogs": 0,
+                    "gender": "Prefer not to say",
+                    "personalEmail": "other.student.personal@example.com",
+                    "mobileNumber": "9876543210",
+                    "state": "Tamil Nadu",
+                    "category": "GENERAL",
+                    "isWorkingProfessional": False,
+                    "applyingTrack": "FULL_TIME",
+                    "targetDomain": "DATA_SCIENCE",
+                },
             },
         )
         assert other_student_registration.status_code == 201

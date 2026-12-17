@@ -30,6 +30,13 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     title: string;
     url: string;
   } | null>(null);
+  const [coordinatorDossier, setCoordinatorDossier] = useState<{
+    loading: boolean;
+    error: string | null;
+    reg: any;
+    data: any | null;
+  } | null>(null);
+  const [coordinatorStudentSearch, setCoordinatorStudentSearch] = useState("");
   const toDriveEmbedUrl = (rawUrl: string) => {
     const m = rawUrl.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
     if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
@@ -37,6 +44,47 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     if (mOpen && mOpen[1])
       return `https://drive.google.com/file/d/${mOpen[1]}/preview`;
     return rawUrl;
+  };
+  const handleOpenCoordinatorDossier = async (reg: any) => {
+    setInlineDocPreview(null);
+    setCoordinatorDossier({
+      loading: true,
+      error: null,
+      reg,
+      data: null,
+    });
+
+    try {
+      const response = await apiFetch(
+        `/api/v1/students/admin/${encodeURIComponent(reg.id)}/dossier?email=${encodeURIComponent(reg.email)}`,
+      );
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(
+          body.detail || `Unable to load Student Dossier (${response.status})`,
+        );
+      }
+
+      const data = await response.json();
+
+      setCoordinatorDossier({
+        loading: false,
+        error: null,
+        reg,
+        data,
+      });
+    } catch (error) {
+      setCoordinatorDossier({
+        loading: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to retrieve Student Dossier.",
+        reg,
+        data: null,
+      });
+    }
   };
   const {
     activePoolSize,
@@ -82,6 +130,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     handleDownloadSampleSlotsCsv,
     handleDownloadSampleTrainingCsv,
     handleDownloadFullTrainingReportCsv,
+    handleDownloadExaminerVivaReportCsv,
     handleLogActivityPoint,
     handlePasteSlotRowsSubmit,
     handleQuestionBankFileUpload,
@@ -171,6 +220,22 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     trainingStages,
     user,
   } = ctx;
+
+  const coordinatorStudents = useMemo(() => {
+    const query = coordinatorStudentSearch.trim().toLowerCase();
+
+    return (registrations || [])
+      .filter((reg: any) => reg.role === "STUDENT")
+      .filter((reg: any) => {
+        if (!query) return true;
+
+        return [reg.fullName, reg.email, reg.id, reg.orgOrDept].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(query),
+        );
+      });
+  }, [registrations, coordinatorStudentSearch]);
 
   const effectiveOneOnOneSlots = useMemo(() => {
     return oneOnOneSlots.map((slot: any) => {
@@ -433,6 +498,13 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadExaminerVivaReportCsv}
+                      className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-600 text-xs font-semibold text-white"
+                    >
+                      Download 1-on-1 Evaluation Report (.CSV)
+                    </button>
                     <button
                       type="button"
                       onClick={handleDownloadSampleSlotsCsv}
@@ -1123,7 +1195,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </label>
                     <input
                       type="text"
-                      value={coordTargetRoll}
+                      value={coordTargetRoll || ""}
                       onChange={(e: any) =>
                         setCoordTargetRoll(e.target.value.toUpperCase())
                       }
@@ -1136,16 +1208,28 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           String(r.email || "")
                             .toUpperCase()
                             .startsWith(
-                              `${coordTargetRoll.trim().toUpperCase()}@`,
+                              `${(coordTargetRoll || "").trim().toUpperCase()}@`,
                             ),
                       );
                       if (!matchedReg) return null;
                       const d = matchedReg.studentProfileDetails;
                       return (
-                        <div className="mt-1.5 text-[10px] text-indigo-300 bg-indigo-950/40 border border-indigo-500/30 rounded px-2 py-1">
-                          {d
-                            ? `${matchedReg.fullName} • ${d.programLevel} • Track: ${d.applyingTrack} • ${d.targetDomain} • CGPA ${d.cgpa || "N/A"}`
-                            : `${matchedReg.fullName} • ${matchedReg.orgOrDept}`}
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-[10px] text-indigo-300 bg-indigo-950/40 border border-indigo-500/30 rounded px-2 py-1">
+                            {d
+                              ? `${matchedReg.fullName} • ${d.programLevel} • Track: ${d.applyingTrack} • ${d.targetDomain} • CGPA ${d.cgpa || "N/A"}`
+                              : `${matchedReg.fullName} • ${matchedReg.orgOrDept}`}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleOpenCoordinatorDossier(matchedReg)
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold"
+                          >
+                            Full Profile
+                          </button>
                         </div>
                       );
                     })()}
@@ -1381,7 +1465,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 </label>
                 <input
                   type="text"
-                  value={coordTargetRoll}
+                  value={coordTargetRoll || ""}
                   onChange={(e: any) =>
                     setCoordTargetRoll(e.target.value.toUpperCase())
                   }
@@ -1942,6 +2026,97 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   return (
     <>
       <div className="space-y-8">
+        {!ctx.questionBanksOnly && user?.role === "PLACEMENT_COORDINATOR" && (
+          <section className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-indigo-400" />
+                  Students Directory
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Search registered students and open their complete academic,
+                  personal, project and placement profile.
+                </p>
+              </div>
+
+              <span className="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
+                {coordinatorStudents.length} Students
+              </span>
+            </div>
+
+            <input
+              type="text"
+              value={coordinatorStudentSearch}
+              onChange={(e) => setCoordinatorStudentSearch(e.target.value)}
+              placeholder="Search by student name, email or user ID..."
+              className="w-full md:w-96 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500"
+            />
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th className="py-3 pr-4">Student</th>
+                    <th className="py-3 pr-4">Department / Organization</th>
+                    <th className="py-3 pr-4">Registration Status</th>
+                    <th className="py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-800/70 text-xs">
+                  {coordinatorStudents.map((reg: any) => (
+                    <tr key={reg.id} className="hover:bg-slate-950/60">
+                      <td className="py-3 pr-4">
+                        <div className="font-semibold text-white">
+                          {reg.fullName || "Name unavailable"}
+                        </div>
+                        <div className="text-slate-400 mt-1">{reg.email}</div>
+                      </td>
+
+                      <td className="py-3 pr-4 text-slate-300">
+                        {reg.orgOrDept || "IITM BS Portal"}
+                      </td>
+
+                      <td className="py-3 pr-4">
+                        <span
+                          className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
+                            reg.status === "APPROVED"
+                              ? "bg-emerald-500/10 text-emerald-300"
+                              : "bg-amber-500/10 text-amber-300"
+                          }`}
+                        >
+                          {reg.status || "UNKNOWN"}
+                        </span>
+                      </td>
+
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenCoordinatorDossier(reg)}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold"
+                        >
+                          Full Profile
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {coordinatorStudents.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-8 text-center text-slate-500"
+                      >
+                        No student registrations found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
         {user.role === "STUDENT" &&
           (() => {
             const mySlots = effectiveOneOnOneSlots.filter(
@@ -2269,8 +2444,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 return a.domain === studentTargetDomain;
               if (a.table === "TABLE_3")
                 return (
-                  (studentApplyingTrack === "FULL_TIME" ||
-                    studentApplyingTrack === "BOTH") &&
+                  studentApplyingTrack === "FULL_TIME" &&
                   a.domain === studentTargetDomain
                 );
               return false;
@@ -2787,8 +2961,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     ? tracks.filter(
                         (t: any) =>
                           t.domain === studentTargetDomain &&
-                          (studentApplyingTrack === "BOTH" ||
-                            t.track === studentApplyingTrack),
+                          (studentApplyingTrack === "FULL_TIME" ||
+                            t.track === "INTERNSHIP"),
                       )
                     : tracks
                   ).map((t: any) => {
@@ -3636,6 +3810,802 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             )}
                         </div>
                       ))
+                    )}
+                    {coordinatorDossier && (
+                      <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-3 sm:p-6">
+                        <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl">
+                          <div className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 p-4 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="text-base font-bold text-white">
+                                  {coordinatorDossier.reg.fullName} — Student
+                                  Dossier
+                                </h2>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                    (coordinatorDossier.data?.approval_status ||
+                                      coordinatorDossier.reg.status) ===
+                                    "APPROVED"
+                                      ? "bg-emerald-500/15 text-emerald-300"
+                                      : "bg-amber-500/15 text-amber-300"
+                                  }`}
+                                >
+                                  {coordinatorDossier.data?.approval_status ||
+                                    coordinatorDossier.reg.status ||
+                                    "UNKNOWN"}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 mt-1">
+                                {coordinatorDossier.reg.email} • ID:{" "}
+                                {coordinatorDossier.data?.user_id ||
+                                  coordinatorDossier.reg.id}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineDocPreview(null);
+                                setCoordinatorDossier(null);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs shrink-0"
+                            >
+                              Close ✕
+                            </button>
+                          </div>
+
+                          <div className="p-5 space-y-4">
+                            {coordinatorDossier.loading && (
+                              <p className="text-sm text-slate-400">
+                                Loading canonical Student Dossier...
+                              </p>
+                            )}
+
+                            {coordinatorDossier.error && (
+                              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                                {coordinatorDossier.error}
+                              </div>
+                            )}
+
+                            {coordinatorDossier.data &&
+                              (() => {
+                                const d = coordinatorDossier.data;
+                                const p = d.profile || {};
+                                const resumes = Array.isArray(d.resumes)
+                                  ? d.resumes
+                                  : [];
+                                const projects = Array.isArray(d.projects)
+                                  ? d.projects
+                                  : [];
+                                const experiences = Array.isArray(d.experiences)
+                                  ? d.experiences
+                                  : [];
+                                const studentEmail = String(d.email || "")
+                                  .trim()
+                                  .toLowerCase();
+                                const rollNumber = String(
+                                  d.roll_number ||
+                                    studentEmail.split("@")[0] ||
+                                    "",
+                                )
+                                  .trim()
+                                  .toLowerCase();
+                                const studentName = String(d.full_name || "")
+                                  .trim()
+                                  .toLowerCase();
+                                const studentEvals = (evaluations || []).filter(
+                                  (ev: any) => {
+                                    const evalEmail = String(
+                                      ev.studentEmail || "",
+                                    )
+                                      .trim()
+                                      .toLowerCase();
+                                    const evalIdentityText =
+                                      `${ev.studentRoll || ""} ${ev.studentEmail || ""}`
+                                        .trim()
+                                        .toLowerCase();
+                                    return (
+                                      (!!d.student_id &&
+                                        ev.studentId === d.student_id) ||
+                                      (!!studentEmail &&
+                                        evalEmail === studentEmail) ||
+                                      (!!rollNumber &&
+                                        evalIdentityText.includes(
+                                          rollNumber,
+                                        )) ||
+                                      (!!studentName &&
+                                        evalIdentityText.includes(studentName))
+                                    );
+                                  },
+                                );
+
+                                const sections = [
+                                  {
+                                    title: "1. Academic Scorecard & Standing",
+                                    content: (
+                                      <div className="space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <h4 className="text-[11px] font-semibold text-indigo-300">
+                                            Official Academic Scorecard
+                                          </h4>
+                                          {p.marksheet_drive_url ||
+                                          p.marksheet_file_name ? (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              {p.marksheet_drive_url && (
+                                                <a
+                                                  href={p.marksheet_drive_url}
+                                                  target="_blank"
+                                                  rel="noreferrer"
+                                                  className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px]"
+                                                >
+                                                  Open Scorecard Drive Link ↗
+                                                </a>
+                                              )}
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const targetUrl =
+                                                    p.marksheet_drive_url ||
+                                                    `https://drive.iitm.ac.in/scorecards/${encodeURIComponent(
+                                                      p.marksheet_file_name,
+                                                    )}`;
+                                                  setInlineDocPreview(
+                                                    inlineDocPreview?.url ===
+                                                      targetUrl
+                                                      ? null
+                                                      : {
+                                                          title: `${d.full_name} — Official BS Scorecard`,
+                                                          url: targetUrl,
+                                                        },
+                                                  );
+                                                }}
+                                                className="px-3 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 font-semibold text-[11px]"
+                                              >
+                                                {inlineDocPreview?.title ===
+                                                `${d.full_name} — Official BS Scorecard`
+                                                  ? "Hide Inline Preview"
+                                                  : "Inline Preview Scorecard"}
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <span className="text-[11px] text-amber-300">
+                                              No BS Scorecard Drive link saved
+                                              yet
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {p.marksheet_drive_url && (
+                                          <div className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px]">
+                                            <span className="text-slate-400">
+                                              Scorecard Drive URL:{" "}
+                                            </span>
+                                            <a
+                                              href={p.marksheet_drive_url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="text-sky-300 hover:underline break-all font-mono"
+                                            >
+                                              {p.marksheet_drive_url}
+                                            </a>
+                                          </div>
+                                        )}
+
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                                            <div className="text-[10px] text-slate-400">
+                                              CGPA
+                                            </div>
+                                            <div className="text-base font-bold text-emerald-300 mt-0.5">
+                                              {d.cgpa ?? "—"} / 10.0
+                                            </div>
+                                          </div>
+                                          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                                            <div className="text-[10px] text-slate-400">
+                                              Roll Number
+                                            </div>
+                                            <div className="text-sm font-semibold text-white mt-0.5 font-mono">
+                                              {d.roll_number || "—"}
+                                            </div>
+                                          </div>
+                                          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                                            <div className="text-[10px] text-slate-400">
+                                              Program &amp; Level
+                                            </div>
+                                            <div className="text-xs font-semibold text-indigo-200 mt-0.5">
+                                              {d.program || "—"} •{" "}
+                                              {d.current_level || "—"}
+                                            </div>
+                                          </div>
+                                          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                                            <div className="text-[10px] text-slate-400">
+                                              Standing / Backlogs
+                                            </div>
+                                            <div className="text-xs font-semibold text-slate-200 mt-0.5">
+                                              {d.academic_standing || "—"} (
+                                              {d.active_backlogs ?? "—"}{" "}
+                                              backlogs)
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {studentEvals.length > 0 && (
+                                          <div className="pt-2 border-t border-slate-800/80">
+                                            <div className="text-[11px] font-semibold text-indigo-300 mb-1.5">
+                                              Examiner Assessment &amp; Viva
+                                              Scorecards ({studentEvals.length})
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                              {studentEvals.map(
+                                                (ev: any, index: number) => (
+                                                  <div
+                                                    key={ev.id || index}
+                                                    className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2"
+                                                  >
+                                                    <div>
+                                                      <div className="font-semibold text-slate-100">
+                                                        {ev.domain ||
+                                                          "Technical Assessment"}
+                                                      </div>
+                                                      <div className="text-[10px] text-slate-400">
+                                                        Examiner:{" "}
+                                                        {ev.examinerName ||
+                                                          ev.examinerEmail ||
+                                                          "Panel"}
+                                                      </div>
+                                                    </div>
+                                                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                                                      {ev.score ??
+                                                        ev.vivaScore ??
+                                                        "Cleared"}
+                                                    </span>
+                                                  </div>
+                                                ),
+                                              )}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    ),
+                                  },
+                                  {
+                                    title: `2. Uploaded Resumes (${resumes.length} Active)`,
+                                    content: (
+                                      <div className="space-y-2.5">
+                                        {resumes.length === 0 ? (
+                                          <p className="text-slate-400">
+                                            Student has not uploaded any resumes
+                                            yet.
+                                          </p>
+                                        ) : (
+                                          resumes.map((resume: any) => (
+                                            <div
+                                              key={resume.id}
+                                              className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2"
+                                            >
+                                              <div>
+                                                <div className="font-semibold text-slate-100 flex flex-wrap items-center gap-2">
+                                                  <span>
+                                                    {resume.label ||
+                                                      resume.file_name ||
+                                                      "Resume"}
+                                                  </span>
+                                                  {resume.is_default && (
+                                                    <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                                                      DEFAULT RESUME
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="text-[11px] text-slate-400 mt-0.5">
+                                                  File:{" "}
+                                                  {resume.file_name || "—"} •{" "}
+                                                  {resume.file_size_label ||
+                                                    (resume.file_size_bytes
+                                                      ? `${Math.max(1, Math.round(resume.file_size_bytes / 1024))} KB`
+                                                      : "Size unavailable")}
+                                                </div>
+                                              </div>
+                                              <div className="flex flex-wrap items-center gap-2">
+                                                {resume.drive_url && (
+                                                  <a
+                                                    href={resume.drive_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px]"
+                                                  >
+                                                    Open Drive Link ↗
+                                                  </a>
+                                                )}
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    const targetUrl =
+                                                      resume.drive_url ||
+                                                      `https://drive.iitm.ac.in/resumes/${encodeURIComponent(
+                                                        resume.file_name ||
+                                                          resume.label ||
+                                                          "resume",
+                                                      )}`;
+                                                    setInlineDocPreview(
+                                                      inlineDocPreview?.url ===
+                                                        targetUrl
+                                                        ? null
+                                                        : {
+                                                            title: `${d.full_name} — ${resume.label || resume.file_name || "Resume"}`,
+                                                            url: targetUrl,
+                                                          },
+                                                    );
+                                                  }}
+                                                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px]"
+                                                >
+                                                  {inlineDocPreview?.title ===
+                                                  `${d.full_name} — ${resume.label || resume.file_name || "Resume"}`
+                                                    ? "Hide Inline Preview"
+                                                    : "Inline Preview"}
+                                                </button>
+                                              </div>
+                                              {resume.drive_url && (
+                                                <div className="w-full pt-2 mt-1 border-t border-slate-800/80 text-[11px]">
+                                                  <span className="text-slate-400">
+                                                    Drive URL:{" "}
+                                                  </span>
+                                                  <a
+                                                    href={resume.drive_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-sky-300 hover:underline break-all font-mono"
+                                                  >
+                                                    {resume.drive_url}
+                                                  </a>
+                                                </div>
+                                              )}
+                                            </div>
+                                          ))
+                                        )}
+                                      </div>
+                                    ),
+                                  },
+                                  {
+                                    title:
+                                      "3. Personal Details, Skills & Portfolio Links",
+                                    content: (
+                                      <div className="space-y-3">
+                                        {p.headline && (
+                                          <div className="text-slate-200 font-semibold">
+                                            {p.headline}
+                                          </div>
+                                        )}
+                                        {p.bio && (
+                                          <p className="text-slate-400 leading-relaxed">
+                                            {p.bio}
+                                          </p>
+                                        )}
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Personal Email:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {p.personal_email || "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Mobile:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {p.phone || "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Location:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {[p.city, p.state]
+                                                .filter(Boolean)
+                                                .join(", ") || "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Category:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {p.category || "GENERAL"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Degree Type:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {d.degree_type || "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-slate-400">
+                                              Preferred Roles:{" "}
+                                            </span>
+                                            <span className="text-slate-200">
+                                              {p.preferred_roles || "—"}
+                                            </span>
+                                          </div>
+                                        </div>
+                                        {p.is_working_professional && (
+                                          <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+                                            Working Professional:{" "}
+                                            {p.present_company || "—"} (
+                                            {p.work_domain || "—"}) •{" "}
+                                            {p.years_of_experience ?? "—"} yrs •{" "}
+                                            {p.work_location || "—"} • Current
+                                            CTC: {p.current_ctc_lpa ?? "—"} LPA
+                                          </div>
+                                        )}
+                                        <div className="flex flex-wrap gap-2 pt-1">
+                                          {p.github_url && (
+                                            <a
+                                              href={p.github_url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold"
+                                            >
+                                              GitHub ↗
+                                            </a>
+                                          )}
+                                          {p.linkedin_url && (
+                                            <a
+                                              href={p.linkedin_url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="px-2.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                                            >
+                                              LinkedIn ↗
+                                            </a>
+                                          )}
+                                          {p.kaggle_url && (
+                                            <a
+                                              href={p.kaggle_url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="px-2.5 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold"
+                                            >
+                                              Kaggle ↗
+                                            </a>
+                                          )}
+                                          {p.portfolio_url && (
+                                            <a
+                                              href={p.portfolio_url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                                            >
+                                              Portfolio ↗
+                                            </a>
+                                          )}
+                                        </div>
+                                        {Array.isArray(d.skills) &&
+                                          d.skills.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 pt-1">
+                                              {d.skills.map((skill: any) => (
+                                                <span
+                                                  key={
+                                                    skill.id || skill.skill_name
+                                                  }
+                                                  className={`px-2.5 py-0.5 rounded-full text-[11px] border ${
+                                                    skill.is_verified
+                                                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
+                                                      : "bg-slate-950 border-slate-700 text-slate-300"
+                                                  }`}
+                                                >
+                                                  {skill.skill_name} (
+                                                  {skill.proficiency})
+                                                  {skill.is_verified
+                                                    ? " ✓"
+                                                    : ""}
+                                                </span>
+                                              ))}
+                                            </div>
+                                          )}
+                                      </div>
+                                    ),
+                                  },
+                                  {
+                                    title: `4. Projects (${projects.length})`,
+                                    content: (
+                                      <div className="space-y-2">
+                                        {projects.length === 0 ? (
+                                          <p className="text-slate-400">
+                                            No projects have been added by this
+                                            student.
+                                          </p>
+                                        ) : (
+                                          projects.map((project: any) => (
+                                            <div
+                                              key={project.id}
+                                              className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5"
+                                            >
+                                              <h5 className="text-sm font-semibold text-white">
+                                                {project.title}
+                                              </h5>
+                                              {project.description && (
+                                                <p className="text-xs text-slate-300 whitespace-pre-wrap">
+                                                  {project.description}
+                                                </p>
+                                              )}
+                                              {project.tech_stack && (
+                                                <p className="text-[11px] text-indigo-300">
+                                                  Technologies:{" "}
+                                                  {project.tech_stack}
+                                                </p>
+                                              )}
+                                              {(project.start_date ||
+                                                project.end_date) && (
+                                                <p className="text-[11px] text-slate-400">
+                                                  {project.start_date ||
+                                                    "Start date unavailable"}{" "}
+                                                  –{" "}
+                                                  {project.end_date ||
+                                                    "Present / not specified"}
+                                                </p>
+                                              )}
+                                              <div className="flex flex-wrap gap-3 text-[11px]">
+                                                {project.repo_url && (
+                                                  <a
+                                                    href={project.repo_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-sky-300 hover:underline"
+                                                  >
+                                                    Repository ↗
+                                                  </a>
+                                                )}
+                                                {project.live_url && (
+                                                  <a
+                                                    href={project.live_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-emerald-300 hover:underline"
+                                                  >
+                                                    Live Project ↗
+                                                  </a>
+                                                )}
+                                              </div>
+                                            </div>
+                                          ))
+                                        )}
+                                      </div>
+                                    ),
+                                  },
+                                  {
+                                    title: `5. Work Experience (${experiences.length})`,
+                                    content: (
+                                      <div className="space-y-2">
+                                        {experiences.length === 0 ? (
+                                          <p className="text-slate-400">
+                                            No work experience has been added by
+                                            this student.
+                                          </p>
+                                        ) : (
+                                          experiences.map((experience: any) => (
+                                            <div
+                                              key={experience.id}
+                                              className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5"
+                                            >
+                                              <h5 className="text-sm font-semibold text-white">
+                                                {experience.role_title}
+                                              </h5>
+                                              <p className="text-xs text-emerald-300">
+                                                {experience.organization}
+                                              </p>
+                                              <p className="text-[11px] text-slate-400">
+                                                {experience.experience_type} •{" "}
+                                                {experience.start_date ||
+                                                  "Start date unavailable"}{" "}
+                                                –{" "}
+                                                {experience.is_current
+                                                  ? "Present"
+                                                  : experience.end_date ||
+                                                    "End date unavailable"}
+                                              </p>
+                                              {experience.description && (
+                                                <p className="text-xs text-slate-300 whitespace-pre-wrap">
+                                                  {experience.description}
+                                                </p>
+                                              )}
+                                            </div>
+                                          ))
+                                        )}
+                                      </div>
+                                    ),
+                                  },
+                                  {
+                                    title: `6. 1-on-1 Viva & Examiner Evaluation Outcomes (${studentEvals.length})`,
+                                    content: (
+                                      <div className="space-y-2.5">
+                                        <div className="text-[11px] text-indigo-300">
+                                          Stage 3 Vetting Record
+                                        </div>
+                                        {studentEvals.length === 0 ? (
+                                          <p className="text-slate-400">
+                                            No 1-on-1 Examiner Viva evaluations
+                                            recorded for this candidate yet.
+                                          </p>
+                                        ) : (
+                                          studentEvals.map(
+                                            (ev: any, index: number) => (
+                                              <div
+                                                key={ev.id || index}
+                                                className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2.5"
+                                              >
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                  <div className="flex flex-wrap items-center gap-2">
+                                                    <span
+                                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ev.isPlacementReady ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}`}
+                                                    >
+                                                      {ev.isPlacementReady
+                                                        ? "PLACEMENT READY"
+                                                        : "NOT READY"}
+                                                    </span>
+                                                    {ev.performingExceptionallyGood && (
+                                                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 font-semibold">
+                                                        EXCEPTIONALLY GOOD
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  <span className="text-[11px] text-slate-400">
+                                                    {ev.evaluatedAt ||
+                                                      "Evaluation date unavailable"}
+                                                  </span>
+                                                </div>
+                                                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                                                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                                                    <span className="text-slate-400 block">
+                                                      Programming
+                                                    </span>
+                                                    <span className="font-bold text-white">
+                                                      {ev.programmingRating ??
+                                                        "—"}{" "}
+                                                      / 5
+                                                    </span>
+                                                  </div>
+                                                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                                                    <span className="text-slate-400 block">
+                                                      Data Science
+                                                    </span>
+                                                    <span className="font-bold text-white">
+                                                      {ev.dataScienceRating ??
+                                                        "—"}{" "}
+                                                      / 5
+                                                    </span>
+                                                  </div>
+                                                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                                                    <span className="text-slate-400 block">
+                                                      Communication
+                                                    </span>
+                                                    <span className="font-bold text-white">
+                                                      {ev.communicationRating ??
+                                                        "—"}{" "}
+                                                      / 5
+                                                    </span>
+                                                  </div>
+                                                </div>
+                                                <div className="text-[11px]">
+                                                  <span className="text-slate-400">
+                                                    Observed Skillsets:{" "}
+                                                  </span>
+                                                  <span className="text-slate-200">
+                                                    {Array.isArray(ev.skillsets)
+                                                      ? ev.skillsets.join(", ")
+                                                      : ev.skillsets || "—"}
+                                                  </span>
+                                                </div>
+                                                {ev.notes && (
+                                                  <div className="text-[11px] text-slate-300">
+                                                    <span className="text-slate-400">
+                                                      Examiner Remarks:{" "}
+                                                    </span>
+                                                    {ev.notes}
+                                                  </div>
+                                                )}
+                                                {(ev.examinerEmail ||
+                                                  ev.examinerName) && (
+                                                  <div className="text-[10px] text-slate-500 font-mono">
+                                                    Examiner:{" "}
+                                                    {ev.examinerName ||
+                                                      ev.examinerEmail}
+                                                  </div>
+                                                )}
+                                                {!ev.isPlacementReady &&
+                                                  Array.isArray(
+                                                    ev.remedialTasks,
+                                                  ) &&
+                                                  ev.remedialTasks.length >
+                                                    0 && (
+                                                    <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                                                      <p className="font-semibold text-amber-300 mb-1">
+                                                        Assigned Tasks Before
+                                                        Placement Readiness:
+                                                      </p>
+                                                      <ul className="list-disc list-inside text-amber-100/90 space-y-0.5">
+                                                        {ev.remedialTasks.map(
+                                                          (
+                                                            task: string,
+                                                            taskIndex: number,
+                                                          ) => (
+                                                            <li key={taskIndex}>
+                                                              {task}
+                                                            </li>
+                                                          ),
+                                                        )}
+                                                      </ul>
+                                                    </div>
+                                                  )}
+                                              </div>
+                                            ),
+                                          )
+                                        )}
+                                      </div>
+                                    ),
+                                  },
+                                ];
+
+                                return (
+                                  <div className="space-y-3 text-xs text-slate-300">
+                                    {sections.map((section) => (
+                                      <section
+                                        key={section.title}
+                                        className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3"
+                                      >
+                                        <h3 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                                          {section.title}
+                                        </h3>
+                                        {section.content}
+                                      </section>
+                                    ))}
+
+                                    {inlineDocPreview && (
+                                      <div className="rounded-xl border border-indigo-500/40 bg-slate-900 overflow-hidden">
+                                        <div className="px-3.5 py-2 bg-indigo-950/60 border-b border-indigo-500/30 flex items-center justify-between gap-2">
+                                          <span className="font-semibold text-indigo-200 text-[11px] truncate">
+                                            Inline Document Viewer:{" "}
+                                            {inlineDocPreview.title}
+                                          </span>
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            <a
+                                              href={inlineDocPreview.url}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="px-2 py-1 rounded bg-sky-500/20 text-sky-200 text-[10px] font-semibold"
+                                            >
+                                              Pop Out ↗
+                                            </a>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setInlineDocPreview(null)
+                                              }
+                                              className="px-2 py-1 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold"
+                                            >
+                                              Close Viewer ✕
+                                            </button>
+                                          </div>
+                                        </div>
+                                        <iframe
+                                          src={toDriveEmbedUrl(
+                                            inlineDocPreview.url,
+                                          )}
+                                          title={inlineDocPreview.title}
+                                          className="w-full h-[460px] bg-white"
+                                          allow="autoplay"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </>
                 );

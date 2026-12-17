@@ -164,7 +164,7 @@ export type QuizDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT";
 
 export type QuizTrackOption = "INTERNSHIP" | "SOFTWARE_DEVELOPMENT";
 
-export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME" | "BOTH";
+export type StudentTrackOption = "INTERNSHIP" | "FULL_TIME";
 
 export type JobRoleTypeOption = "INTERNSHIP" | "FULL_TIME";
 
@@ -438,30 +438,65 @@ export interface HelpdeskTicketRecord {
   createdAt?: string | null;
 }
 
+export type StudentTargetDomainOption = "DATA_SCIENCE" | "SOFTWARE_DEVELOPMENT";
+
 export interface StudentProfileSyncDTO {
   studentRoll: string;
-  fullName: string;
-  iitmEmail: string;
-  personalEmail: string;
-  mobileNumber: string;
-  cgpa: string;
-  activeBacklogs: number;
-  programLevel: ProgramLevelOption;
-  degreeType: DegreeTypeOption;
-  applyingTrack: StudentTrackOption;
-  targetDomain: QuizDomainOption;
-  headline: string;
-  githubUrl: string;
-  linkedinUrl: string;
-  kaggleUrl: string;
-  portfolioUrl: string;
-  skills: string[];
-  projects: Array<Record<string, unknown>>;
-  experiences: Array<Record<string, unknown>>;
-  isSuspended: boolean;
-  noShowCount: number;
-}
 
+  // Identity: read-only, owned by User
+  fullName?: string | null;
+  iitmEmail?: string | null;
+
+  // Academic and placement
+  program?: ProgramTypeOption | null;
+  programLevel?: ProgramLevelOption | null;
+  degreeType?: DegreeTypeOption | null;
+  cgpa?: string | null;
+  activeBacklogs?: number | null;
+  applyingTrack?: StudentTrackOption | null;
+  targetDomain?: StudentTargetDomainOption | null;
+
+  // Personal
+  gender?: string | null;
+  category?: CategoryOption | null;
+  personalEmail?: string | null;
+  mobileNumber?: string | null;
+  city?: string | null;
+  state?: string | null;
+
+  // Professional
+  isWorkingProfessional?: boolean | null;
+  yearsOfExperience?: string | null;
+  workDomain?: WorkDomainOption | null;
+  presentCompany?: string | null;
+  workLocation?: string | null;
+  currentCtcLpa?: string | null;
+
+  // Career profile
+  headline?: string | null;
+  bio?: string | null;
+  githubUrl?: string | null;
+  linkedinUrl?: string | null;
+  kaggleUrl?: string | null;
+  portfolioUrl?: string | null;
+  preferredRoles?: string | null;
+  preferredLocations?: string | null;
+  isOpenToRelocate?: boolean | null;
+
+  // Marksheet metadata (managed through dedicated upload API)
+  marksheetFileName?: string | null;
+  marksheetSizeBytes?: number | null;
+  marksheetUploadedAt?: string | null;
+
+  // Child records
+  skills?: string[] | null;
+  projects?: Array<Record<string, unknown>> | null;
+  experiences?: Array<Record<string, unknown>> | null;
+
+  // Returned to authorized readers; never trusted from Student writes
+  isSuspended?: boolean | null;
+  noShowCount?: number | null;
+}
 export function toBackendRole(role: Role): string {
   return role;
 }

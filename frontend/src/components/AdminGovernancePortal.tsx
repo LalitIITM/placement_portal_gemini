@@ -2026,6 +2026,113 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       )}
                     </div>
 
+{/* 4. Student Projects */}
+<div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+  <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+    4. Projects ({(d.projects || []).length})
+  </h4>
+
+  {(d.projects || []).length === 0 ? (
+    <p className="text-xs text-slate-400">
+      No projects have been added by this student.
+    </p>
+  ) : (
+    <div className="space-y-2">
+      {d.projects.map((project: any) => (
+        <div
+          key={project.id}
+          className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5"
+        >
+          <h5 className="text-sm font-semibold text-white">
+            {project.title}
+          </h5>
+
+          {project.description && (
+            <p className="text-xs text-slate-300 whitespace-pre-wrap">
+              {project.description}
+            </p>
+          )}
+
+          {project.tech_stack && (
+            <p className="text-[11px] text-indigo-300">
+              Technologies: {project.tech_stack}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-3 text-[11px]">
+            {project.repo_url && (
+              <a
+                href={project.repo_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sky-300 hover:underline"
+              >
+                Repository ↗
+              </a>
+            )}
+            {project.live_url && (
+              <a
+                href={project.live_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-emerald-300 hover:underline"
+              >
+                Live Project ↗
+              </a>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
+{/* 5. Student Work Experience */}
+<div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+  <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+    5. Work Experience ({(d.experiences || []).length})
+  </h4>
+
+  {(d.experiences || []).length === 0 ? (
+    <p className="text-xs text-slate-400">
+      No work experience has been added by this student.
+    </p>
+  ) : (
+    <div className="space-y-2">
+      {d.experiences.map((experience: any) => (
+        <div
+          key={experience.id}
+          className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5"
+        >
+          <h5 className="text-sm font-semibold text-white">
+            {experience.role_title}
+          </h5>
+
+          <p className="text-xs text-emerald-300">
+            {experience.organization}
+          </p>
+
+          <p className="text-[11px] text-slate-400">
+            {experience.experience_type}
+            {" • "}
+            {experience.start_date || "Start date unavailable"}
+            {" – "}
+            {experience.is_current
+              ? "Present"
+              : experience.end_date || "End date unavailable"}
+          </p>
+
+          {experience.description && (
+            <p className="text-xs text-slate-300 whitespace-pre-wrap">
+              {experience.description}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
                     {/* 4. 1-on-1 Viva & Examiner Evaluation Outcomes */}
                     {(() => {
                       const rollPrefix = (d.email || "")
@@ -2048,7 +2155,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2.5">
                           <div className="flex items-center justify-between">
                             <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
-                              4. 1-on-1 Viva &amp; Examiner Evaluation Outcomes
+                              6. 1-on-1 Viva &amp; Examiner Evaluation Outcomes
                               ({studentEvals.length})
                             </h4>
                             <span className="text-[11px] text-indigo-300">

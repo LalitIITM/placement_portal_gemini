@@ -197,6 +197,8 @@ async def test_student_signup_persists_onboarding_profile():
         "state": "Tamil Nadu",
         "category": "GENERAL",
         "isWorkingProfessional": False,
+        "applyingTrack": "FULL_TIME",
+        "targetDomain": "SOFTWARE_DEVELOPMENT",
     }
 
     transport = ASGITransport(app=app)

@@ -34,8 +34,10 @@ from app.modules.student.models import (
     ProgramLevel,
     ProgramType,
     Student,
+    StudentApplyingTrack,
     StudentCategory,
     StudentProfile,
+    StudentTargetDomain,
     WorkDomain,
 )
 from app.shared.database import get_db
@@ -58,8 +60,8 @@ class GoogleLoginRequest(BaseModel):
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=4, max_length=128)
-    full_name: str = Field(..., min_length=2, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    full_name: str = Field(..., min_length=3, max_length=255)
     role: RoleName
     organization_or_dept: Optional[str] = Field(default=None, max_length=255)
     recruiter_profile: Optional["RecruiterProfileDetailsIn"] = None
@@ -68,6 +70,8 @@ class RegisterRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_profile_role(self) -> "RegisterRequest":
+        if self.role == RoleName.STUDENT and self.student_profile is None:
+            raise ValueError("Student registration requires a complete student profile.")
         if self.role != RoleName.STUDENT and self.student_profile is not None:
             raise ValueError("student_profile is only valid for STUDENT registrations")
         if self.role != RoleName.RECRUITER and self.recruiter_profile is not None:
@@ -97,6 +101,8 @@ class StudentSignupProfileIn(BaseModel):
     present_company: Optional[str] = Field(default=None, max_length=160)
     work_location: Optional[str] = Field(default=None, max_length=120)
     current_ctc_lpa: Optional[Decimal] = Field(default=None, ge=Decimal("0.0"), le=Decimal("500.0"))
+    applying_track: StudentApplyingTrack
+    target_domain: StudentTargetDomain
 
     @model_validator(mode="after")
     def validate_working_professional_fields(self) -> "StudentSignupProfileIn":
@@ -205,80 +211,94 @@ async def _ensure_student_record(
     db: AsyncSession,
     user: User,
     profile_details: Optional[StudentSignupProfileIn] = None,
-) -> Student:
+) -> Optional[Student]:
     stmt = select(Student).options(selectinload(Student.profile)).where(Student.user_id == user.id)
     student = (await db.execute(stmt)).scalar_one_or_none()
 
-    roll_number = (
-        profile_details.roll_number.strip().upper()
-        if profile_details
-        else user.email.split("@", 1)[0].strip().upper()
-    )
-    if not roll_number or len(roll_number) > 32:
-        roll_number = f"STU-{user.id.hex[:12].upper()}"
+    # Login, role conversion and account provisioning must not
+    # fabricate a Student without submitted academic information.
+    if profile_details is None:
+        return student
+
+    normalized_roll = profile_details.roll_number.strip().upper()
+
+    if not normalized_roll or len(normalized_roll) > 32:
+        raise HTTPException(
+            status_code=422,
+            detail="A valid student roll number is required.",
+        )
+
+    # Check uniqueness for both new and existing Student records.
+    roll_query = select(Student).where(func.upper(Student.roll_number) == normalized_roll)
+
+    if student is not None:
+        roll_query = roll_query.where(Student.id != student.id)
+
+    existing_roll = (await db.execute(roll_query)).scalar_one_or_none()
+
+    if existing_roll is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="A student already uses this roll number.",
+        )
 
     if student is None:
-        existing_roll = (
-            await db.execute(select(Student).where(Student.roll_number == roll_number))
-        ).scalar_one_or_none()
-        if existing_roll is not None and existing_roll.user_id != user.id:
-            if profile_details is not None:
-                raise HTTPException(status_code=409, detail="A student already uses this roll number.")
-            roll_number = f"{roll_number[:24]}_{user.id.hex[:6].upper()}"
-
-        program = (
-            profile_details.program
-            if profile_details
-            else (
-                ProgramType.BS_ELECTRONIC_SYSTEMS
-                if user.email.lower().endswith("@es.study.iitm.ac.in")
-                else ProgramType.BS_DATA_SCIENCE
-            )
-        )
         student = Student(
             user_id=user.id,
-            roll_number=roll_number,
-            program=program,
-            degree_type=profile_details.degree_type if profile_details else DegreeType.STANDALONE,
-            current_level=profile_details.current_level if profile_details else ProgramLevel.FOUNDATION,
-            cgpa=profile_details.cgpa if profile_details else Decimal("0.00"),
-            active_backlogs=profile_details.active_backlogs if profile_details else 0,
+            roll_number=normalized_roll,
+            program=profile_details.program,
+            degree_type=profile_details.degree_type,
+            current_level=profile_details.current_level,
+            cgpa=profile_details.cgpa,
+            active_backlogs=profile_details.active_backlogs,
+            applying_track=profile_details.applying_track,
+            target_domain=profile_details.target_domain,
         )
-        student_profile = None
-        if profile_details is not None:
-            student_profile = StudentProfile()
-            student.profile = student_profile
+
+        # Initialize the relationship before flushing the new Student.
+        student_profile = StudentProfile()
+        student.profile = student_profile
+
         db.add(student)
         await db.flush()
-    else:
-        student_profile = student.profile
 
-    if profile_details is not None:
-        student.roll_number = roll_number
+    else:
+        student.roll_number = normalized_roll
         student.program = profile_details.program
-        student.current_level = profile_details.current_level
         student.degree_type = profile_details.degree_type
+        student.current_level = profile_details.current_level
         student.cgpa = profile_details.cgpa
         student.active_backlogs = profile_details.active_backlogs
+        student.applying_track = profile_details.applying_track
+        student.target_domain = profile_details.target_domain
+
+        # Ensure the student has a profile, creating one if necessary.
+        student_profile = student.profile
 
         if student_profile is None:
             student_profile = StudentProfile(student_id=student.id)
+            student.profile = student_profile
             db.add(student_profile)
-        student_profile.gender = profile_details.gender.strip()
-        student_profile.personal_email = str(profile_details.personal_email).strip().lower()
-        student_profile.phone = profile_details.mobile_number.strip()
-        student_profile.state = profile_details.state.strip()
-        student_profile.category = profile_details.category
-        student_profile.is_working_professional = profile_details.is_working_professional
-        student_profile.years_of_experience = profile_details.years_of_experience
-        student_profile.work_domain = profile_details.work_domain
-        student_profile.present_company = (
-            profile_details.present_company.strip() if profile_details.present_company else None
-        )
-        student_profile.work_location = (
-            profile_details.work_location.strip() if profile_details.work_location else None
-        )
-        student_profile.current_ctc_lpa = profile_details.current_ctc_lpa
+
+    if student_profile is None:
+        student_profile = StudentProfile(student_id=student.id)
+        db.add(student_profile)
+
+    student_profile.gender = profile_details.gender.strip()
+    student_profile.personal_email = str(profile_details.personal_email).strip().lower()
+    student_profile.phone = profile_details.mobile_number.strip()
+    student_profile.state = profile_details.state.strip()
+    student_profile.category = profile_details.category
+    student_profile.is_working_professional = profile_details.is_working_professional
+    student_profile.years_of_experience = profile_details.years_of_experience
+    student_profile.work_domain = profile_details.work_domain
+    student_profile.present_company = (
+        profile_details.present_company.strip() if profile_details.present_company else None
+    )
+    student_profile.work_location = (
+        profile_details.work_location.strip() if profile_details.work_location else None
+    )
+    student_profile.current_ctc_lpa = profile_details.current_ctc_lpa
 
     await db.flush()
     return student
@@ -512,10 +532,52 @@ async def register_account(
     return _registration_response(user, payload.role)
 
 
+@router.get("/examiners/approved")
+async def list_approved_examiners(
+    principal: CurrentPrincipal = Depends(
+        require_roles(
+            RoleName.PLACEMENT_COORDINATOR,
+            RoleName.ADMIN,
+        )
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, str]]:
+    """Return only active, approved Examiner accounts for slot scheduling."""
+
+    if not principal.user.is_active or str(principal.user.approval_status).upper() != "APPROVED":
+        raise HTTPException(
+            status_code=403,
+            detail="Your account must be active and approved.",
+        )
+
+    rows = (
+        await db.execute(
+            select(User.id, User.full_name, User.email)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(
+                Role.name == RoleName.EXAMINER,
+                User.is_active.is_(True),
+                func.upper(User.approval_status) == "APPROVED",
+            )
+            .order_by(func.lower(User.full_name))
+        )
+    ).all()
+
+    return [
+        {
+            "id": str(row.id),
+            "full_name": row.full_name or "",
+            "email": row.email,
+        }
+        for row in rows
+    ]
+
+
 @router.get("/admin/registrations", response_model=list[PendingRegistrationOut])
 async def list_registrations(
     status_filter: Optional[str] = None,
-    _: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN, RoleName.PLACEMENT_COORDINATOR)),
     db: AsyncSession = Depends(get_db),
 ) -> list[PendingRegistrationOut]:
     stmt = (
@@ -527,14 +589,27 @@ async def list_registrations(
         )
         .order_by(User.created_at.desc())
     )
+
     if status_filter:
         stmt = stmt.where(User.approval_status == status_filter.upper())
 
     users = (await db.execute(stmt)).scalars().all()
     results: list[PendingRegistrationOut] = []
+
     for u in users:
-        primary_role = u.user_roles[0].role.name if u.user_roles else RoleName.STUDENT
+        assigned_roles = [getattr(ur.role.name, "value", ur.role.name) for ur in u.user_roles]
+
+        if principal.active_role == RoleName.PLACEMENT_COORDINATOR:
+            # Coordinators can view Student registrations only.
+            if RoleName.STUDENT.value not in assigned_roles:
+                continue
+            primary_role = RoleName.STUDENT.value
+        else:
+            # Preserve existing Admin behaviour.
+            primary_role = u.user_roles[0].role.name if u.user_roles else RoleName.STUDENT
+
         results.append(_registration_response(u, primary_role))
+
     return results
 
 

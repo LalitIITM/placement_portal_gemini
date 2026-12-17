@@ -1,6 +1,6 @@
 export const API_BASE_URL =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ||
-  "http://localhost:8000";
+  (import.meta as unknown as { env?: Record<string, string> }).env
+    ?.VITE_API_BASE_URL || "http://localhost:8000";
 
 export const JWT_STORAGE_KEY = "iitm_placement_jwt";
 const LEGACY_TOKEN_KEYS = ["iitm_os_access_token", "access_token"];
@@ -42,10 +42,14 @@ export function clearAccessToken(): void {
   setAccessToken(null);
 }
 
-export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  const url = input.startsWith("http://") || input.startsWith("https://")
-    ? input
-    : `${API_BASE_URL}${input.startsWith("/") ? "" : "/"}${input}`;
+export async function apiFetch(
+  input: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const url =
+    input.startsWith("http://") || input.startsWith("https://")
+      ? input
+      : `${API_BASE_URL}${input.startsWith("/") ? "" : "/"}${input}`;
 
   const headers = new Headers(init.headers || {});
   const token = getAccessToken();
@@ -57,10 +61,6 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
     ...init,
     headers,
   });
-
-  if (response.status === 401) {
-    clearAccessToken();
-  }
 
   return response;
 }

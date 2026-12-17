@@ -51,6 +51,7 @@ import {
   type OfferLetterRecord,
   type OneOnOneSlotRecord,
   type ProgramLevelOption,
+  type ProgramTypeOption,
   type QuizDomainOption,
   type QuizTrackOption,
   type RecruiterOnboardingDetails,
@@ -111,6 +112,18 @@ const AuthOnboardingPortal = lazy(
   () => import("./components/AuthOnboardingPortal"),
 );
 import SharedModals from "./components/SharedModals";
+
+function normalizeStudentTrack(value: unknown): StudentTrackOption {
+  const track = String(value ?? "")
+    .trim()
+    .toUpperCase();
+
+  if (track === "FULL_TIME" || track === "FULL-TIME" || track === "BOTH") {
+    return "FULL_TIME";
+  }
+
+  return "INTERNSHIP";
+}
 
 export default function App() {
   const [email, setEmail] = useState("22f3001234@ds.study.iitm.ac.in");
@@ -581,7 +594,32 @@ export default function App() {
       "Published_Slots_Count",
     ];
 
-    const examinerRegsList = registrations.filter((r) => r.role === "EXAMINER");
+    const examinerEmails = Array.from(
+      new Set(
+        [
+          ...registrations
+            .filter((r) => r.role === "EXAMINER")
+            .map((r) => r.email),
+          ...evaluations.map((ev) => ev.examinerEmail),
+          ...oneOnOneSlots.map((sl) => sl.instructorEmail),
+        ]
+          .filter(Boolean)
+          .map((email) => String(email).trim().toLowerCase()),
+      ),
+    );
+
+    const examinerRegsList = examinerEmails.map((email) => {
+      const reg = registrations.find(
+        (r) => r.role === "EXAMINER" && r.email.trim().toLowerCase() === email,
+      );
+
+      return {
+        fullName: reg?.fullName || email,
+        email,
+        orgOrDept: reg?.orgOrDept || "",
+        status: reg?.status || "NOT_IN_REGISTRATION_CACHE",
+      };
+    });
     const summaryRows = examinerRegsList.map((ex) => {
       const myEvals = evaluations.filter(
         (ev) =>
@@ -613,6 +651,7 @@ export default function App() {
 
     const detailHeaders = [
       "Evaluation_ID",
+      "Slot_ID",
       "Student_Name",
       "Student_Roll",
       "Examiner_Name",
@@ -623,6 +662,7 @@ export default function App() {
       "Data_Science_Rating",
       "Communication_Rating",
       "Skillsets",
+      "Remedial_Tasks",
       "Remarks",
       "Evaluated_At",
     ];
@@ -631,11 +671,15 @@ export default function App() {
       const roll = String(ev.studentRoll || "")
         .trim()
         .toUpperCase();
+
+      const relatedSlot = oneOnOneSlots.find((sl) => sl.id === ev.slotId);
+
       return [
         ev.id,
-        resolveStudentNameByRoll(roll),
+        ev.slotId || "",
+        resolveStudentNameByRoll(roll, relatedSlot?.studentName),
         roll,
-        resolveExaminerNameByEmail(ev.examinerEmail),
+        resolveExaminerNameByEmail(ev.examinerEmail, relatedSlot?.instructor),
         ev.examinerEmail || "",
         ev.isPlacementReady ? "PLACEMENT_READY" : "NOT_READY",
         ev.performingExceptionallyGood ? "YES" : "NO",
@@ -643,13 +687,13 @@ export default function App() {
         `${ev.dataScienceRating}/5`,
         `${ev.communicationRating}/5`,
         (ev.skillsets || []).join(" | "),
+        (ev.remedialTasks || []).join(" | "),
         ev.notes || "",
         ev.evaluatedAt || "",
       ]
         .map(escapeCsv)
         .join(",");
     });
-
     const sections = [
       "=== SECTION 1: EXAMINER 1-ON-1 WORKLOAD & OUTCOME SUMMARY ===",
       summaryHeaders.join(","),
@@ -1453,14 +1497,16 @@ export default function App() {
     useState<RecruiterOnboardingDetails | null>(null);
 
   // Increment 1: Complete Student Registration Dossier
-  const [fullName, setFullName] = useState("Aarav Sharma");
-  const [cgpaInput, setCgpaInput] = useState("8.92");
+  const [fullName, setFullName] = useState("");
+  const [cgpaInput, setCgpaInput] = useState("");
   const [programLevel, setProgramLevel] = useState<ProgramLevelOption>("BSC");
+  const [studentProgram, setStudentProgram] =
+    useState<ProgramTypeOption>("BS_DATA_SCIENCE");
   const [activeBacklogs, setActiveBacklogs] = useState<number>(0);
   const [isPlaced, setIsPlaced] = useState<boolean>(false);
   const [gender, setGender] = useState("Male");
-  const [mobileNumber, setMobileNumber] = useState("+91 9876543210");
-  const [personalEmail, setPersonalEmail] = useState("aarav.sharma@gmail.com");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [personalEmail, setPersonalEmail] = useState("");
   const [stateName, setStateName] = useState("Maharashtra");
   const [category, setCategory] = useState<CategoryOption>("GENERAL");
   const [degreeType, setDegreeType] = useState<DegreeTypeOption>("STANDALONE");
@@ -1485,7 +1531,7 @@ export default function App() {
   const [activityCompletedDate, setActivityCompletedDate] =
     useState<string>("2026-11-15");
   const [activityAlert, setActivityAlert] = useState<string | null>(null);
-  const [coordTargetRoll, setCoordTargetRoll] = useState<string>("21F3001013");
+  const [coordTargetRoll, setCoordTargetRoll] = useState<string | null>(null);
   const [coordFeedback, setCoordFeedback] = useState<{
     type: "OK" | "ERR";
     text: string;
@@ -1971,55 +2017,6 @@ export default function App() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  useEffect(() => {
-    const syncLatestSnapshot = async () => {
-      try {
-        const rollParam = encodeURIComponent(resolveActiveStudentRoll());
-        const res = await fetch(
-          `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${rollParam}`,
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        const snap = data?.snapshot || {};
-        if (Array.isArray(snap.evaluations))
-          setEvaluations(dedupeEvaluationsByRoll(snap.evaluations));
-        if (
-          Array.isArray(snap.oneOnOneSlots) &&
-          snap.oneOnOneSlots.length > 0
-        ) {
-          setOneOnOneSlots(snap.oneOnOneSlots);
-        }
-        if (
-          Array.isArray(snap.examinerSlots) &&
-          snap.examinerSlots.length > 0
-        ) {
-          setExaminerSlots(snap.examinerSlots);
-        }
-        if (Array.isArray(snap.questionBank) && snap.questionBank.length > 0) {
-          setQuestionBank(mergeSeededQuestionBank(snap.questionBank));
-        }
-        if (Array.isArray(data.activitySubmissions)) {
-          setActivitySubmissions(data.activitySubmissions);
-        }
-      } catch {}
-    };
-    const onFocus = () => {
-      void syncLatestSnapshot();
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void syncLatestSnapshot();
-    };
-    const pollId = window.setInterval(() => {
-      if (document.visibilityState === "visible") void syncLatestSnapshot();
-    }, 8000);
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(pollId);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []);
   const [oneOnOneSlots, setOneOnOneSlots] = useState<OneOnOneSlotRecord[]>(
     () => {
       try {
@@ -2251,9 +2248,14 @@ export default function App() {
     }
   });
 
+  const [authReady, setAuthReady] = useState(false);
+
   // Restore active 30m sliding JWT session from FastAPI /api/v1/auth/me on mount
   useEffect(() => {
-    if (!authToken) return;
+    if (!authToken) {
+      setAuthReady(true);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -2291,6 +2293,8 @@ export default function App() {
         );
       } catch {
         // Keep offline session if backend is unreachable
+      } finally {
+        if (!cancelled) setAuthReady(true);
       }
     })();
     return () => {
@@ -2298,9 +2302,13 @@ export default function App() {
     };
   }, []);
 
-  // Load real PostgreSQL user registrations for Admin
+  // Load real PostgreSQL user registrations for Admin and Coordinator
   useEffect(() => {
-    if (!authToken || user?.role !== "ADMIN") return;
+    if (
+      !authToken ||
+      (user?.role !== "ADMIN" && user?.role !== "PLACEMENT_COORDINATOR")
+    )
+      return;
 
     let cancelled = false;
 
@@ -2337,35 +2345,45 @@ export default function App() {
                 : undefined,
             })),
         );
-
-        const auditRes = await fetch(
-          `${API_BASE_URL}/api/v1/audit-logs?limit=150`,
-          {
-            headers: { Authorization: `Bearer ${authToken}` },
-          },
-        );
-        if (auditRes.ok) {
-          const auditRows = await auditRes.json();
-          if (!cancelled && Array.isArray(auditRows) && auditRows.length > 0) {
-            setAuditLogs(
-              auditRows.map((a: Record<string, unknown>) => ({
-                id: String(a.id || `AUD-${Math.random()}`),
-                timestamp: a.created_at
-                  ? new Date(String(a.created_at)).toLocaleTimeString("en-IN", {
-                      hour12: false,
-                    })
-                  : "PostgreSQL",
-                actor: String(a.actor_id || "system@iitm.ac.in"),
-                role: fromBackendRole(String(a.actor_role || "ADMIN")),
-                action: String(a.action || "AUDIT_EVENT"),
-                resource: `${String(a.entity_type || "Entity")} • ${String(a.entity_id || "")}`,
-                status: "SUCCESS" as const,
-              })),
-            );
+        if (user?.role === "ADMIN") {
+          const auditRes = await fetch(
+            `${API_BASE_URL}/api/v1/audit-logs?limit=150`,
+            {
+              headers: { Authorization: `Bearer ${authToken}` },
+            },
+          );
+          if (auditRes.ok) {
+            const auditRows = await auditRes.json();
+            if (
+              !cancelled &&
+              Array.isArray(auditRows) &&
+              auditRows.length > 0
+            ) {
+              setAuditLogs(
+                auditRows.map((a: Record<string, unknown>) => ({
+                  id: String(a.id || `AUD-${Math.random()}`),
+                  timestamp: a.created_at
+                    ? new Date(String(a.created_at)).toLocaleTimeString(
+                        "en-IN",
+                        {
+                          hour12: false,
+                        },
+                      )
+                    : "PostgreSQL",
+                  actor: String(a.actor_id || "system@iitm.ac.in"),
+                  role: fromBackendRole(String(a.actor_role || "ADMIN")),
+                  action: String(a.action || "AUDIT_EVENT"),
+                  resource: `${String(a.entity_type || "Entity")} • ${String(a.entity_id || "")}`,
+                  status: "SUCCESS" as const,
+                })),
+              );
+            }
           }
-        }
+        } // End Admin-only audit log fetch
       } catch {
         // Retain snapshot fallback if offline
+      } finally {
+        if (!cancelled) setAuthReady(true);
       }
     })();
     return () => {
@@ -2408,14 +2426,21 @@ export default function App() {
     if (user?.role === "STUDENT" && user.email) {
       return user.email.split("@")[0].trim().toUpperCase();
     }
-    return (coordTargetRoll || "21F3001013").trim().toUpperCase();
+
+    const activeCoordRoll = (coordTargetRoll || "").trim().toUpperCase();
+    return activeCoordRoll;
   };
 
   // Hydrate roll-isolated training stages, activity submissions, resumes, and scorecard from PostgreSQL
   useEffect(() => {
-    if (!authToken) return;
+    if (!authReady || !authToken || !user) return;
+
     let cancelled = false;
-    const isStudentUser = user?.role === "STUDENT";
+
+    const isStudentUser = user.role === "STUDENT";
+
+    if (isStudentUser && !user.email) return;
+
     const rollToFetch = resolveActiveStudentRoll();
     loadedRollRef.current = null;
     setDbHydrated(false);
@@ -2487,10 +2512,7 @@ export default function App() {
         if (Array.isArray(snap.evaluations)) {
           setEvaluations(dedupeEvaluationsByRoll(snap.evaluations));
         }
-        if (
-          Array.isArray(snap.oneOnOneSlots) &&
-          snap.oneOnOneSlots.length > 0
-        ) {
+        if (Array.isArray(snap.oneOnOneSlots)) {
           setOneOnOneSlots(snap.oneOnOneSlots);
         }
         if (
@@ -2555,26 +2577,31 @@ export default function App() {
         if (matchedStudentReg) {
           if (matchedStudentReg.fullName)
             setFullName(matchedStudentReg.fullName);
-          if (matchedStudentReg.applyingTrack)
-            setStudentApplyingTrack(matchedStudentReg.applyingTrack);
+          if (matchedStudentReg.applyingTrack) {
+            setStudentApplyingTrack(
+              normalizeStudentTrack(matchedStudentReg.applyingTrack),
+            );
+          }
           if (matchedStudentReg.targetDomain)
             setStudentTargetDomain(matchedStudentReg.targetDomain);
         }
         if (data.studentProfile && typeof data.studentProfile === "object") {
           const prof = data.studentProfile;
-          if (prof.fullName) setFullName(prof.fullName);
-          if (prof.cgpa) setCgpaInput(String(prof.cgpa));
-          if (typeof prof.activeBacklogs === "number")
-            setActiveBacklogs(prof.activeBacklogs);
+          setFullName(prof.fullName ?? "");
+          setCgpaInput(prof.cgpa != null ? String(prof.cgpa) : "");
+          setActiveBacklogs(prof.activeBacklogs ?? 0);
           if (prof.programLevel) setProgramLevel(prof.programLevel);
+          if (prof.program) setStudentProgram(prof.program);
           if (prof.degreeType) setDegreeType(prof.degreeType);
-          if (prof.applyingTrack) setStudentApplyingTrack(prof.applyingTrack);
+          if (prof.applyingTrack) {
+            setStudentApplyingTrack(normalizeStudentTrack(prof.applyingTrack));
+          }
           if (prof.targetDomain) setStudentTargetDomain(prof.targetDomain);
-          if (prof.personalEmail) setPersonalEmail(prof.personalEmail);
-          if (prof.mobileNumber) setMobileNumber(prof.mobileNumber);
-          if (prof.linkedinUrl) setLinkedinId(prof.linkedinUrl);
-          if (prof.githubUrl) setGithubUsername(prof.githubUrl);
-          if (prof.kaggleUrl) setKaggleUsername(prof.kaggleUrl);
+          setPersonalEmail(prof.personalEmail ?? "");
+          setMobileNumber(prof.mobileNumber ?? "");
+          setLinkedinId(prof.linkedinUrl ?? "");
+          setGithubUsername(prof.githubUrl ?? "");
+          setKaggleUsername(prof.kaggleUrl ?? "");
         }
         setResumes(Array.isArray(snap.resumes) ? snap.resumes : []);
         setMarksheet(
@@ -2586,7 +2613,6 @@ export default function App() {
         setDbSyncStatus("SYNCED");
       } catch {
         if (!cancelled) {
-          loadedRollRef.current = rollToFetch;
           setDbSyncStatus("LOCAL_FALLBACK");
         }
       } finally {
@@ -2597,7 +2623,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [user?.email, user?.role, coordTargetRoll, activeTab]);
+  }, [authReady, authToken, user?.email, user?.role, coordTargetRoll]);
 
   // Write-through sync to PostgreSQL scoped strictly to loadedRollRef.current
   useEffect(() => {
@@ -2605,6 +2631,7 @@ export default function App() {
     const rollToSave = resolveActiveStudentRoll();
     if (loadedRollRef.current !== rollToSave) return;
     setTrainingStagesByRoll((prev) => {
+      if (!rollToSave) return prev;
       if (prev[rollToSave] === trainingStages) return prev;
       return { ...prev, [rollToSave]: trainingStages };
     });
@@ -2619,9 +2646,11 @@ export default function App() {
         const canSyncTraining = isStaff;
         const canSyncAts = isStudent || isAdmin || role === "RECRUITER";
         const snapshot: Record<string, unknown> = {};
-        const syncPayload: Record<string, unknown> = {
-          studentRoll: rollToSave,
-        };
+        const syncPayload: Record<string, unknown> = {};
+
+        if (role !== "RECRUITER") {
+          syncPayload.studentRoll = rollToSave;
+        }
 
         if (isStudent || isStaff) {
           syncPayload.activitySubmissions = activitySubmissions;
@@ -2641,26 +2670,18 @@ export default function App() {
           syncPayload.studentProfile = {
             studentRoll: rollToSave,
             fullName,
-            iitmEmail:
-              user?.email || `${rollToSave.toLowerCase()}@ds.study.iitm.ac.in`,
             personalEmail,
             mobileNumber,
-            cgpa: cgpaInput,
+            program: studentProgram,
+            cgpa: cgpaInput.trim() || null,
             activeBacklogs,
             programLevel,
             degreeType,
             applyingTrack: studentApplyingTrack,
             targetDomain: studentTargetDomain,
-            headline: `${programLevel} • ${studentTargetDomain.replace("_", " ")}`,
             githubUrl: githubUsername,
             linkedinUrl: linkedinId,
             kaggleUrl: kaggleUsername,
-            portfolioUrl: "",
-            skills: [],
-            projects: [],
-            experiences: [],
-            isSuspended: false,
-            noShowCount: 0,
           };
         }
         if (canSyncAts) {
@@ -2695,7 +2716,7 @@ export default function App() {
           snapshot.registrations = registrations;
           snapshot.auditLogs = auditLogs;
         }
-        if (isAdmin || role === "EXAMINER") {
+        if (isAdmin || role === "PLACEMENT_COORDINATOR") {
           snapshot.questionBank = questionBank;
         }
         if (Object.keys(snapshot).length > 0) {
@@ -2777,9 +2798,7 @@ export default function App() {
       ? tracks.find(
           (t) =>
             t.domain === studentTargetDomain &&
-            (studentApplyingTrack === "BOTH"
-              ? true
-              : t.track === studentApplyingTrack),
+            (studentApplyingTrack === "FULL_TIME" || t.track === "INTERNSHIP"),
         )
       : tracks.find((t) => t.id === activeTrackId)) || tracks[0];
 
@@ -3074,6 +3093,9 @@ export default function App() {
           role: resolvedRole,
           name: data.full_name,
         });
+
+        setAuthReady(true);
+
         appendAudit(
           data.email,
           resolvedRole,
@@ -3387,6 +3409,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: normalized,
+          password: password.trim(),
           full_name: cleanName,
           role: toBackendRole(selectedRole),
           organization_or_dept: cleanOrg,
@@ -3518,11 +3541,7 @@ export default function App() {
             : "DIPLOMA";
     const isDeg = level === "BSC" || level === "BS";
     const trackToken = (parts[1] || "").toUpperCase();
-    const track: StudentTrackOption = trackToken.includes("BOTH")
-      ? "BOTH"
-      : trackToken.includes("FULL_TIME") || trackToken.includes("FULL-TIME")
-        ? "FULL_TIME"
-        : "INTERNSHIP";
+    const track: StudentTrackOption = normalizeStudentTrack(trackToken);
     const domainToken = (parts[2] || "").toUpperCase();
     const domain: QuizDomainOption = domainToken.includes("SOFTWARE")
       ? "SOFTWARE_DEVELOPMENT"
@@ -3585,24 +3604,18 @@ export default function App() {
       }
     }
 
-    // FULL_TIME or BOTH tracks require minimum BSc Pass (BSC or BS, which implies both diplomas passed)
+    // FULL_TIME registration requires minimum BSc Pass (BSC or BS).
     if (!isBscOrBs) {
       return {
         eligible: false,
-        message: `Eligibility Check Failed: For ${
-          draft.applyingTrack === "BOTH"
-            ? "Combined Internship + Full-Time Placement"
-            : "Full-Time Placement"
-        }, minimum BSc Pass (BSc / BS level) is mandatory.`,
+        message:
+          "Eligibility Check Failed: Full-Time Placement registration requires minimum BSc Pass (BSc / BS level).",
       };
     }
 
     return {
       eligible: true,
-      message:
-        draft.applyingTrack === "BOTH"
-          ? `Eligible for Both Internship & Full-Time Placement (${draft.programLevel} — Both Diplomas automatically verified).`
-          : `Eligible for Full-Time Placement (${draft.programLevel} — Both Diplomas automatically verified).`,
+      message: `Eligible for Full-Time Placement and Internship Applications (${draft.programLevel} — Both Diplomas automatically verified).`,
     };
   };
 
@@ -3786,6 +3799,8 @@ export default function App() {
             currentCtcLpa: studentDraft.isWorkingProf
               ? Number(studentDraft.currentCtc)
               : undefined,
+            applyingTrack: studentDraft.applyingTrack,
+            targetDomain: studentDraft.targetDomain,
           },
         }),
       });
@@ -4793,6 +4808,21 @@ export default function App() {
     const normalizeKey = (k: string) =>
       k.toLowerCase().replace(/[^a-z0-9]/g, "");
     const imported: OneOnOneSlotRecord[] = [];
+    type ExaminerPoolSlot = {
+      id: string;
+      instructor: string;
+      instructorEmail: string;
+      date: string;
+      slotTime: string;
+      domain: string;
+      status: "OPEN" | "REQUESTED" | "ALLOTTED";
+      requestedByEmail?: string;
+      requestedByName?: string;
+    };
+
+    const poolRows: ExaminerPoolSlot[] = [];
+    const validationErrors: string[] = [];
+    const seenPoolKeys = new Set<string>();
 
     rawRows.forEach((row, idx) => {
       const mapped: Record<string, string> = {};
@@ -4844,34 +4874,86 @@ export default function App() {
       const instructorEmail =
         mapped["examineremail"] || mapped["instructoremail"] || "";
 
-      // Mode A: Examiner Availability row (no Student Email / Student Name) -> publish to Examiner Slot Pool (deduplicated)
+      // Mode A: Examiner Availability row
       if (!studentEmail && !studentName) {
-        if (!instructor || !date || !slotTime) return;
-        setExaminerSlots((prev) => {
-          const cleanPrev = prev.filter(
-            (s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")),
+        if (!Object.values(mapped).some((value) => value.trim())) return;
+
+        const rowNumber = idx + 2;
+        const missing: string[] = [];
+
+        if (!instructor) missing.push("Instructor");
+        if (!instructorEmail) missing.push("Examiner Email");
+        if (!date) missing.push("Date");
+        if (!slotTime) missing.push("Slot Time");
+
+        if (missing.length > 0) {
+          validationErrors.push(
+            `Row ${rowNumber}: missing ${missing.join(", ")}.`,
           );
-          const exists = cleanPrev.some(
-            (s) =>
-              s.instructor.trim().toLowerCase() ===
-                instructor.trim().toLowerCase() &&
-              s.date.trim() === date.trim() &&
-              s.slotTime.trim().toLowerCase() === slotTime.trim().toLowerCase(),
+          return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(instructorEmail)) {
+          validationErrors.push(
+            `Row ${rowNumber}: invalid Examiner Email (${instructorEmail}).`,
           );
-          if (exists) return cleanPrev;
-          return [
-            ...cleanPrev,
-            {
-              id: `EXPOOL-${Date.now()}-${idx + 1}`,
-              instructor,
-              instructorEmail,
-              date,
-              slotTime,
-              domain,
-              status: "OPEN",
-            },
-          ];
+          return;
+        }
+
+        const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+
+        if (!dateMatch) {
+          validationErrors.push(`Row ${rowNumber}: Date must be YYYY-MM-DD.`);
+          return;
+        }
+
+        const year = Number(dateMatch[1]);
+        const month = Number(dateMatch[2]);
+        const day = Number(dateMatch[3]);
+        const parsedDate = new Date(year, month - 1, day);
+
+        if (
+          parsedDate.getFullYear() !== year ||
+          parsedDate.getMonth() !== month - 1 ||
+          parsedDate.getDate() !== day
+        ) {
+          validationErrors.push(
+            `Row ${rowNumber}: invalid calendar date (${date}).`,
+          );
+          return;
+        }
+
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+        if (date < today) {
+          validationErrors.push(
+            `Row ${rowNumber}: past dates are not allowed.`,
+          );
+          return;
+        }
+
+        const poolKey = `${instructorEmail.toLowerCase()}|${date}|${slotTime.toLowerCase()}`;
+
+        if (seenPoolKeys.has(poolKey)) {
+          validationErrors.push(
+            `Row ${rowNumber}: duplicate Examiner, Date and Slot Time.`,
+          );
+          return;
+        }
+
+        seenPoolKeys.add(poolKey);
+
+        poolRows.push({
+          id: `EXPOOL-${Date.now()}-${idx + 1}`,
+          instructor,
+          instructorEmail: instructorEmail.toLowerCase(),
+          date,
+          slotTime,
+          domain,
+          status: "OPEN",
         });
+
         imported.push({
           id: `__POOL__-${idx}`,
           studentEmail: "",
@@ -4879,9 +4961,10 @@ export default function App() {
           date,
           slotTime,
           instructor,
-          instructorEmail,
+          instructorEmail: instructorEmail.toLowerCase(),
           status: "SCHEDULED",
         });
+
         return;
       }
 
@@ -4900,6 +4983,48 @@ export default function App() {
         status: "SCHEDULED",
       });
     });
+
+    // Reject the entire upload if any availability row is invalid.
+    if (validationErrors.length > 0) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text: `Upload rejected. ${validationErrors.slice(0, 8).join(" ")} ${
+          validationErrors.length > 8
+            ? `And ${validationErrors.length - 8} more error(s).`
+            : ""
+        }`,
+      });
+      return;
+    }
+
+    // Apply availability rows only after the entire batch passes validation.
+    if (poolRows.length > 0) {
+      setExaminerSlots((prev) => {
+        const cleanPrev = prev.filter(
+          (s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")),
+        );
+
+        const existingKeys = new Set(
+          cleanPrev.map(
+            (s) =>
+              `${String(s.instructorEmail || "")
+                .trim()
+                .toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`,
+          ),
+        );
+
+        const additions = poolRows.filter((s) => {
+          const key = `${s.instructorEmail.trim().toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`;
+
+          if (existingKeys.has(key)) return false;
+
+          existingKeys.add(key);
+          return true;
+        });
+
+        return [...cleanPrev, ...additions];
+      });
+    }
 
     const poolCount = imported.filter((r) =>
       r.id.startsWith("__POOL__"),
@@ -5037,10 +5162,13 @@ export default function App() {
 
   const handleDownloadSampleSlotsCsv = () => {
     const csvContent = [
-      "Instructor,Date,Slot Time,Domain",
-      "Lalit,2026-11-28,10:00 AM - 10:30 AM IST,Data Science",
-      "Lalit,2026-11-28,11:00 AM - 11:30 AM IST,Data Science",
-      "Dr. R. Subramanian,2026-11-28,02:00 PM - 02:30 PM IST,Software Development",
+      "Instructor,Examiner Email,Date,Slot Time,Domain",
+      "Lalit,lalit@iitm.ac.in,2026-12-28,10:00 AM - 10:30 AM IST,Data Science",
+      "Lalit,lalit@iitm.ac.in,2026-12-29,10:30 AM - 11:00 AM IST,Data Science",
+      "Lalit,lalit@iitm.ac.in,2026-12-30,11:30 AM - 12:00 PM IST,Data Science",
+      "Dr. R. Subramanian,subbu@iitm.ac.in,2026-12-31,02:00 PM - 02:30 PM IST,Software Development",
+      "Dr. R. Subramanian,subbu@iitm.ac.in,2027-01-01,02:30 PM - 03:00 PM IST,Software Development",
+      "Dr. R. Subramanian,subbu@iitm.ac.in,2027-01-02,10:00 AM - 10:30 AM IST,AI & Machine Learning",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -5483,7 +5611,7 @@ export default function App() {
           };
         });
 
-      const activeCoordRoll = coordTargetRoll.trim().toUpperCase();
+      const activeCoordRoll = (coordTargetRoll || "").trim().toUpperCase();
       const persistedRolls: string[] = [];
       for (const [rollNo, stageMap] of updatesByRoll.entries()) {
         try {
@@ -6106,8 +6234,8 @@ export default function App() {
                   jobs.filter(
                     (j) =>
                       j.domain === studentTargetDomain &&
-                      (studentApplyingTrack === "BOTH" ||
-                        j.roleType === studentApplyingTrack),
+                      (studentApplyingTrack === "FULL_TIME" ||
+                        j.roleType === "INTERNSHIP"),
                   ).length
                 }{" "}
                 Open • {applications.length} Applied)
@@ -6142,7 +6270,7 @@ export default function App() {
                 }`}
               >
                 <Database className="w-3.5 h-3.5" />
-                Question Banks ({questionBank.length} Qs • 4 Pools)
+                Training & Operations
               </button>
             </>
           ) : user.role === "EXAMINER" ? (
@@ -6293,7 +6421,7 @@ export default function App() {
                 }`}
               >
                 <Database className="w-3.5 h-3.5" />
-                Question Banks ({questionBank.length} Qs • 4 Pools)
+                Training & Operations
               </button>
 
               <button
