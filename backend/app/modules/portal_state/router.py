@@ -3326,7 +3326,7 @@ async def approve_examiner_slot(
         )
 
     student_email = str(target.get("requestedByEmail") or "").strip().lower()
-    student_name = str(target.get("requestedByName") or "").strip()
+
     instructor_email = str(target.get("instructorEmail") or "").strip().lower()
 
     if not student_email or not instructor_email:

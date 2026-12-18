@@ -51,8 +51,8 @@ if resolved_url.database not in ALLOWED_TEST_DATABASES:
     raise RuntimeError("TEST DATABASE SAFETY CHECK FAILED.")
 
 # Application imports happen only after DATABASE_URL is safely configured.
-from app.modules.iam.seed import ensure_base_seed
-from app.shared.database import AsyncSessionLocal, engine
+from app.modules.iam.seed import ensure_base_seed  # noqa: E402
+from app.shared.database import AsyncSessionLocal, engine  # noqa: E402
 
 
 async def _reset_test_database():
