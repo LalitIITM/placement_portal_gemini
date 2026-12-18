@@ -5,21 +5,16 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
-from app.modules.iam.seed import ensure_base_seed
 from app.modules.portal_state.models import (
     OneOnOneSlotRecordModel,
     PortalExaminerEvaluationRecord,
+    PortalStateSnapshot,
 )
-from app.shared.database import AsyncSessionLocal, Base, engine
+from app.shared.database import AsyncSessionLocal
 
 
 @pytest.fixture(autouse=True)
-async def setup_db():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    async with AsyncSessionLocal() as session:
-        await ensure_base_seed(session)
-        await session.commit()
+async def setup_db(isolated_test_database):
     yield
 
 
@@ -228,7 +223,55 @@ async def test_single_student_slot_locking():
                 json=payload,
             )
             assert put_res.status_code == 200, put_res.text
+            # Verify availability was persisted in the normalized table.
+            async with AsyncSessionLocal() as session:
+                normalized_a = await session.get(
+                    OneOnOneSlotRecordModel,
+                    test_slot_id,
+                )
+                normalized_b = await session.get(
+                    OneOnOneSlotRecordModel,
+                    second_test_slot_id,
+                )
 
+                for normalized in (normalized_a, normalized_b):
+                    assert normalized is not None
+                    assert normalized.status == "OPEN"
+                    assert normalized.student_email is None
+                    assert normalized.student_name is None
+
+                assert normalized_a.instructor_email == examiner_a_email
+                assert normalized_a.date == "2027-06-15"
+                assert normalized_a.slot_time == "10:00 AM - 10:30 AM"
+
+                assert normalized_b.instructor_email == examiner_b_email
+                assert normalized_b.date == "2027-06-16"
+                assert normalized_b.slot_time == "11:00 AM - 11:30 AM"
+
+            # Re-syncing the same availability must remain idempotent.
+            repeat_sync_res = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=admin_headers,
+                json=payload,
+            )
+            assert repeat_sync_res.status_code == 200, repeat_sync_res.text
+
+            async with AsyncSessionLocal() as session:
+                repeated_a = await session.get(
+                    OneOnOneSlotRecordModel,
+                    test_slot_id,
+                )
+                repeated_b = await session.get(
+                    OneOnOneSlotRecordModel,
+                    second_test_slot_id,
+                )
+
+                assert repeated_a is not None
+                assert repeated_b is not None
+                assert repeated_a.status == "OPEN"
+                assert repeated_b.status == "OPEN"
+                assert repeated_a.student_email is None
+                assert repeated_b.student_email is None
             check_res = await client.get(
                 f"/api/v1/portal-state/bootstrap?student_roll={student_a_roll}",
                 headers=admin_headers,
@@ -305,6 +348,33 @@ async def test_single_student_slot_locking():
             assert book_a_again.json()["slot"]["status"] == "REQUESTED"
             assert book_a_again.json()["slot"]["requestedByEmail"].lower() == student_a_email.lower()
 
+            # A stale OPEN snapshot must not revert a REQUESTED appointment.
+            stale_payload = dict(payload)
+            stale_snap = dict(stale_payload["snapshot"])
+            stale_slots = [dict(slot) for slot in stale_snap.get("examinerSlots", [])]
+            stale_payload["snapshot"] = stale_snap
+
+            stale_target = next(slot for slot in stale_slots if slot.get("id") == test_slot_id)
+            stale_target["status"] = "OPEN"
+            stale_target.pop("requestedByEmail", None)
+            stale_target.pop("requestedByName", None)
+            stale_snap["examinerSlots"] = stale_slots
+
+            stale_sync_res = await client.put(
+                "/api/v1/portal-state/sync",
+                headers=admin_headers,
+                json=stale_payload,
+            )
+            assert stale_sync_res.status_code == 200, stale_sync_res.text
+
+            async with AsyncSessionLocal() as session:
+                requested_record = await session.get(
+                    OneOnOneSlotRecordModel,
+                    test_slot_id,
+                )
+                assert requested_record is not None
+                assert requested_record.status == "REQUESTED"
+                assert requested_record.student_email.lower() == student_a_email.lower()
             # Student B cannot book another slot after already booking one.
             book_b_again = await client.post(
                 f"/api/v1/portal-state/examiner-slots/{test_slot_id}/book",
@@ -426,6 +496,129 @@ async def test_single_student_slot_locking():
 
 
 @pytest.mark.asyncio
+async def test_clear_pool_deletes_only_open_slots():
+    transport = ASGITransport(app=app)
+    suffix = uuid4().hex[:8]
+
+    slot_ids = {
+        status: f"clear-{status.lower()}-{suffix}"
+        for status in ("OPEN", "REQUESTED", "ALLOTTED", "COMPLETED")
+    }
+
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "role": "ADMIN",
+            },
+        )
+        assert login.status_code == 200, login.text
+
+        admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        async with AsyncSessionLocal() as session:
+            for status, slot_id in slot_ids.items():
+                session.add(
+                    OneOnOneSlotRecordModel(
+                        id=slot_id,
+                        student_email=(
+                            None if status == "OPEN" else f"{status.lower()}.{suffix}@test.iitm.ac.in"
+                        ),
+                        student_name=None if status == "OPEN" else f"{status} Student",
+                        date="2027-07-15",
+                        slot_time="10:00 AM - 10:30 AM",
+                        instructor="Test Examiner",
+                        instructor_email="clear.pool.examiner@test.iitm.ac.in",
+                        status=status,
+                    )
+                )
+
+            snapshot = await session.get(
+                PortalStateSnapshot,
+                "GLOBAL_PORTAL_STATE",
+            )
+
+            if snapshot is None:
+                snapshot = PortalStateSnapshot(
+                    scope_key="GLOBAL_PORTAL_STATE",
+                    payload={},
+                )
+                session.add(snapshot)
+
+            payload = dict(snapshot.payload or {})
+            existing_slots = list(payload.get("examinerSlots") or [])
+
+            payload["examinerSlots"] = existing_slots + [
+                {
+                    "id": slot_id,
+                    "instructor": "Test Examiner",
+                    "instructorEmail": "clear.pool.examiner@test.iitm.ac.in",
+                    "date": "2027-07-15",
+                    "slotTime": "10:00 AM - 10:30 AM",
+                    "status": status,
+                }
+                for status, slot_id in slot_ids.items()
+            ]
+
+            snapshot.payload = payload
+            await session.commit()
+
+        response = await client.delete(
+            "/api/v1/portal-state/examiner-slots/open",
+            headers=admin_headers,
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()["deleted_count"] >= 1
+
+        async with AsyncSessionLocal() as session:
+            for status, slot_id in slot_ids.items():
+                record = await session.get(
+                    OneOnOneSlotRecordModel,
+                    slot_id,
+                )
+
+                if status == "OPEN":
+                    assert record is None
+                else:
+                    assert record is not None
+                    assert record.status == status
+
+            snapshot = await session.get(
+                PortalStateSnapshot,
+                "GLOBAL_PORTAL_STATE",
+            )
+            remaining_slots = snapshot.payload.get("examinerSlots", [])
+
+            remaining_ids = {slot.get("id") for slot in remaining_slots}
+
+            assert slot_ids["OPEN"] not in remaining_ids
+            assert slot_ids["REQUESTED"] in remaining_ids
+            assert slot_ids["ALLOTTED"] in remaining_ids
+            assert slot_ids["COMPLETED"] in remaining_ids
+
+            # Remove the test records and snapshot entries.
+            snapshot.payload = {
+                **snapshot.payload,
+                "examinerSlots": [
+                    slot for slot in remaining_slots if slot.get("id") not in set(slot_ids.values())
+                ],
+            }
+
+            for status, slot_id in slot_ids.items():
+                record = await session.get(
+                    OneOnOneSlotRecordModel,
+                    slot_id,
+                )
+                if record is not None:
+                    await session.delete(record)
+
+            await session.commit()
+
+
+@pytest.mark.asyncio
 async def test_bulk_direct_examiner_allotment_creates_sessions():
     transport = ASGITransport(app=app)
     suffix = uuid4().hex[:8]
@@ -531,7 +724,7 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
             created_slot_ids.extend(slot["id"] for slot in result["slots"])
 
             for slot in result["slots"]:
-                assert slot["status"] == "SCHEDULED"
+                assert slot["status"] == "ALLOTTED"
                 assert slot["instructorEmail"].lower() == examiner_email.lower()
 
             # Verify both sessions were persisted in the database
@@ -542,7 +735,7 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
                         slot_id,
                     )
                     assert record is not None
-                    assert record.status == "SCHEDULED"
+                    assert record.status == "ALLOTTED"
                     assert record.instructor_email.lower() == examiner_email.lower()
 
         finally:
@@ -761,7 +954,7 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
                 )
                 assert reassigned_record is not None
                 assert reassigned_record.slot_time == "01:00 PM - 01:30 PM"
-                assert reassigned_record.status == "SCHEDULED"
+                assert reassigned_record.status == "ALLOTTED"
                 assert reassigned_record.instructor_feedback is None
                 assert reassigned_record.is_placement_ready is None
                 assert reassigned_record.programming_rating is None

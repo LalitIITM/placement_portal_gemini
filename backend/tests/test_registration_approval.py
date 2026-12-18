@@ -5,6 +5,12 @@ from httpx import ASGITransport, AsyncClient
 
 from app.main import app
 
+
+@pytest.fixture(autouse=True)
+async def setup_db(isolated_test_database):
+    yield
+
+
 EXAMINER_EMAIL = f"examiner.{uuid.uuid4().hex[:10]}@study.iitm.ac.in"
 
 
@@ -270,9 +276,7 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
             },
         )
         assert admin_login.status_code == 200, admin_login.text
-        admin_headers = {
-            "Authorization": f"Bearer {admin_login.json()['access_token']}"
-        }
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
         # Create approved accounts for the Coordinator, Student and Recruiter.
         async def create_approved_user(email, name, role):
@@ -295,9 +299,7 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
         student_email = f"{student_roll.lower()}@ds.study.iitm.ac.in"
         recruiter_email = f"recruiter.{suffix}@company.example"
 
-        await create_approved_user(
-            coordinator_email, "Test Coordinator", "PLACEMENT_COORDINATOR"
-        )
+        await create_approved_user(coordinator_email, "Test Coordinator", "PLACEMENT_COORDINATOR")
         await create_approved_user(student_email, "Test Student", "STUDENT")
         await create_approved_user(recruiter_email, "Test Recruiter", "RECRUITER")
 
@@ -334,12 +336,8 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
         pending_email = f"pending.examiner.{suffix}@study.iitm.ac.in"
         approved_email = f"approved.examiner.{suffix}@study.iitm.ac.in"
 
-        pending_id = await register_examiner(
-            pending_email, "Pending Examiner"
-        )
-        approved_id = await register_examiner(
-            approved_email, "Approved Examiner"
-        )
+        pending_id = await register_examiner(pending_email, "Pending Examiner")
+        approved_id = await register_examiner(approved_email, "Approved Examiner")
 
         # Admin approves only the second Examiner.
         approval = await client.post(
@@ -360,9 +358,7 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
             },
         )
         assert coordinator_login.status_code == 200, coordinator_login.text
-        coordinator_headers = {
-            "Authorization": f"Bearer {coordinator_login.json()['access_token']}"
-        }
+        coordinator_headers = {"Authorization": f"Bearer {coordinator_login.json()['access_token']}"}
 
         # Coordinator can see Students and approved Examiner profiles only.
         coordinator_list = await client.get(
@@ -371,19 +367,14 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
         )
         assert coordinator_list.status_code == 200, coordinator_list.text
 
-        rows = {
-            row["email"]: row
-            for row in coordinator_list.json()
-        }
+        rows = {row["email"]: row for row in coordinator_list.json()}
 
         assert student_email in rows
         assert approved_email in rows
         assert pending_email not in rows
         assert recruiter_email not in rows
 
-        assert rows[approved_email]["examiner_profile"]["organization"] == (
-            "Example Robotics"
-        )
+        assert rows[approved_email]["examiner_profile"]["organization"] == ("Example Robotics")
         assert rows[approved_email]["examiner_profile"]["yearsExperience"] == 8.0
 
         # Coordinator must not be able to approve a registration.
@@ -400,10 +391,7 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
             headers=admin_headers,
         )
         assert admin_list.status_code == 200, admin_list.text
-        admin_rows = {
-            row["email"]: row
-            for row in admin_list.json()
-        }
+        admin_rows = {row["email"]: row for row in admin_list.json()}
         assert admin_rows[pending_email]["approval_status"] == "PENDING"
 
         admin_decision = await client.post(

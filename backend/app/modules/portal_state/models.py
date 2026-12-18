@@ -93,8 +93,8 @@ class OneOnOneSlotRecordModel(Base, TimestampMixin):
     __tablename__ = "one_on_one_slot_records"
 
     id: Mapped[str] = mapped_column(String(48), primary_key=True)
-    student_email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
-    student_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    student_email: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    student_name: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
     date: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     slot_time: Mapped[str] = mapped_column(String(48), nullable=False)
     instructor: Mapped[str] = mapped_column(String(160), index=True, nullable=False)

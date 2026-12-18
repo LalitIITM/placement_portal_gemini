@@ -2985,6 +2985,66 @@ async def sync_portal_state(
             if key in snap_copy and any(not isinstance(item, dict) for item in snap_copy[key]):
                 raise HTTPException(status_code=400, detail=f"{key} entries must be objects.")
 
+        # Persist validated examiner availability in the normalized
+        # one_on_one_slot_records table. The snapshot remains a
+        # compatibility representation during the transition.
+        if principal.active_role in staff_roles and isinstance(snap_copy.get("examinerSlots"), list):
+            for slot_data in snap_copy["examinerSlots"]:
+                slot_id = str(slot_data.get("id") or "").strip()
+                if not slot_id:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Every examiner availability slot must have an ID.",
+                    )
+
+                slot_status = str(slot_data.get("status", "OPEN")).upper()
+                if slot_status != "OPEN":
+                    continue
+
+                date_value = str(slot_data.get("date") or "").strip()
+                slot_time = str(slot_data.get("slotTime") or "").strip()
+                instructor = str(slot_data.get("instructor") or "").strip()
+                instructor_email = (
+                    str(
+                        slot_data.get(
+                            "instructorEmail",
+                            slot_data.get("instructor_email", ""),
+                        )
+                        or ""
+                    )
+                    .strip()
+                    .lower()
+                )
+
+                normalized_slot = (
+                    await db.execute(
+                        select(OneOnOneSlotRecordModel)
+                        .where(OneOnOneSlotRecordModel.id == slot_id)
+                        .with_for_update()
+                    )
+                ).scalar_one_or_none()
+
+                if normalized_slot is None:
+                    db.add(
+                        OneOnOneSlotRecordModel(
+                            id=slot_id,
+                            student_email=None,
+                            student_name=None,
+                            date=date_value,
+                            slot_time=slot_time,
+                            instructor=instructor,
+                            instructor_email=instructor_email,
+                            status="OPEN",
+                        )
+                    )
+                elif str(normalized_slot.status).upper() == "OPEN":
+                    # Update availability details only while the slot
+                    # remains unbooked.
+                    normalized_slot.date = date_value
+                    normalized_slot.slot_time = slot_time
+                    normalized_slot.instructor = instructor
+                    normalized_slot.instructor_email = instructor_email
+
         if snap_row is None:
             db.add(PortalStateSnapshot(scope_key="GLOBAL_PORTAL_STATE", payload=snap_copy))
         else:
@@ -2998,6 +3058,79 @@ async def sync_portal_state(
 
 class BookExaminerSlotRequest(BaseModel):
     pass
+
+
+@router.delete("/examiner-slots/open")
+async def clear_open_examiner_slots(
+    principal: CurrentPrincipal = Depends(
+        require_roles(
+            RoleName.PLACEMENT_COORDINATOR,
+            RoleName.ADMIN,
+        )
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Delete OPEN availability only; preserve all appointment records."""
+
+    if str(principal.user.approval_status).upper() != "APPROVED":
+        raise HTTPException(
+            status_code=403,
+            detail="Your account must be approved.",
+        )
+
+    # Lock the snapshot first, matching the booking endpoint's lock order.
+    snapshot = (
+        await db.execute(
+            select(PortalStateSnapshot)
+            .where(PortalStateSnapshot.scope_key == "GLOBAL_PORTAL_STATE")
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+
+    # Lock and retrieve only OPEN normalized records.
+    open_records = (
+        (
+            await db.execute(
+                select(OneOnOneSlotRecordModel)
+                .where(func.upper(OneOnOneSlotRecordModel.status) == "OPEN")
+                .with_for_update()
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    deleted_count = len(open_records)
+
+    for record in open_records:
+        await db.delete(record)
+
+    removed_from_pool_count = 0
+
+    # Remove OPEN entries from the compatibility snapshot as well.
+    if snapshot is not None and isinstance(snapshot.payload, dict):
+        payload = dict(snapshot.payload)
+        slots = payload.get("examinerSlots")
+
+        if isinstance(slots, list):
+            retained_slots = []
+
+            for slot in slots:
+                if isinstance(slot, dict) and str(slot.get("status", "OPEN")).upper() == "OPEN":
+                    removed_from_pool_count += 1
+                else:
+                    retained_slots.append(slot)
+
+            payload["examinerSlots"] = retained_slots
+            snapshot.payload = payload
+
+    await db.flush()
+
+    return {
+        "status": "cleared",
+        "deleted_count": deleted_count,
+        "removed_from_pool_count": removed_from_pool_count,
+    }
 
 
 @router.post("/examiner-slots/{slot_id}/book")
@@ -3052,32 +3185,76 @@ async def book_examiner_slot(
             detail="This slot was just booked by another student. Please choose another open slot.",
         )
 
-    # Also check normalized OneOnOneSlotRecordModel table so an already-scheduled slot cannot be double-booked
-    existing_scheduled = (
+    # The availability slot must already exist in the normalized table.
+    # Lock it so two students cannot book it concurrently.
+    normalized_slot = (
+        await db.execute(
+            select(OneOnOneSlotRecordModel).where(OneOnOneSlotRecordModel.id == slot_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+
+    if normalized_slot is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This availability slot is no longer available. Please refresh and try again.",
+        )
+
+    if str(normalized_slot.status).upper() != "OPEN":
+        raise HTTPException(
+            status_code=409,
+            detail="This slot has already been booked or allotted. Please choose another open slot.",
+        )
+
+    if normalized_slot.student_email or normalized_slot.student_name:
+        raise HTTPException(
+            status_code=409,
+            detail="This slot is already assigned to a student.",
+        )
+
+    # Verify that the normalized record still matches the availability
+    # displayed in the shared pool.
+    if (
+        normalized_slot.date != str(target.get("date", "")).strip()
+        or normalized_slot.slot_time != str(target.get("slotTime", "")).strip()
+        or str(normalized_slot.instructor_email or "").strip().lower()
+        != str(target.get("instructorEmail", "")).strip().lower()
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="This availability slot has changed. Please refresh and try again.",
+        )
+
+    # Check for another active appointment with this examiner
+    # at the same date and time. Exclude the slot being booked.
+    conflicting_slot = (
         (
             await db.execute(
-                select(OneOnOneSlotRecordModel).where(
-                    OneOnOneSlotRecordModel.date == str(target.get("date", "")).strip(),
-                    OneOnOneSlotRecordModel.slot_time == str(target.get("slotTime", "")).strip(),
-                    OneOnOneSlotRecordModel.instructor == str(target.get("instructor", "")).strip(),
+                select(OneOnOneSlotRecordModel)
+                .where(
+                    OneOnOneSlotRecordModel.id != slot_id,
+                    func.lower(OneOnOneSlotRecordModel.instructor_email)
+                    == str(target.get("instructorEmail", "")).strip().lower(),
+                    OneOnOneSlotRecordModel.date == normalized_slot.date,
+                    OneOnOneSlotRecordModel.slot_time == normalized_slot.slot_time,
+                    OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
                 )
+                .with_for_update()
             )
         )
         .scalars()
         .first()
     )
-    if existing_scheduled is not None:
-        target["status"] = "ALLOTTED"
-        target["requestedByEmail"] = existing_scheduled.student_email
-        target["requestedByName"] = existing_scheduled.student_name
-        slots[target_idx] = target
-        payload["examinerSlots"] = slots
-        snap_row.payload = payload
-        await db.flush()
+
+    if conflicting_slot is not None:
         raise HTTPException(
             status_code=409,
-            detail="This slot is already allotted to another student. Please pick another open slot.",
+            detail="This examiner already has a session assigned for that date and time.",
         )
+
+    # Update the existing normalized availability record.
+    normalized_slot.student_email = student_email
+    normalized_slot.student_name = student_name
+    normalized_slot.status = "REQUESTED"
 
     target["status"] = "REQUESTED"
     target["requestedByEmail"] = student_email
@@ -3168,22 +3345,41 @@ async def approve_examiner_slot(
             detail="Slot date, time and examiner are required.",
         )
 
-    # Prevent duplicate normalized records for this pool slot.
-    existing_by_id = await db.get(OneOnOneSlotRecordModel, slot_id)
+    # The normalized appointment must already exist because it was
+    # created when availability was uploaded and updated when booked.
+    normalized_slot = (
+        await db.execute(
+            select(OneOnOneSlotRecordModel).where(OneOnOneSlotRecordModel.id == slot_id).with_for_update()
+        )
+    ).scalar_one_or_none()
 
-    if existing_by_id is not None:
+    if normalized_slot is None:
         raise HTTPException(
             status_code=409,
-            detail="A normalized record already exists for this slot.",
+            detail="The normalized appointment for this booking was not found.",
         )
 
-    # Prevent the same examiner from being assigned to overlapping slot details.
+    # Confirm that the normalized record is the same booking being approved.
+    if (
+        str(normalized_slot.status).upper() != "REQUESTED"
+        or str(normalized_slot.student_email or "").strip().lower() != student_email
+        or str(normalized_slot.instructor_email or "").strip().lower() != instructor_email
+        or normalized_slot.date != date
+        or normalized_slot.slot_time != slot_time
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="The normalized appointment does not match this booking.",
+        )
+
+    # Prevent another active appointment for the same examiner and time.
     conflicting_slot = (
         (
             await db.execute(
                 select(OneOnOneSlotRecordModel)
                 .where(
-                    OneOnOneSlotRecordModel.instructor_email == instructor_email,
+                    OneOnOneSlotRecordModel.id != slot_id,
+                    func.lower(OneOnOneSlotRecordModel.instructor_email) == instructor_email,
                     OneOnOneSlotRecordModel.date == date,
                     OneOnOneSlotRecordModel.slot_time == slot_time,
                     OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
@@ -3201,19 +3397,8 @@ async def approve_examiner_slot(
             detail="This examiner already has a session assigned for that date and time.",
         )
 
-    # Create the authoritative normalized record using the pool slot's ID.
-    normalized_slot = OneOnOneSlotRecordModel(
-        id=slot_id,
-        student_email=student_email,
-        student_name=student_name or student_email.split("@")[0].upper(),
-        date=date,
-        slot_time=slot_time,
-        instructor=instructor,
-        instructor_email=instructor_email,
-        status="ALLOTTED",
-    )
-
-    db.add(normalized_slot)
+    # Approve the existing appointment. Do not create another record.
+    normalized_slot.status = "ALLOTTED"
 
     # Update the shared pool only after the normalized record is prepared.
     target["status"] = "ALLOTTED"
@@ -3398,21 +3583,32 @@ async def bulk_allot_examiner_slots(
             .all()
         )
 
-        if any(str(record.status).upper() in {"REQUESTED", "ALLOTTED"} for record in existing_rows):
+        # A student-requested appointment cannot be directly reassigned.
+        requested_rows = [record for record in existing_rows if str(record.status).upper() == "REQUESTED"]
+
+        if requested_rows:
             raise HTTPException(
                 status_code=409,
-                detail=f"Row {row_number}: student already has a requested or approved session.",
+                detail=f"Row {row_number}: student already has a requested session.",
             )
 
-        scheduled = [record for record in existing_rows if str(record.status).upper() == "SCHEDULED"]
+        # Permit reassignment of one unevaluated ALLOTTED appointment
+        # or one legacy SCHEDULED appointment.
+        reassignable_rows = [
+            record for record in existing_rows if str(record.status).upper() in {"ALLOTTED", "SCHEDULED"}
+        ]
 
-        if len(scheduled) > 1:
+        if len(reassignable_rows) > 1:
             raise HTTPException(
                 status_code=409,
-                detail=f"Row {row_number}: student has multiple scheduled sessions. Resolve them first.",
+                detail=(
+                    f"Row {row_number}: student has multiple allotted or "
+                    "legacy scheduled sessions. Resolve them first."
+                ),
             )
 
-        existing = scheduled[0] if scheduled else None
+        existing = reassignable_rows[0] if reassignable_rows else None
+
         if existing is not None:
             existing_evaluation_id = (
                 await db.execute(
@@ -3426,7 +3622,7 @@ async def bulk_allot_examiner_slots(
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        f"Row {row_number}: this scheduled session already has "
+                        f"Row {row_number}: this appointment already has "
                         "an evaluation and cannot be reassigned."
                     ),
                 )
@@ -3496,7 +3692,7 @@ async def bulk_allot_examiner_slots(
         slot.slot_time = item["slot_time"]
         slot.instructor = item["instructor"]
         slot.instructor_email = item["instructor_email"]
-        slot.status = "SCHEDULED"
+        slot.status = "ALLOTTED"
 
         response_slots.append(
             {
@@ -3507,7 +3703,7 @@ async def bulk_allot_examiner_slots(
                 "slotTime": item["slot_time"],
                 "instructor": item["instructor"],
                 "instructorEmail": item["instructor_email"],
-                "status": "SCHEDULED",
+                "status": "ALLOTTED",
             }
         )
 
