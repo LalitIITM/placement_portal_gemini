@@ -2649,7 +2649,7 @@ export default function App() {
         const snapshot: Record<string, unknown> = {};
         const syncPayload: Record<string, unknown> = {};
 
-        if (role !== "RECRUITER") {
+        if (role !== "RECRUITER" && rollToSave) {
           syncPayload.studentRoll = rollToSave;
         }
 
@@ -2657,17 +2657,23 @@ export default function App() {
           syncPayload.activitySubmissions = activitySubmissions;
           syncPayload.helpdeskTickets = helpdeskTickets;
         }
+
         if (isStaff) {
-          snapshot.trainingStagesByRoll = {
-            ...trainingStagesByRoll,
-            [rollToSave]: trainingStages,
-          };
+          if (rollToSave) {
+            snapshot.trainingStagesByRoll = {
+              ...trainingStagesByRoll,
+              [rollToSave]: trainingStages,
+            };
+          }
+
+          // Shared examiner availability pool
           snapshot.examinerSlots = examinerSlots;
         }
-        if (canSyncTraining) {
+
+        if (canSyncTraining && rollToSave) {
           syncPayload.trainingStages = trainingStages;
         }
-        if (isStudent || canSyncTraining) {
+        if (isStudent || (canSyncTraining && !!rollToSave)) {
           syncPayload.studentProfile = {
             studentRoll: rollToSave,
             fullName,
@@ -2729,6 +2735,7 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(syncPayload),
         });
+
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setDbSyncStatus("SYNCED");
       } catch {
