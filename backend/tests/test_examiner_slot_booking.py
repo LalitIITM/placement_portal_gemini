@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.main import app
 from app.modules.portal_state.models import (
@@ -1066,6 +1066,15 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
 
         finally:
             async with AsyncSessionLocal() as session:
+                # Delete evaluations first: their FK uses ON DELETE SET NULL.
+                if created_slot_ids:
+                    await session.execute(
+                        delete(PortalExaminerEvaluationRecord).where(
+                            PortalExaminerEvaluationRecord.slot_id.in_(created_slot_ids)
+                        )
+                    )
+
+                # Then delete only the appointment slots created by this test.
                 for slot_id in created_slot_ids:
                     record = await session.get(
                         OneOnOneSlotRecordModel,
@@ -1073,6 +1082,7 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
                     )
                     if record is not None:
                         await session.delete(record)
+
                 await session.commit()
 
 
