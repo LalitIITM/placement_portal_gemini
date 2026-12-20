@@ -2662,9 +2662,6 @@ export default function App() {
               [rollToSave]: trainingStages,
             };
           }
-
-          // Shared examiner availability pool
-          snapshot.examinerSlots = examinerSlots;
         }
 
         if (canSyncTraining && rollToSave) {
