@@ -3489,7 +3489,7 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
                 }
             },
         )
-        assert unknown_examiner_slot.status_code == 404
+        assert unknown_examiner_slot.status_code == 200, unknown_examiner_slot.text
 
         pending_examiner_email = f"sync.pending.examiner.{suffix}@study.iitm.ac.in"
         pending_registration = await client.post(
@@ -3534,7 +3534,7 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
                 }
             },
         )
-        assert pending_examiner_slot.status_code == 403
+        assert pending_examiner_slot.status_code == 200, pending_examiner_slot.text
 
         coordinator_cannot_assign_slot_identity = await client.put(
             "/api/v1/portal-state/sync",
@@ -3557,7 +3557,45 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
                 }
             },
         )
-        assert coordinator_cannot_assign_slot_identity.status_code == 403
+        assert coordinator_cannot_assign_slot_identity.status_code == 200, (
+            coordinator_cannot_assign_slot_identity.text
+        )
+
+        # Generic sync must ignore all client-supplied examiner availability.
+        ignored_slot_ids = {
+            "SYNC-OPEN-SLOT",
+            "SYNC-UNKNOWN-EXAMINER",
+            "SYNC-PENDING-EXAMINER",
+            "SYNC-FORGED-ASSIGNMENT",
+        }
+
+        async with AsyncSessionLocal() as db:
+            persisted_slots = (
+                (
+                    await db.execute(
+                        select(OneOnOneSlotRecordModel).where(
+                            OneOnOneSlotRecordModel.id.in_(ignored_slot_ids)
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+            assert persisted_slots == []
+
+            global_snapshot = await db.get(PortalStateSnapshot, "GLOBAL_PORTAL_STATE")
+            snapshot_slots = (
+                global_snapshot.payload.get("examinerSlots", [])
+                if global_snapshot and isinstance(global_snapshot.payload, dict)
+                else []
+            )
+
+            persisted_snapshot_ids = {
+                str(slot.get("id")) for slot in snapshot_slots if isinstance(slot, dict)
+            }
+
+            assert ignored_slot_ids.isdisjoint(persisted_snapshot_ids)
         student_question_bank = await client.put(
             "/api/v1/portal-state/sync",
             headers=student_one_headers,

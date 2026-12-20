@@ -288,7 +288,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const [exPoolInstructor, setExPoolInstructor] = useState("");
   const [exPoolDate, setExPoolDate] = useState("");
   const [exPoolTime, setExPoolTime] = useState("");
-  const [exPoolDomain] = useState("Data Science");
   const [exPoolAlert, setExPoolAlert] = useState<{
     type: "OK" | "ERR";
     text: string;
@@ -1170,7 +1169,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     />
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           !exPoolInstructor ||
                           !exPoolDate ||
@@ -1182,26 +1181,74 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           });
                           return;
                         }
+
                         const exObj = approvedExaminers.find(
                           (ex: any) => ex.fullName === exPoolInstructor,
                         );
-                        setExaminerSlots((prev: any[]) => [
-                          ...prev,
-                          {
-                            id: `EXPOOL-${Date.now()}`,
-                            instructor: exPoolInstructor,
-                            instructorEmail: exObj?.email || "",
-                            date: exPoolDate,
-                            slotTime: exPoolTime.trim(),
-                            domain: exPoolDomain,
-                            status: "OPEN",
-                          },
-                        ]);
-                        setExPoolTime("");
-                        setExPoolAlert({
-                          type: "OK",
-                          text: "Added Examiner slot to Student selection pool.",
-                        });
+
+                        if (!exObj?.email) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text: "The selected examiner does not have a valid registered email.",
+                          });
+                          return;
+                        }
+
+                        const slot = {
+                          id: `AVAIL-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                          instructorEmail: exObj.email.trim().toLowerCase(),
+                          date: exPoolDate,
+                          slotTime: exPoolTime.trim(),
+                        };
+
+                        try {
+                          const response = await apiFetch(
+                            "/api/v1/portal-state/examiner-slots/availability/bulk",
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ slots: [slot] }),
+                            },
+                          );
+
+                          const data = await response.json().catch(() => ({}));
+
+                          if (!response.ok) {
+                            throw new Error(
+                              typeof data.detail === "string"
+                                ? data.detail
+                                : `Could not create availability (HTTP ${response.status}).`,
+                            );
+                          }
+
+                          if (
+                            !Array.isArray(data.slots) ||
+                            data.slots.length !== 1
+                          ) {
+                            throw new Error(
+                              "The server response did not confirm the availability slot. Refresh before retrying.",
+                            );
+                          }
+
+                          setExaminerSlots((prev: any[]) => [
+                            ...prev,
+                            data.slots[0],
+                          ]);
+
+                          setExPoolTime("");
+                          setExPoolAlert({
+                            type: "OK",
+                            text: "Examiner availability saved successfully.",
+                          });
+                        } catch (error) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text:
+                              error instanceof Error
+                                ? error.message
+                                : "Unable to create examiner availability.",
+                          });
+                        }
                       }}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                     >

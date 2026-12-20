@@ -2516,10 +2516,7 @@ export default function App() {
         if (Array.isArray(snap.oneOnOneSlots)) {
           setOneOnOneSlots(snap.oneOnOneSlots);
         }
-        if (
-          Array.isArray(snap.examinerSlots) &&
-          snap.examinerSlots.length > 0
-        ) {
+        if (Array.isArray(snap.examinerSlots)) {
           const seenKeys = new Set<string>();
           const normalized = snap.examinerSlots
             .map((s: any) => {
@@ -5082,7 +5079,13 @@ export default function App() {
       });
       return false;
     }
-
+    if (poolRows.length > 0 && directAssignments.length > 0) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text: "Please upload examiner availability and direct student appointments separately. They are processed as separate transactions.",
+      });
+      return false;
+    }
     if (poolRows.length === 0 && directAssignments.length === 0) {
       setSlotUploadAlert({
         type: "ERR",
@@ -5149,30 +5152,47 @@ export default function App() {
       }
 
       if (poolRows.length > 0) {
+        const availabilityRes = await apiFetch(
+          "/api/v1/portal-state/examiner-slots/availability/bulk",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slots: poolRows.map((slot) => ({
+                id: slot.id,
+                instructorEmail: slot.instructorEmail,
+                date: slot.date,
+                slotTime: slot.slotTime,
+              })),
+            }),
+          },
+        );
+
+        const availabilityData = await availabilityRes.json().catch(() => ({}));
+
+        if (!availabilityRes.ok) {
+          throw new Error(
+            typeof availabilityData.detail === "string"
+              ? availabilityData.detail
+              : `Examiner availability import failed (HTTP ${availabilityRes.status}).`,
+          );
+        }
+
+        if (
+          !Array.isArray(availabilityData.slots) ||
+          availabilityData.slots.length !== poolRows.length
+        ) {
+          throw new Error(
+            "Backend returned an incomplete availability response. Refresh before retrying.",
+          );
+        }
+
         setExaminerSlots((prev) => {
-          const cleanPrev = prev.filter(
-            (s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")),
+          const existingIds = new Set(prev.map((slot) => slot.id));
+          const additions = availabilityData.slots.filter(
+            (slot: any) => !existingIds.has(slot.id),
           );
-
-          const existingKeys = new Set(
-            cleanPrev.map(
-              (s) =>
-                `${String(s.instructorEmail || "")
-                  .trim()
-                  .toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`,
-            ),
-          );
-
-          const additions = poolRows.filter((s) => {
-            const key = `${s.instructorEmail.trim().toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`;
-
-            if (existingKeys.has(key)) return false;
-
-            existingKeys.add(key);
-            return true;
-          });
-
-          return [...cleanPrev, ...additions];
+          return [...prev, ...additions];
         });
       }
 
