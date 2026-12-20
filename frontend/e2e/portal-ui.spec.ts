@@ -251,16 +251,40 @@ async function signInAsRole(page: Page, roleCase: RoleTestCase) {
     await ensureRoleAccountApprovedViaAdminApi(page, roleCase);
   }
 
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // Explicitly terminate an existing authenticated session before switching roles.
+  const signOutButton = page.locator('button[title="Sign Out"]');
+
+  if (await signOutButton.isVisible().catch(() => false)) {
+    const [logoutResponse] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/auth/logout") &&
+          res.request().method() === "POST",
+        { timeout: 10000 },
+      ),
+      signOutButton.click(),
+    ]);
+
+    expect(
+      logoutResponse.ok(),
+      `Logout failed: ${logoutResponse.status()} ${logoutResponse.statusText()}`,
+    ).toBeTruthy();
+  }
+
+  // Clear any remaining browser-side authentication state.
   await page.evaluate(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
+
   await page.reload({ waitUntil: "domcontentloaded" });
+
+  // Confirm that the public login screen is available.
   await page
     .getByRole("button", { name: /^sign in$/i })
     .first()
     .waitFor({ state: "visible", timeout: 15000 });
+
   await attemptLoginClickFlow(page, roleCase);
 }
 
