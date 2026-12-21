@@ -230,40 +230,20 @@ def _new_open_job(student: Student, role_type: JobRoleType, label: str) -> JobPo
 
 
 @pytest.mark.asyncio
-async def test_portal_state_requires_auth_and_enforces_student_roll_ownership() -> None:
+async def test_portal_state_requires_auth_and_enforces_student_roll_ownership(register_approved_student):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         unauth = await client.get("/api/v1/portal-state/bootstrap", params={"student_roll": "21F3001013"})
         assert unauth.status_code == 401
 
-        admin_headers = await _auth_headers(client)
-        create_stu = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": "21f3001013@ds.study.iitm.ac.in",
-                "full_name": "Test Student 21F3001013",
-                "role": "STUDENT",
-                "organization_or_dept": "IITM BS DS",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        student = await register_approved_student(
+            client,
+            admin_headers=await _auth_headers(client),
+            email="21f3001013@ds.study.iitm.ac.in",
+            full_name="Test Student 21F3001013",
+            roll_number="21F3001013",
         )
-        assert create_stu.status_code in (200, 201, 409)
-        async with AsyncSessionLocal() as db:
-            _add_canonical_student(
-                db,
-                uuid.UUID(create_stu.json()["user_id"]),
-                "21F3001013",
-            )
-            await db.commit()
-
-        stu_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={"email": "21f3001013@ds.study.iitm.ac.in", "password": "123456", "role": "STUDENT"},
-        )
-        assert stu_login.status_code == 200
-        stu_headers = {"Authorization": f"Bearer {stu_login.json()['access_token']}"}
+        stu_headers = student["headers"]
 
         mismatched_roll_put = await client.put(
             "/api/v1/portal-state/sync",
@@ -275,34 +255,30 @@ async def test_portal_state_requires_auth_and_enforces_student_roll_ownership() 
 
 
 @pytest.mark.asyncio
-async def test_portal_state_roundtrip_persistence() -> None:
+async def test_portal_state_roundtrip_persistence(register_approved_student) -> None:
     """Verifies atomic persistence and bootstrap hydration across all normalized portal tables."""
     roll = "23F1009999"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        client.headers.update(await _auth_headers(client))
+        admin_headers = await _auth_headers(client)
+        client.headers.update(admin_headers)
+
         student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
-        student_created = await client.post(
-            "/api/v1/admin/users",
-            json={
-                "email": student_email,
-                "full_name": "Priya Nair",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "StrongPass_123!",
-            },
+
+        student_data = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_email,
+            full_name="Priya Nair",
+            roll_number=roll,
         )
-        assert student_created.status_code == 201, student_created.text
 
         job_id = uuid.uuid4()
         async with AsyncSessionLocal() as db:
-            student = Student(
-                user_id=uuid.UUID(student_created.json()["user_id"]),
-                roll_number=roll,
-                program=ProgramType.BS_DATA_SCIENCE,
-            )
-            db.add(student)
-            await db.flush()
+            student = (
+                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_data["user_id"])))
+            ).scalar_one()
+
             db.add(
                 JobPosting(
                     id=job_id,
@@ -517,7 +493,7 @@ async def test_portal_state_roundtrip_persistence() -> None:
             "/api/v1/auth/sso-login",
             json={
                 "email": student_email,
-                "password": "StrongPass_123!",
+                "password": "TestPassword123!",
                 "role": "STUDENT",
             },
         )
@@ -617,7 +593,7 @@ async def test_brule_09_max_two_training_stage_attempts() -> None:
 
 
 @pytest.mark.asyncio
-async def test_student_cannot_modify_training_stage_results() -> None:
+async def test_student_cannot_modify_training_stage_results(register_approved_student) -> None:
     """Students must not be able to alter coordinator-uploaded training results."""
     roll = "21F3001013"
     email = f"{roll.lower()}@ds.study.iitm.ac.in"
@@ -626,30 +602,15 @@ async def test_student_cannot_modify_training_stage_results() -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        create_stu = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": email,
-                "full_name": f"Test Student {roll}",
-                "role": "STUDENT",
-                "organization_or_dept": "IITM BS DS",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        student = await register_approved_student(
+            client,
+            admin_headers,
+            email=email,
+            full_name=f"Test Student {roll}",
+            roll_number=roll,
         )
-        assert create_stu.status_code in (200, 201, 409)
-        async with AsyncSessionLocal() as db:
-            student_user = (await db.execute(select(User).where(User.email == email))).scalar_one()
 
-            existing_student = (
-                await db.execute(select(Student).where(Student.user_id == student_user.id))
-            ).scalar_one_or_none()
-
-            if existing_student is None:
-                _add_canonical_student(db, student_user.id, roll)
-
-            await db.commit()
+        student_headers = student["headers"]
         seed_stages = await client.put(
             "/api/v1/portal-state/sync",
             headers=admin_headers,
@@ -674,13 +635,6 @@ async def test_student_cannot_modify_training_stage_results() -> None:
             },
         )
         assert seed_stages.status_code == 200, seed_stages.text
-
-        login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={"email": email, "password": "123456", "role": "STUDENT"},
-        )
-        assert login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
         boot = await client.get(
             "/api/v1/portal-state/bootstrap",
@@ -770,7 +724,7 @@ async def test_brule_55_max_three_resume_versions() -> None:
 
 
 @pytest.mark.asyncio
-async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
+async def test_brule_21_prevent_evaluator_slot_double_booking(register_approved_student) -> None:
     """BRULE-21: Prevents double-booking an examiner for the same date and time."""
     transport = ASGITransport(app=app)
 
@@ -788,51 +742,22 @@ async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
         )
         assert snapshot_init.status_code == 200, snapshot_init.text
 
-        # Create two approved student accounts and initialize their profiles.
-        for roll, name in [
-            ("23F1000001", "Student One"),
-            ("23F1000002", "Student Two"),
-        ]:
-            email = f"{roll.lower()}@ds.study.iitm.ac.in"
+        # Register and approve both students through the real workflow.
+        student_one = await register_approved_student(
+            client,
+            admin_headers,
+            email="23f1000001@ds.study.iitm.ac.in",
+            full_name="Student One",
+            roll_number="23F1000001",
+        )
 
-            response = await client.post(
-                "/api/v1/admin/users",
-                headers=admin_headers,
-                json={
-                    "email": email,
-                    "full_name": name,
-                    "role": "STUDENT",
-                    "organization_or_dept": "IITM BS DS",
-                    "approval_status": "APPROVED",
-                    "password": "123456",
-                },
-            )
-            assert response.status_code in (200, 201), response.text
-            # Add the student to the canonical database.
-            async with AsyncSessionLocal() as db:
-                _add_canonical_student(
-                    db,
-                    uuid.UUID(response.json()["user_id"]),
-                    roll,
-                )
-                await db.commit()
-            login = await client.post(
-                "/api/v1/auth/sso-login",
-                json={
-                    "email": email,
-                    "password": "123456",
-                    "role": "STUDENT",
-                },
-            )
-            assert login.status_code == 200, login.text
-
-            student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-            workspace = await client.get(
-                "/api/v1/students/me",
-                headers=student_headers,
-            )
-            assert workspace.status_code == 200, workspace.text
-            assert workspace.json()["roll_number"] == roll
+        student_two = await register_approved_student(
+            client,
+            admin_headers,
+            email="23f1000002@ds.study.iitm.ac.in",
+            full_name="Student Two",
+            roll_number="23F1000002",
+        )
 
         # Register and approve an examiner.
         examiner_email = "brule21.examiner@test.iitm.ac.in"
@@ -899,36 +824,28 @@ async def test_brule_21_prevent_evaluator_slot_double_booking() -> None:
 
 
 @pytest.mark.asyncio
-async def test_brule_49_placed_student_application_lockout() -> None:
+async def test_brule_49_placed_student_application_lockout(register_approved_student) -> None:
     """BRULE-49: Blocks new APPLIED job applications once a student accepts a FULL_TIME offer."""
     roll = "23F1001049"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
         student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
-        student_created = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": student_email,
-                "full_name": "Kabir Verma",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "StrongPass_123!",
-            },
+
+        student_data = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_email,
+            full_name="Kabir Verma",
+            roll_number=roll,
         )
-        assert student_created.status_code == 201, student_created.text
 
         first_job_id = uuid.uuid4()
         second_job_id = uuid.uuid4()
         async with AsyncSessionLocal() as db:
-            student = Student(
-                user_id=uuid.UUID(student_created.json()["user_id"]),
-                roll_number=roll,
-                program=ProgramType.BS_DATA_SCIENCE,
-            )
-            db.add(student)
-            await db.flush()
+            student = (
+                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_data["user_id"])))
+            ).scalar_one()
             for job_id, code, title in (
                 (first_job_id, "FT-01", "Backend Engineer"),
                 (second_job_id, "FT-02", "Platform Engineer"),
@@ -990,16 +907,7 @@ async def test_brule_49_placed_student_application_lockout() -> None:
             )
             await db.commit()
 
-        student_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": student_email,
-                "password": "StrongPass_123!",
-                "role": "STUDENT",
-            },
-        )
-        assert student_login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+        student_headers = student_data["headers"]
 
         accepted_offer_payload = {
             "studentRoll": roll,
@@ -1463,7 +1371,7 @@ async def test_brule35_declining_offer_does_not_create_placement_lock() -> None:
 
 
 @pytest.mark.asyncio
-async def test_activity_submission_identity_and_review_protection() -> None:
+async def test_activity_submission_identity_and_review_protection(register_approved_student) -> None:
     roll = "26F3001234"
     student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
 
@@ -1471,26 +1379,14 @@ async def test_activity_submission_identity_and_review_protection() -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        # Create student
-        student_res = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": student_email,
-                "full_name": "Activity Test Student",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        # Register and approve the primary student.
+        student_data = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_email,
+            full_name="Activity Test Student",
+            roll_number=roll,
         )
-        assert student_res.status_code == 201
-        async with AsyncSessionLocal() as db:
-            _add_canonical_student(
-                db,
-                uuid.UUID(student_res.json()["user_id"]),
-                roll,
-            )
-            await db.commit()
 
         # Create Coordinator
         coordinator_res = await client.post(
@@ -1506,17 +1402,7 @@ async def test_activity_submission_identity_and_review_protection() -> None:
         )
         assert coordinator_res.status_code == 201
 
-        # Login student
-        student_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": student_email,
-                "password": "123456",
-                "role": "STUDENT",
-            },
-        )
-        assert student_login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+        student_headers = student_data["headers"]
 
         # Login Coordinator
         coordinator_login = await client.post(
@@ -1608,7 +1494,7 @@ async def test_activity_submission_identity_and_review_protection() -> None:
                 "email": second_email,
                 "full_name": "Second Activity Student",
                 "role": "STUDENT",
-                "approval_status": "APPROVED",
+                "approval_status": "PENDING",
                 "password": "123456",
             },
         )
@@ -1647,7 +1533,7 @@ async def test_activity_submission_identity_and_review_protection() -> None:
 
 
 @pytest.mark.asyncio
-async def test_student_cannot_override_profile_administrative_fields() -> None:
+async def test_student_cannot_override_profile_administrative_fields(register_approved_student) -> None:
     roll = "26F3001235"
     student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
 
@@ -1655,37 +1541,20 @@ async def test_student_cannot_override_profile_administrative_fields() -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        created = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": student_email,
-                "full_name": "Profile Security Student",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        student_data = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_email,
+            full_name="Profile Security Student",
+            roll_number=roll,
         )
-        assert created.status_code == 201
-
-        login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": student_email,
-                "password": "123456",
-                "role": "STUDENT",
-            },
-        )
-        assert login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        student_headers = student_data["headers"]
 
         # Establish administrative values in canonical records.
         async with AsyncSessionLocal() as db:
-            student = _add_canonical_student(
-                db,
-                uuid.UUID(created.json()["user_id"]),
-                roll,
-            )
+            student = (
+                await db.execute(select(Student).where(Student.user_id == uuid.UUID(student_data["user_id"])))
+            ).scalar_one()
             student.cgpa = 8.50
             student.active_backlogs = 1
             student.is_suspended = True
@@ -1727,50 +1596,31 @@ async def test_student_cannot_override_profile_administrative_fields() -> None:
 
 
 @pytest.mark.asyncio
-async def test_helpdesk_ticket_identity_ownership_and_student_permissions() -> None:
+async def test_helpdesk_ticket_identity_ownership_and_student_permissions(register_approved_student) -> None:
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        # Create two students.
-        for email, name in [
-            ("21f3001013@ds.study.iitm.ac.in", "Student One"),
-            ("21f3001014@ds.study.iitm.ac.in", "Student Two"),
-        ]:
-            res = await client.post(
-                "/api/v1/admin/users",
-                headers=admin_headers,
-                json={
-                    "email": email,
-                    "full_name": name,
-                    "role": "STUDENT",
-                    "organization_or_dept": "IITM BS DS",
-                    "approval_status": "APPROVED",
-                    "password": "123456",
-                },
-            )
-            assert res.status_code in (200, 201, 409)
-
-            async with AsyncSessionLocal() as db:
-                _add_canonical_student(
-                    db,
-                    uuid.UUID(res.json()["user_id"]),
-                    email.split("@")[0].upper(),
-                )
-                await db.commit()
-
-        # Login as the first student.
-        login1 = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": "21f3001013@ds.study.iitm.ac.in",
-                "password": "123456",
-                "role": "STUDENT",
-            },
+        # Register and approve both students through the real workflow.
+        student1 = await register_approved_student(
+            client,
+            admin_headers,
+            email="21f3001013@ds.study.iitm.ac.in",
+            full_name="Student One",
+            roll_number="21F3001013",
         )
-        assert login1.status_code == 200
-        student1_headers = {"Authorization": f"Bearer {login1.json()['access_token']}"}
+
+        student2 = await register_approved_student(
+            client,
+            admin_headers,
+            email="21f3001014@ds.study.iitm.ac.in",
+            full_name="Student Two",
+            roll_number="21F3001014",
+        )
+
+        student1_headers = student1["headers"]
+        student2_headers = student2["headers"]
 
         # Create a ticket with deliberately forged identity and privileged fields.
         create_payload = {
@@ -1867,18 +1717,6 @@ async def test_helpdesk_ticket_identity_ownership_and_student_permissions() -> N
             assert ticket.comments[0]["role"] == "STUDENT"
             assert ticket.comments[0]["text"] == "Please resolve this"
 
-        # Login as the second student.
-        login2 = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": "21f3001014@ds.study.iitm.ac.in",
-                "password": "123456",
-                "role": "STUDENT",
-            },
-        )
-        assert login2.status_code == 200
-        student2_headers = {"Authorization": f"Bearer {login2.json()['access_token']}"}
-
         # The second student cannot modify the first student's ticket.
         forbidden_res = await client.put(
             "/api/v1/portal-state/sync",
@@ -1897,7 +1735,7 @@ async def test_helpdesk_ticket_identity_ownership_and_student_permissions() -> N
 
 
 @pytest.mark.asyncio
-async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
+async def test_helpdesk_coordinator_can_manage_student_tickets(register_approved_student) -> None:
     roll = "26F3001235"
     student_email = f"{roll.lower()}@ds.study.iitm.ac.in"
     coordinator_email = "helpdesk.coordinator@iitm.ac.in"
@@ -1907,26 +1745,14 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        # Create student.
-        student_res = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": student_email,
-                "full_name": "Helpdesk Test Student",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        # Register and approve student through the real workflow.
+        student_data = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_email,
+            full_name="Helpdesk Test Student",
+            roll_number=roll,
         )
-        assert student_res.status_code == 201
-        async with AsyncSessionLocal() as db:
-            _add_canonical_student(
-                db,
-                uuid.UUID(student_res.json()["user_id"]),
-                roll,
-            )
-            await db.commit()
         # Create Coordinator.
         coordinator_res = await client.post(
             "/api/v1/admin/users",
@@ -1941,17 +1767,7 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
         )
         assert coordinator_res.status_code == 201
 
-        # Login student.
-        student_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": student_email,
-                "password": "123456",
-                "role": "STUDENT",
-            },
-        )
-        assert student_login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
+        student_headers = student_data["headers"]
 
         # Login Coordinator.
         coordinator_login = await client.post(
@@ -2043,57 +1859,58 @@ async def test_helpdesk_coordinator_can_manage_student_tickets() -> None:
 
 
 @pytest.mark.asyncio
-async def test_helpdesk_ticket_visibility_by_role() -> None:
+async def test_helpdesk_ticket_visibility_by_role(register_approved_student) -> None:
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        users = [
-            ("21f3001021@ds.study.iitm.ac.in", "Visibility Student One", "STUDENT"),
-            ("21f3001022@ds.study.iitm.ac.in", "Visibility Student Two", "STUDENT"),
-            ("visibility.coordinator@iitm.ac.in", "Visibility Coordinator", "PLACEMENT_COORDINATOR"),
-        ]
+        student1_email = "21f3001021@ds.study.iitm.ac.in"
+        student2_email = "21f3001022@ds.study.iitm.ac.in"
 
-        for email, name, role in users:
-            res = await client.post(
-                "/api/v1/admin/users",
-                headers=admin_headers,
-                json={
-                    "email": email,
-                    "full_name": name,
-                    "role": role,
-                    "approval_status": "APPROVED",
-                    "password": "123456",
-                },
-            )
-            assert res.status_code == 201
-            if role == "STUDENT":
-                async with AsyncSessionLocal() as db:
-                    _add_canonical_student(
-                        db,
-                        uuid.UUID(res.json()["user_id"]),
-                        email.split("@")[0].upper(),
-                    )
-                    await db.commit()
-
-        async def login(email: str, role: str) -> dict[str, str]:
-            response = await client.post(
-                "/api/v1/auth/sso-login",
-                json={"email": email, "password": "123456", "role": role},
-            )
-            assert response.status_code == 200
-            return {"Authorization": f"Bearer {response.json()['access_token']}"}
-
-        student1_email = users[0][0]
-        student2_email = users[1][0]
-
-        student1_headers = await login(student1_email, "STUDENT")
-        student2_headers = await login(student2_email, "STUDENT")
-        coordinator_headers = await login(
-            "visibility.coordinator@iitm.ac.in",
-            "PLACEMENT_COORDINATOR",
+        student1 = await register_approved_student(
+            client,
+            admin_headers,
+            email=student1_email,
+            full_name="Visibility Student One",
+            roll_number="21F3001021",
         )
+
+        student2 = await register_approved_student(
+            client,
+            admin_headers,
+            email=student2_email,
+            full_name="Visibility Student Two",
+            roll_number="21F3001022",
+        )
+
+        coordinator_email = "visibility.coordinator@iitm.ac.in"
+        coordinator_res = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": coordinator_email,
+                "full_name": "Visibility Coordinator",
+                "role": "PLACEMENT_COORDINATOR",
+                "approval_status": "APPROVED",
+                "password": "123456",
+            },
+        )
+        assert coordinator_res.status_code == 201
+
+        student1_headers = student1["headers"]
+        student2_headers = student2["headers"]
+
+        coordinator_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": coordinator_email,
+                "password": "123456",
+                "role": "PLACEMENT_COORDINATOR",
+            },
+        )
+        assert coordinator_login.status_code == 200
+        coordinator_headers = {"Authorization": f"Bearer {coordinator_login.json()['access_token']}"}
 
         # Each student creates one ticket.
         for ticket_id, ticket_number, email, headers in [
@@ -2160,47 +1977,39 @@ async def test_helpdesk_ticket_visibility_by_role() -> None:
 
 
 @pytest.mark.asyncio
-async def test_student_cannot_see_another_students_one_on_one_slots() -> None:
+async def test_student_cannot_see_another_students_one_on_one_slots(register_approved_student) -> None:
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
+        student1_email = "21f3001031@ds.study.iitm.ac.in"
+        student2_email = "21f3001032@ds.study.iitm.ac.in"
+        student1_name = "Slot Student One"
+        student2_name = "Slot Student Two"
+
+        student1 = await register_approved_student(
+            client,
+            admin_headers,
+            email=student1_email,
+            full_name=student1_name,
+            roll_number="21F3001031",
+        )
+
+        await register_approved_student(
+            client,
+            admin_headers,
+            email=student2_email,
+            full_name=student2_name,
+            roll_number="21F3001032",
+        )
+
         students = [
-            ("21f3001031@ds.study.iitm.ac.in", "Slot Student One"),
-            ("21f3001032@ds.study.iitm.ac.in", "Slot Student Two"),
+            (student1_email, student1_name),
+            (student2_email, student2_name),
         ]
 
-        for email, name in students:
-            response = await client.post(
-                "/api/v1/admin/users",
-                headers=admin_headers,
-                json={
-                    "email": email,
-                    "full_name": name,
-                    "role": "STUDENT",
-                    "approval_status": "APPROVED",
-                    "password": "123456",
-                },
-            )
-            assert response.status_code == 201
-            async with AsyncSessionLocal() as db:
-                _add_canonical_student(
-                    db,
-                    uuid.UUID(response.json()["user_id"]),
-                    email.split("@")[0].upper(),
-                )
-                await db.commit()
-
-        async def login(email: str) -> dict[str, str]:
-            response = await client.post(
-                "/api/v1/auth/sso-login",
-                json={"email": email, "password": "123456", "role": "STUDENT"},
-            )
-            assert response.status_code == 200
-            return {"Authorization": f"Bearer {response.json()['access_token']}"}
-
-        student1_headers = await login(students[0][0])
+        student1_headers = student1["headers"]
 
         async with AsyncSessionLocal() as session:
             session.add_all(
@@ -2258,53 +2067,21 @@ async def test_student_cannot_see_another_students_one_on_one_slots() -> None:
 
 
 @pytest.mark.asyncio
-async def test_examiner_evaluation_sync_enforces_role_and_identity():
+async def test_examiner_evaluation_sync_enforces_role_and_identity(register_approved_student):
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
 
-        # Create a student account.
-        student_created = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": "21f3001013@ds.study.iitm.ac.in",
-                "full_name": "Test Student",
-                "role": "STUDENT",
-                "organization_or_dept": "IITM BS DS",
-                "approval_status": "APPROVED",
-                "password": "123456",
-            },
+        # Register and approve a complete student through the real workflow.
+        student = await register_approved_student(
+            client,
+            admin_headers,
+            email="21f3001013@ds.study.iitm.ac.in",
+            full_name="Test Student",
+            roll_number="21F3001013",
         )
-        assert student_created.status_code == 201, student_created.text
-
-        # Explicitly provision the canonical Student record.
-        async with AsyncSessionLocal() as db:
-            _add_canonical_student(
-                db,
-                uuid.UUID(student_created.json()["user_id"]),
-                "21F3001013",
-            )
-            await db.commit()
-
-        student_login = await client.post(
-            "/api/v1/auth/sso-login",
-            json={
-                "email": "21f3001013@ds.study.iitm.ac.in",
-                "password": "123456",
-                "role": "STUDENT",
-            },
-        )
-
-        assert student_login.status_code == 200
-        student_headers = {"Authorization": f"Bearer {student_login.json()['access_token']}"}
-        workspace_resp = await client.get(
-            "/api/v1/students/me",
-            headers=student_headers,
-        )
-        assert workspace_resp.status_code == 200
-        assert workspace_resp.json()["roll_number"] == "21F3001013"
+        student_headers = student["headers"]
 
         evaluation = {
             "id": "EVAL-SECURITY-001",
@@ -2680,7 +2457,7 @@ async def test_examiner_bootstrap_isolates_assigned_sessions_and_evaluations() -
 
 
 @pytest.mark.asyncio
-async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> None:
+async def test_bootstrap_scopes_applications_and_related_records_by_owner(register_approved_student) -> None:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
@@ -2716,12 +2493,26 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
         student_two_roll = "21F3001082"
         student_one_email = f"{student_one_roll.lower()}@ds.study.iitm.ac.in"
         student_two_email = f"{student_two_roll.lower()}@ds.study.iitm.ac.in"
-        student_one_id, student_one_headers = await create_account(
-            student_one_email, "STUDENT", "Student One"
+
+        student_one = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_one_email,
+            full_name="Student One",
+            roll_number=student_one_roll,
         )
-        student_two_id, student_two_headers = await create_account(
-            student_two_email, "STUDENT", "Student Two"
+        student_two = await register_approved_student(
+            client,
+            admin_headers,
+            email=student_two_email,
+            full_name="Student Two",
+            roll_number=student_two_roll,
         )
+
+        student_one_id = student_one["user_id"]
+        student_one_headers = student_one["headers"]
+        student_two_id = student_two["user_id"]
+        student_two_headers = student_two["headers"]
 
         job_one_id = uuid.uuid4()
         job_two_id = uuid.uuid4()
@@ -2731,19 +2522,32 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
         app_two_id = "ISOLATION-APP-TWO"
 
         async with AsyncSessionLocal() as db:
-            student_one = Student(
-                user_id=uuid.UUID(student_one_id),
-                roll_number=student_one_roll,
-                program=ProgramType.BS_DATA_SCIENCE,
-            )
-            student_two = Student(
-                user_id=uuid.UUID(student_two_id),
-                roll_number=student_two_roll,
-                program=ProgramType.BS_DATA_SCIENCE,
-            )
+            from sqlalchemy.orm import selectinload
 
-            db.add_all([student_one, student_two])
-            await db.flush()
+            student_result = await db.execute(
+                select(Student)
+                .options(selectinload(Student.profile))
+                .where(
+                    Student.user_id.in_(
+                        [
+                            uuid.UUID(student_one_id),
+                            uuid.UUID(student_two_id),
+                        ]
+                    )
+                )
+            )
+            students_by_user_id = {
+                str(student.user_id): student for student in student_result.scalars().all()
+            }
+
+            student_one = students_by_user_id[student_one_id]
+            student_two = students_by_user_id[student_two_id]
+            student_one.profile.personal_email = "student.one.personal@example.test"
+            student_one.profile.phone = "1111111111"
+
+            student_two.profile.personal_email = "student.two.personal@example.test"
+            student_two.profile.phone = "2222222222"
+
             db.add_all(
                 [
                     JobPosting(
@@ -2780,16 +2584,6 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
                     ),
                     JobApplication(job_id=job_one_id, student_id=student_one.id),
                     JobApplication(job_id=job_two_id, student_id=student_two.id),
-                    StudentProfile(
-                        student_id=student_one.id,
-                        personal_email="student.one.personal@example.test",
-                        phone="1111111111",
-                    ),
-                    StudentProfile(
-                        student_id=student_two.id,
-                        personal_email="student.two.personal@example.test",
-                        phone="2222222222",
-                    ),
                     StudentResumeRecord(
                         id="ISOLATION-RESUME-ONE",
                         student_roll=student_one_roll,
@@ -2998,7 +2792,9 @@ async def test_bootstrap_scopes_applications_and_related_records_by_owner() -> N
 
 
 @pytest.mark.asyncio
-async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
+async def test_sync_ats_writes_are_role_scoped_and_server_derived(
+    register_approved_student,
+) -> None:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         admin_headers = await _auth_headers(client)
@@ -3040,12 +2836,25 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
         )
         student_one_roll = f"26F{uuid.uuid4().hex[:7].upper()}"
         student_two_roll = f"26F{uuid.uuid4().hex[:7].upper()}"
-        student_one_id, student_one_headers = await create_account(
-            f"{student_one_roll.lower()}@ds.study.iitm.ac.in", "STUDENT", "Student One"
+
+        student_one = await register_approved_student(
+            client,
+            admin_headers,
+            email=f"{student_one_roll.lower()}@ds.study.iitm.ac.in",
+            full_name="Student One",
+            roll_number=student_one_roll,
         )
-        student_two_id, _ = await create_account(
-            f"{student_two_roll.lower()}@ds.study.iitm.ac.in", "STUDENT", "Student Two"
+        student_two = await register_approved_student(
+            client,
+            admin_headers,
+            email=f"{student_two_roll.lower()}@ds.study.iitm.ac.in",
+            full_name="Student Two",
+            roll_number=student_two_roll,
         )
+
+        student_one_id = uuid.UUID(student_one["user_id"])
+        student_one_headers = student_one["headers"]
+        student_two_id = uuid.UUID(student_two["user_id"])
         examiner_email = f"sync.examiner.{suffix}@study.iitm.ac.in"
         examiner_id, examiner_headers = await create_account(examiner_email, "EXAMINER", "Sync Examiner")
 
@@ -3053,9 +2862,16 @@ async def test_sync_ats_writes_are_role_scoped_and_server_derived() -> None:
         job_two_id = uuid.uuid4()
 
         async with AsyncSessionLocal() as db:
-            student_one = _add_canonical_student(db, student_one_id, student_one_roll)
-            student_two = _add_canonical_student(db, student_two_id, student_two_roll)
-            await db.flush()
+            from sqlalchemy import select
+
+            student_result = await db.execute(
+                select(Student).where(Student.user_id.in_([student_one_id, student_two_id]))
+            )
+            students_by_user_id = {student.user_id: student for student in student_result.scalars().all()}
+
+            student_one = students_by_user_id[student_one_id]
+            student_two = students_by_user_id[student_two_id]
+
             db.add_all(
                 [
                     JobPosting(

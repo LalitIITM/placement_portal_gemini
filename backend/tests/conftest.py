@@ -98,3 +98,80 @@ async def isolated_test_database():
         yield
     finally:
         await _reset_test_database()
+
+
+@pytest.fixture
+def register_approved_student():
+    """Register and approve a complete student through the real API workflow."""
+
+    async def _register(
+        client,
+        admin_headers,
+        *,
+        email: str,
+        full_name: str,
+        roll_number: str,
+    ):
+        registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "full_name": full_name,
+                "role": "STUDENT",
+                "password": "TestPassword123!",
+                "organization_or_dept": "IITM BS DS",
+                "student_profile": {
+                    "roll_number": roll_number,
+                    "program": "BS_DATA_SCIENCE",
+                    "current_level": "DIPLOMA",
+                    "degree_type": "STANDALONE",
+                    "cgpa": "7.50",
+                    "active_backlogs": 0,
+                    "gender": "Not specified",
+                    "personal_email": email,
+                    "mobile_number": "9876543210",
+                    "state": "Tamil Nadu",
+                    "category": "GENERAL",
+                    "is_working_professional": False,
+                    "applying_track": "INTERNSHIP",
+                    "target_domain": "DATA_SCIENCE",
+                },
+            },
+        )
+        assert registration.status_code == 201, registration.text
+
+        user_id = registration.json()["user_id"]
+
+        approval = await client.post(
+            f"/api/v1/admin/registrations/{user_id}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert approval.status_code == 200, approval.text
+
+        login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": email,
+                "password": "TestPassword123!",
+                "role": "STUDENT",
+            },
+        )
+        assert login.status_code == 200, login.text
+
+        student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        workspace = await client.get(
+            "/api/v1/students/me",
+            headers=student_headers,
+        )
+        assert workspace.status_code == 200, workspace.text
+        assert workspace.json().get("roll_number") == roll_number
+
+        return {
+            "user_id": user_id,
+            "headers": student_headers,
+            "roll_number": roll_number,
+        }
+
+    return _register

@@ -300,8 +300,44 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
         recruiter_email = f"recruiter.{suffix}@company.example"
 
         await create_approved_user(coordinator_email, "Test Coordinator", "PLACEMENT_COORDINATOR")
-        await create_approved_user(student_email, "Test Student", "STUDENT")
         await create_approved_user(recruiter_email, "Test Recruiter", "RECRUITER")
+
+        student_profile = {
+            "rollNumber": student_roll,
+            "program": "BS_DATA_SCIENCE",
+            "currentLevel": "BS",
+            "degreeType": "STANDALONE",
+            "cgpa": "8.50",
+            "activeBacklogs": 0,
+            "gender": "Prefer not to say",
+            "personalEmail": f"personal.{suffix}@example.com",
+            "mobileNumber": "+91 9876543212",
+            "state": "Maharashtra",
+            "category": "GENERAL",
+            "isWorkingProfessional": False,
+            "applyingTrack": "FULL_TIME",
+            "targetDomain": "DATA_SCIENCE",
+        }
+
+        student_registration = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": student_email,
+                "password": password,
+                "full_name": "Test Student",
+                "role": "STUDENT",
+                "student_profile": student_profile,
+            },
+        )
+        assert student_registration.status_code == 201, student_registration.text
+
+        # Approve the Student's registration.
+        student_approval = await client.post(
+            f"/api/v1/admin/registrations/{student_registration.json()['user_id']}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert student_approval.status_code == 200, student_approval.text
 
         # Register two Examiners with complete onboarding profiles.
         async def register_examiner(email, name):
@@ -400,3 +436,80 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
             json={"decision": "APPROVED"},
         )
         assert admin_decision.status_code == 200, admin_decision.text
+
+
+@pytest.mark.asyncio
+async def test_admin_cannot_approve_incomplete_student_accounts():
+    suffix = uuid.uuid4().hex[:10]
+    email = f"incomplete.student.{suffix}@ds.study.iitm.ac.in"
+    password = "StudentPass_123!"
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        admin_login = await client.post(
+            "/api/v1/auth/sso-login",
+            json={
+                "email": "placement.admin@iitm.ac.in",
+                "password": "123456",
+                "full_name": "Placement Admin",
+                "role": "ADMIN",
+            },
+        )
+        assert admin_login.status_code == 200, admin_login.text
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+        # 1. Admin cannot directly create an approved student.
+        direct_approval = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": email,
+                "full_name": "Incomplete Student",
+                "role": "STUDENT",
+                "approval_status": "APPROVED",
+                "password": password,
+            },
+        )
+        assert direct_approval.status_code == 422, direct_approval.text
+
+        # Create the same student as PENDING.
+        pending_creation = await client.post(
+            "/api/v1/admin/users",
+            headers=admin_headers,
+            json={
+                "email": email,
+                "full_name": "Incomplete Student",
+                "role": "STUDENT",
+                "approval_status": "PENDING",
+                "password": password,
+            },
+        )
+        assert pending_creation.status_code == 201, pending_creation.text
+        user_id = pending_creation.json()["user_id"]
+
+        # 2. Admin cannot approve through the registration decision endpoint.
+        decision = await client.post(
+            f"/api/v1/admin/registrations/{user_id}/decision",
+            headers=admin_headers,
+            json={"decision": "APPROVED"},
+        )
+        assert decision.status_code == 422, decision.text
+
+        # 3. Admin cannot approve through the user update endpoint.
+        update = await client.patch(
+            f"/api/v1/admin/users/{user_id}",
+            headers=admin_headers,
+            json={"approval_status": "APPROVED"},
+        )
+        assert update.status_code == 422, update.text
+
+        # Verify that the account remains pending and inactive.
+        registrations = await client.get(
+            "/api/v1/admin/registrations",
+            headers=admin_headers,
+        )
+        assert registrations.status_code == 200, registrations.text
+
+        row = next(item for item in registrations.json() if item["user_id"] == user_id)
+        assert row["approval_status"] == "PENDING"
+        assert row["is_active"] is False
