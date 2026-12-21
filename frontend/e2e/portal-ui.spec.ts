@@ -97,26 +97,57 @@ async function ensureRoleAccountApprovedViaAdminApi(
   expect(token, "Admin SSO login did not return access_token").toBeTruthy();
   const headers = { Authorization: `Bearer ${token}` };
 
-  // 2. Check if user already exists; if not, register or create directly as APPROVED via Admin API
+  // 2. Provision the account if it does not already exist.
+  // Students must be registered with a complete profile before Admin approval.
   const checkRes = await page.request.get(
     `${BACKEND_URL}/api/v1/auth/check-email?email=${encodeURIComponent(roleCase.testEmail)}`,
   );
   const checkData = checkRes.ok() ? await checkRes.json() : { exists: false };
 
   if (!checkData.exists) {
+    const registrationData =
+      roleCase.roleCode === "STUDENT"
+        ? {
+            email: roleCase.testEmail,
+            password: "123456",
+            full_name: displayName,
+            role: "STUDENT",
+            organization_or_dept: "IITM BS Portal",
+            student_profile: {
+              roll_number: "22F3001013",
+              program: "BS_DATA_SCIENCE",
+              current_level: "DIPLOMA",
+              degree_type: "STANDALONE",
+              cgpa: "7.50",
+              active_backlogs: 0,
+              gender: "Not specified",
+              personal_email: roleCase.testEmail,
+              mobile_number: "9876543210",
+              state: "Tamil Nadu",
+              category: "GENERAL",
+              is_working_professional: false,
+              applying_track: "INTERNSHIP",
+              target_domain: "DATA_SCIENCE",
+            },
+          }
+        : {
+            email: roleCase.testEmail,
+            password: "123456",
+            full_name: displayName,
+            role: roleCase.roleCode,
+          };
+
     const regRes = await page.request.post(
       `${BACKEND_URL}/api/v1/auth/register`,
-      {
-        data: {
-          email: roleCase.testEmail,
-          password: "123456",
-          full_name: displayName,
-          role: roleCase.roleCode,
-        },
-      },
+      { data: registrationData },
     );
 
-    if (regRes.status() !== 201 && regRes.status() !== 409) {
+    if (roleCase.roleCode === "STUDENT") {
+      expect(
+        [201, 409],
+        `Student registration failed (${regRes.status()}): ${await regRes.text()}`,
+      ).toContain(regRes.status());
+    } else if (regRes.status() !== 201 && regRes.status() !== 409) {
       const createRes = await page.request.post(
         `${BACKEND_URL}/api/v1/admin/users`,
         {
@@ -131,6 +162,7 @@ async function ensureRoleAccountApprovedViaAdminApi(
           },
         },
       );
+
       expect(
         createRes.status(),
         `Admin user provisioning failed for ${roleCase.testEmail}: ${await createRes.text()}`,
