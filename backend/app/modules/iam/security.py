@@ -15,7 +15,8 @@ from app.modules.iam.models import RoleName, User, UserRole
 from app.shared.database import get_db
 
 ALGORITHM = "HS256"
-STUDENT_ALLOWED_DOMAINS = ("@ds.study.iitm.ac.in", "@es.study.iitm.ac.in")
+STUDENT_ALLOWED_DOMAIN_SUFFIX = "study.iitm.ac.in"
+
 BLOCKED_RECRUITER_DOMAINS = (
     "@gmail.com",
     "@yahoo.com",
@@ -38,14 +39,26 @@ def get_redis() -> Redis:
 
 def validate_email_for_role(email: str, target_role: RoleName) -> None:
     normalized = email.strip().lower()
+
     if target_role == RoleName.STUDENT:
-        if not normalized.endswith(STUDENT_ALLOWED_DOMAINS):
+        domain = normalized.rsplit("@", 1)[-1] if "@" in normalized else ""
+
+        if not (
+            domain == STUDENT_ALLOWED_DOMAIN_SUFFIX or domain.endswith(f".{STUDENT_ALLOWED_DOMAIN_SUFFIX}")
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Student accounts require an official @ds.study.iitm.ac.in or @es.study.iitm.ac.in email.",
+                detail="Student accounts require an official IIT Madras study email address.",
             )
+
     elif target_role == RoleName.RECRUITER:
-        if normalized.endswith(BLOCKED_RECRUITER_DOMAINS) or normalized.endswith(STUDENT_ALLOWED_DOMAINS):
+        domain = normalized.rsplit("@", 1)[-1] if "@" in normalized else ""
+
+        is_iitm_student_domain = domain == STUDENT_ALLOWED_DOMAIN_SUFFIX or domain.endswith(
+            f".{STUDENT_ALLOWED_DOMAIN_SUFFIX}"
+        )
+
+        if normalized.endswith(BLOCKED_RECRUITER_DOMAINS) or is_iitm_student_domain:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Recruiter accounts must use an official corporate email domain.",

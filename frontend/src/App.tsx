@@ -69,7 +69,6 @@ import {
 } from "./types/portal";
 import {
   ACTIVITY_CATALOG,
-  ALLOWED_DOMAINS,
   INITIAL_INTERVIEWS,
   INITIAL_JOBS,
   INITIAL_OFFERS,
@@ -113,6 +112,12 @@ const AuthOnboardingPortal = lazy(
 );
 import SharedModals from "./components/SharedModals";
 
+const isIitmStudentEmail = (email: string): boolean => {
+  const domain = email.trim().toLowerCase().split("@").pop() ?? "";
+
+  return domain === "study.iitm.ac.in" || domain.endsWith(".study.iitm.ac.in");
+};
+
 function normalizeStudentTrack(value: unknown): StudentTrackOption {
   const track = String(value ?? "")
     .trim()
@@ -135,6 +140,9 @@ export default function App() {
   } | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [googleCredential, setGoogleCredential] = useState<string | null>(null);
+  const [googleVerifiedEmail, setGoogleVerifiedEmail] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("SIGN_IN");
   const INITIAL_STUDENT_DRAFT: StudentOnboardingDraft = {
     fullName: "",
@@ -2516,10 +2524,7 @@ export default function App() {
         if (Array.isArray(snap.oneOnOneSlots)) {
           setOneOnOneSlots(snap.oneOnOneSlots);
         }
-        if (
-          Array.isArray(snap.examinerSlots) &&
-          snap.examinerSlots.length > 0
-        ) {
+        if (Array.isArray(snap.examinerSlots)) {
           const seenKeys = new Set<string>();
           const normalized = snap.examinerSlots
             .map((s: any) => {
@@ -2649,7 +2654,7 @@ export default function App() {
         const snapshot: Record<string, unknown> = {};
         const syncPayload: Record<string, unknown> = {};
 
-        if (role !== "RECRUITER") {
+        if (role !== "RECRUITER" && rollToSave) {
           syncPayload.studentRoll = rollToSave;
         }
 
@@ -2657,17 +2662,20 @@ export default function App() {
           syncPayload.activitySubmissions = activitySubmissions;
           syncPayload.helpdeskTickets = helpdeskTickets;
         }
+
         if (isStaff) {
-          snapshot.trainingStagesByRoll = {
-            ...trainingStagesByRoll,
-            [rollToSave]: trainingStages,
-          };
-          snapshot.examinerSlots = examinerSlots;
+          if (rollToSave) {
+            snapshot.trainingStagesByRoll = {
+              ...trainingStagesByRoll,
+              [rollToSave]: trainingStages,
+            };
+          }
         }
-        if (canSyncTraining) {
+
+        if (canSyncTraining && rollToSave) {
           syncPayload.trainingStages = trainingStages;
         }
-        if (isStudent || canSyncTraining) {
+        if (isStudent || (canSyncTraining && !!rollToSave)) {
           syncPayload.studentProfile = {
             studentRoll: rollToSave,
             fullName,
@@ -2729,6 +2737,7 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(syncPayload),
         });
+
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setDbSyncStatus("SYNCED");
       } catch {
@@ -3004,7 +3013,7 @@ export default function App() {
     }
 
     if (selectedRole === "STUDENT") {
-      const validDomain = ALLOWED_DOMAINS.some((d) => normalized.endsWith(d));
+      const validDomain = isIitmStudentEmail(normalized);
       if (!validDomain) {
         setAuthError(
           "Domain Guard Rejected: Students must authenticate with @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
@@ -3021,7 +3030,7 @@ export default function App() {
     } else if (selectedRole === "RECRUITER") {
       if (
         BLOCKED_PUBLIC_DOMAINS.some((d) => normalized.endsWith(d)) ||
-        ALLOWED_DOMAINS.some((d) => normalized.endsWith(d))
+        isIitmStudentEmail(normalized)
       ) {
         setAuthError(
           "Domain Guard Rejected: Recruiters must use an official corporate domain (public email providers are blocked).",
@@ -3134,6 +3143,281 @@ export default function App() {
       );
       return;
     }
+  };
+
+  const handleGoogleLogin = async (credential: string) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setGoogleLoading(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Google authentication failed. Please try again.",
+        );
+      }
+
+      if (data.access_token) {
+        const resolvedRole = fromBackendRole(data.active_role);
+
+        setAccessToken(data.access_token);
+        setAuthToken(data.access_token);
+        setUser({
+          email: data.email,
+          role: resolvedRole,
+          name: data.full_name,
+        });
+        setActiveTab("IDENTITY");
+        setAuthReady(true);
+
+        setGoogleCredential(null);
+        setGoogleVerifiedEmail("");
+        setPassword("");
+        setAuthNotice(null);
+
+        appendAudit(
+          data.email,
+          "STUDENT",
+          "GOOGLE_STUDENT_LOGIN",
+          "Google Identity Services",
+          "SUCCESS",
+        );
+        return;
+      }
+
+      const approvalStatus = String(data.approval_status ?? "").toUpperCase();
+
+      if (approvalStatus === "PROFILE_REQUIRED") {
+        setGoogleCredential(credential);
+        setGoogleVerifiedEmail(data.email);
+
+        setStudentDraft((prev) => ({
+          ...prev,
+          email: data.email,
+          fullName: data.full_name || prev.fullName,
+          password: "",
+        }));
+
+        setSelectedRole("STUDENT");
+        setAuthMode("SIGN_UP");
+        setOnboardingStep("STUDENT_FORM");
+        setAuthNotice(data.message || "Please complete your Student profile.");
+        return;
+      }
+
+      setGoogleCredential(null);
+      setGoogleVerifiedEmail("");
+      setAuthNotice(
+        data.message ||
+          "Your registration is awaiting Placement Admin approval.",
+      );
+
+      if (approvalStatus === "REJECTED" || approvalStatus === "INACTIVE") {
+        setAuthError(data.message || "Your account cannot access the portal.");
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : "Google authentication failed. Please try again.",
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleStudentProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthNotice(null);
+    setEligibilityVerdict(null);
+
+    if (!googleCredential || !googleVerifiedEmail) {
+      setAuthError("Google verification has expired. Please sign in again.");
+      return;
+    }
+
+    const cleanFullName = studentDraft.fullName.trim();
+    const cleanRollNumber = studentDraft.rollNumber.trim().toUpperCase();
+    const cleanPersonalEmail = studentDraft.personalEmail.trim().toLowerCase();
+    const cleanMobile = studentDraft.mobileNumber.trim();
+    const cgpaNum = Number(studentDraft.cgpa);
+
+    if (
+      !cleanFullName ||
+      !cleanRollNumber ||
+      !cleanPersonalEmail ||
+      !cleanMobile ||
+      !studentDraft.cgpa.trim() ||
+      Number.isNaN(cgpaNum) ||
+      cgpaNum < 0 ||
+      cgpaNum > 10 ||
+      !studentDraft.gender ||
+      !studentDraft.stateName
+    ) {
+      setAuthError("Please complete all mandatory student profile fields.");
+      return;
+    }
+
+    if (studentDraft.isWorkingProf) {
+      if (
+        !studentDraft.yearsExp.trim() ||
+        Number(studentDraft.yearsExp) <= 0 ||
+        !studentDraft.workDomain ||
+        !studentDraft.presentCompany.trim() ||
+        !studentDraft.workLocation.trim() ||
+        !studentDraft.currentCtc.trim() ||
+        Number(studentDraft.currentCtc) < 0
+      ) {
+        setAuthError(
+          "Please complete all mandatory Working Professional details.",
+        );
+        return;
+      }
+    }
+
+    const verdict = evaluateStudentEligibility(studentDraft);
+    setEligibilityVerdict(verdict);
+
+    if (!verdict.eligible) {
+      appendAudit(
+        googleVerifiedEmail,
+        "STUDENT",
+        "ELIGIBILITY_CHECK_FAILED",
+        verdict.message,
+        "BLOCKED",
+      );
+      return;
+    }
+
+    setGoogleLoading(true);
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/auth/google/complete-profile`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            credential: googleCredential,
+            student_profile: {
+              rollNumber: cleanRollNumber,
+              program: studentDraft.program,
+              currentLevel: studentDraft.programLevel,
+              degreeType: studentDraft.degreeType,
+              cgpa: cgpaNum,
+              activeBacklogs: studentDraft.activeBacklogs,
+              gender: studentDraft.gender,
+              personalEmail: cleanPersonalEmail,
+              mobileNumber: cleanMobile,
+              state: studentDraft.stateName.trim(),
+              category: studentDraft.category,
+              isWorkingProfessional: studentDraft.isWorkingProf,
+              yearsOfExperience: studentDraft.isWorkingProf
+                ? Number(studentDraft.yearsExp)
+                : null,
+              workDomain: studentDraft.isWorkingProf
+                ? studentDraft.workDomain
+                : null,
+              presentCompany: studentDraft.isWorkingProf
+                ? studentDraft.presentCompany.trim()
+                : null,
+              workLocation: studentDraft.isWorkingProf
+                ? studentDraft.workLocation.trim()
+                : null,
+              currentCtcLpa: studentDraft.isWorkingProf
+                ? Number(studentDraft.currentCtc)
+                : null,
+              applyingTrack: studentDraft.applyingTrack,
+              targetDomain: studentDraft.targetDomain,
+            },
+          }),
+        },
+      );
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Unable to submit your Student profile.",
+        );
+      }
+
+      // Handle an approved account whose profile was just completed.
+      if (data.access_token) {
+        const resolvedRole = fromBackendRole(data.active_role);
+
+        setAccessToken(data.access_token);
+        setAuthToken(data.access_token);
+        setUser({
+          email: data.email,
+          role: resolvedRole,
+          name: data.full_name,
+        });
+        setActiveTab("IDENTITY");
+        setAuthReady(true);
+        setGoogleCredential(null);
+        setGoogleVerifiedEmail("");
+        setPassword("");
+        return;
+      }
+
+      const approvalStatus = String(data.approval_status ?? "").toUpperCase();
+
+      if (approvalStatus !== "PENDING") {
+        throw new Error(
+          data.message || "Unexpected profile submission response.",
+        );
+      }
+
+      appendAudit(
+        googleVerifiedEmail,
+        "STUDENT",
+        "GOOGLE_STUDENT_PROFILE_SUBMITTED",
+        "Awaiting Placement Admin approval",
+        "SUCCESS",
+      );
+
+      setGoogleCredential(null);
+      setGoogleVerifiedEmail("");
+      setOnboardingStep("AUTH");
+      setAuthMode("SIGN_IN");
+      setAuthNotice(
+        data.message ||
+          "Your Student profile has been submitted. Please wait for Placement Admin approval.",
+      );
+    } catch (error) {
+      setAuthError(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit your Student profile.",
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleCancelGoogleProfile = () => {
+    setGoogleCredential(null);
+    setGoogleVerifiedEmail("");
+    setAuthError(null);
+    setAuthNotice(null);
+    setEligibilityVerdict(null);
+    resetStudentDraft();
+    setOnboardingStep("AUTH");
+    setAuthMode("SIGN_IN");
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -3360,7 +3644,7 @@ export default function App() {
     }
 
     if (selectedRole === "STUDENT") {
-      const validDomain = ALLOWED_DOMAINS.some((d) => normalized.endsWith(d));
+      const validDomain = isIitmStudentEmail(normalized);
       if (!validDomain) {
         setAuthError(
           "Domain Guard Rejected: Student registration requires @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
@@ -3377,7 +3661,7 @@ export default function App() {
     } else if (selectedRole === "RECRUITER") {
       if (
         BLOCKED_PUBLIC_DOMAINS.some((d) => normalized.endsWith(d)) ||
-        ALLOWED_DOMAINS.some((d) => normalized.endsWith(d))
+        isIitmStudentEmail(normalized)
       ) {
         setAuthError(
           "Recruiter registration requires an official corporate email domain.",
@@ -3636,7 +3920,7 @@ export default function App() {
       !cleanFullName ||
       !normalizedEmail ||
       !cleanRollNumber ||
-      !studentDraft.password.trim() ||
+      (!googleCredential && !studentDraft.password.trim()) ||
       !cleanPersonalEmail ||
       !cleanMobile ||
       !studentDraft.cgpa.trim() ||
@@ -3668,13 +3952,9 @@ export default function App() {
       }
     }
 
-    const validDomain = ALLOWED_DOMAINS.some((d) =>
-      normalizedEmail.endsWith(d),
-    );
+    const validDomain = isIitmStudentEmail(normalizedEmail);
     if (!validDomain) {
-      setAuthError(
-        "Institutional Email must end with @ds.study.iitm.ac.in or @es.study.iitm.ac.in.",
-      );
+      setAuthError("Institutional Email must end with study.iitm.ac.in.");
       appendAudit(
         normalizedEmail,
         "STUDENT",
@@ -3685,31 +3965,36 @@ export default function App() {
       return;
     }
 
-    const existing = registrations.find(
-      (r) => r.email.toLowerCase() === normalizedEmail,
-    );
-    if (existing) {
-      setAuthError(
-        `An account with email ${normalizedEmail} already exists (Status: ${existing.status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
+    if (!googleCredential) {
+      const existing = registrations.find(
+        (r) => r.email.toLowerCase() === normalizedEmail,
       );
-      return;
-    }
 
-    try {
-      const checkRes = await fetch(
-        `${API_BASE_URL}/api/v1/auth/check-email?email=${encodeURIComponent(normalizedEmail)}`,
-      );
-      if (checkRes.ok) {
-        const checkData = await checkRes.json();
-        if (checkData.exists) {
-          setAuthError(
-            `An account with email ${normalizedEmail} is already registered in PostgreSQL (Status: ${checkData.approval_status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
-          );
-          return;
-        }
+      if (existing) {
+        setAuthError(
+          `An account with email ${normalizedEmail} already exists (Status: ${existing.status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
+        );
+        return;
       }
-    } catch {
-      // Proceed to backend register check if check-email unreachable
+
+      try {
+        const checkRes = await fetch(
+          `${API_BASE_URL}/api/v1/auth/check-email?email=${encodeURIComponent(normalizedEmail)}`,
+        );
+
+        if (checkRes.ok) {
+          const checkData = await checkRes.json();
+
+          if (checkData.exists) {
+            setAuthError(
+              `An account with email ${normalizedEmail} is already registered in PostgreSQL (Status: ${checkData.approval_status}). Duplicate registration is blocked unless deleted by Placement Admin.`,
+            );
+            return;
+          }
+        }
+      } catch {
+        // Proceed to backend register check if check-email is unreachable.
+      }
     }
 
     const verdict = evaluateStudentEligibility(studentDraft);
@@ -3762,49 +4047,65 @@ export default function App() {
     } • ${studentDraft.targetDomain} • CGPA ${studentDraft.cgpa || "N/A"} • Payment: PENDING VERIFICATION`;
 
     let backendUserId = `REG-${101 + registrations.length}`;
+    const studentProfile = {
+      rollNumber: rollCode,
+      program: studentDraft.program,
+      currentLevel: studentDraft.programLevel,
+      degreeType: studentDraft.degreeType,
+      cgpa: studentDraft.cgpa,
+      activeBacklogs: studentDraft.activeBacklogs,
+      gender: studentDraft.gender,
+      personalEmail: studentDraft.personalEmail.trim().toLowerCase(),
+      mobileNumber: studentDraft.mobileNumber.trim(),
+      state: studentDraft.stateName.trim(),
+      category: studentDraft.category,
+      isWorkingProfessional: studentDraft.isWorkingProf,
+      yearsOfExperience: studentDraft.isWorkingProf
+        ? Number(studentDraft.yearsExp)
+        : undefined,
+      workDomain: studentDraft.isWorkingProf
+        ? studentDraft.workDomain
+        : undefined,
+      presentCompany: studentDraft.isWorkingProf
+        ? studentDraft.presentCompany.trim()
+        : undefined,
+      workLocation: studentDraft.isWorkingProf
+        ? studentDraft.workLocation.trim()
+        : undefined,
+      currentCtcLpa: studentDraft.isWorkingProf
+        ? Number(studentDraft.currentCtc)
+        : undefined,
+      applyingTrack: studentDraft.applyingTrack,
+      targetDomain: studentDraft.targetDomain,
+    };
+
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+      const isGoogleRegistration = Boolean(googleCredential);
+
+      const endpoint = isGoogleRegistration
+        ? "/api/v1/auth/google/complete-profile"
+        : "/api/v1/auth/register";
+
+      const body = isGoogleRegistration
+        ? {
+            credential: googleCredential,
+            student_profile: studentProfile,
+          }
+        : {
+            email: normalizedEmail,
+            password: studentDraft.password,
+            full_name: cleanFullName,
+            role: "STUDENT",
+            organization_or_dept: orgSummary,
+            student_profile: studentProfile,
+          };
+
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: normalizedEmail,
-          password: studentDraft.password,
-          full_name: cleanFullName,
-          role: "STUDENT",
-          organization_or_dept: orgSummary,
-          student_profile: {
-            rollNumber: rollCode,
-            program: studentDraft.program,
-            currentLevel: studentDraft.programLevel,
-            degreeType: studentDraft.degreeType,
-            cgpa: studentDraft.cgpa,
-            activeBacklogs: studentDraft.activeBacklogs,
-            gender: studentDraft.gender,
-            personalEmail: studentDraft.personalEmail.trim().toLowerCase(),
-            mobileNumber: studentDraft.mobileNumber.trim(),
-            state: studentDraft.stateName.trim(),
-            category: studentDraft.category,
-            isWorkingProfessional: studentDraft.isWorkingProf,
-            yearsOfExperience: studentDraft.isWorkingProf
-              ? Number(studentDraft.yearsExp)
-              : undefined,
-            workDomain: studentDraft.isWorkingProf
-              ? studentDraft.workDomain
-              : undefined,
-            presentCompany: studentDraft.isWorkingProf
-              ? studentDraft.presentCompany.trim()
-              : undefined,
-            workLocation: studentDraft.isWorkingProf
-              ? studentDraft.workLocation.trim()
-              : undefined,
-            currentCtcLpa: studentDraft.isWorkingProf
-              ? Number(studentDraft.currentCtc)
-              : undefined,
-            applyingTrack: studentDraft.applyingTrack,
-            targetDomain: studentDraft.targetDomain,
-          },
-        }),
+        body: JSON.stringify(body),
       });
+
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         throw new Error(
@@ -4802,13 +5103,21 @@ export default function App() {
     }
   };
 
-  const ingestParsedSlotRows = (
+  const ingestParsedSlotRows = async (
     rawRows: Record<string, unknown>[],
     sourceLabel: string,
-  ) => {
+  ): Promise<boolean> => {
     const normalizeKey = (k: string) =>
       k.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const imported: OneOnOneSlotRecord[] = [];
+
+    const directAssignments: Array<{
+      student_email?: string;
+      student_roll_number?: string;
+      instructor_email: string;
+      date: string;
+      slot_time: string;
+    }> = [];
+
     type ExaminerPoolSlot = {
       id: string;
       instructor: string;
@@ -4827,23 +5136,34 @@ export default function App() {
 
     rawRows.forEach((row, idx) => {
       const mapped: Record<string, string> = {};
+
       Object.entries(row).forEach(([k, v]) => {
         mapped[normalizeKey(k)] = String(v ?? "").trim();
       });
 
       const studentEmail =
         mapped["studentemail"] || mapped["email"] || mapped["mail"] || "";
+
       const studentName = mapped["studentname"] || mapped["student"] || "";
+
+      const studentRollNumber =
+        mapped["studentrollnumber"] ||
+        mapped["rollnumber"] ||
+        mapped["roll"] ||
+        "";
+
       let date =
         mapped["date"] ||
         mapped["slotdate"] ||
         mapped["vivadate"] ||
         mapped["availabledate"] ||
         "";
+
       if (/^\d+(\.\d+)?$/.test(date)) {
         const serial = Math.floor(Number(date));
         const utcDays = serial - 25569;
         const dt = new Date(utcDays * 86400 * 1000);
+
         if (!Number.isNaN(dt.getTime())) {
           date = dt.toISOString().slice(0, 10);
         }
@@ -4857,12 +5177,14 @@ export default function App() {
         const dd = p2.padStart(2, "0");
         date = `${yyyy}-${mm}-${dd}`;
       }
+
       const slotTime =
         mapped["slottime"] ||
         mapped["timeslot"] ||
         mapped["time"] ||
         mapped["slot"] ||
         "";
+
       const instructor =
         mapped["instructor"] ||
         mapped["examiner"] ||
@@ -4871,12 +5193,14 @@ export default function App() {
         mapped["mentor"] ||
         mapped["panelist"] ||
         "";
+
       const domain = mapped["domain"] || mapped["track"] || "Data Science";
+
       const instructorEmail =
         mapped["examineremail"] || mapped["instructoremail"] || "";
 
-      // Mode A: Examiner Availability row
-      if (!studentEmail && !studentName) {
+      // Mode A: Examiner Availability
+      if (!studentEmail && !studentName && !studentRollNumber) {
         if (!Object.values(mapped).some((value) => value.trim())) return;
 
         const rowNumber = idx + 2;
@@ -4955,37 +5279,92 @@ export default function App() {
           status: "OPEN",
         });
 
-        imported.push({
-          id: `__POOL__-${idx}`,
-          studentEmail: "",
-          studentName: "",
-          date,
-          slotTime,
-          instructor,
-          instructorEmail: instructorEmail.toLowerCase(),
-          status: "SCHEDULED",
-        });
-
         return;
       }
 
-      // Mode B: Direct Student Allotment row (Email + Student Name + Date + Slot Time + Instructor)
-      if (!date || !slotTime || !instructor) return;
-      imported.push({
-        id: `SLOT-${Date.now()}-${idx + 1}`,
-        studentEmail:
-          studentEmail ||
-          `${studentName.toLowerCase().replace(/\s+/g, ".")}@ds.study.iitm.ac.in`,
-        studentName: studentName || studentEmail.split("@")[0],
+      // Mode B: Direct Student Allotment
+      const rowNumber = idx + 2;
+
+      if (!date || !slotTime || !instructor) {
+        validationErrors.push(
+          `Row ${rowNumber}: direct appointment requires Date, Slot Time and Instructor.`,
+        );
+        return;
+      }
+
+      if (!studentEmail && !studentRollNumber) {
+        validationErrors.push(
+          `Row ${rowNumber}: student email or roll number is required.`,
+        );
+        return;
+      }
+
+      if (studentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) {
+        validationErrors.push(
+          `Row ${rowNumber}: invalid student email (${studentEmail}).`,
+        );
+        return;
+      }
+
+      const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+
+      if (!dateMatch) {
+        validationErrors.push(`Row ${rowNumber}: Date must be YYYY-MM-DD.`);
+        return;
+      }
+
+      const year = Number(dateMatch[1]);
+      const month = Number(dateMatch[2]);
+      const day = Number(dateMatch[3]);
+      const parsedDate = new Date(year, month - 1, day);
+
+      if (
+        parsedDate.getFullYear() !== year ||
+        parsedDate.getMonth() !== month - 1 ||
+        parsedDate.getDate() !== day
+      ) {
+        validationErrors.push(
+          `Row ${rowNumber}: invalid calendar date (${date}).`,
+        );
+        return;
+      }
+
+      const examiner = registrations.find((r) => {
+        if (r.role !== "EXAMINER" || r.status !== "APPROVED") {
+          return false;
+        }
+
+        if (instructorEmail) {
+          return (
+            r.email.trim().toLowerCase() ===
+            instructorEmail.trim().toLowerCase()
+          );
+        }
+
+        return (
+          r.fullName.trim().toLowerCase() === instructor.trim().toLowerCase()
+        );
+      });
+
+      if (!examiner) {
+        validationErrors.push(
+          `Row ${rowNumber}: approved registered examiner not found for ${instructor}.`,
+        );
+        return;
+      }
+
+      directAssignments.push({
+        ...(studentEmail ? { student_email: studentEmail.toLowerCase() } : {}),
+        ...(studentRollNumber
+          ? { student_roll_number: studentRollNumber.toUpperCase() }
+          : {}),
+        instructor_email: examiner.email.toLowerCase(),
         date,
-        slotTime,
-        instructor,
-        instructorEmail,
-        status: "SCHEDULED",
+        slot_time: slotTime,
       });
     });
 
-    // Reject the entire upload if any availability row is invalid.
+    // The forEach callback ends above. Validation is outside it.
     if (validationErrors.length > 0) {
       setSlotUploadAlert({
         type: "ERR",
@@ -4995,92 +5374,165 @@ export default function App() {
             : ""
         }`,
       });
-      return;
+      return false;
     }
-
-    // Apply availability rows only after the entire batch passes validation.
-    if (poolRows.length > 0) {
-      setExaminerSlots((prev) => {
-        const cleanPrev = prev.filter(
-          (s) => !/^\d+(\.\d+)?$/.test(String(s.date || "")),
-        );
-
-        const existingKeys = new Set(
-          cleanPrev.map(
-            (s) =>
-              `${String(s.instructorEmail || "")
-                .trim()
-                .toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`,
-          ),
-        );
-
-        const additions = poolRows.filter((s) => {
-          const key = `${s.instructorEmail.trim().toLowerCase()}|${s.date.trim()}|${s.slotTime.trim().toLowerCase()}`;
-
-          if (existingKeys.has(key)) return false;
-
-          existingKeys.add(key);
-          return true;
-        });
-
-        return [...cleanPrev, ...additions];
-      });
-    }
-
-    const poolCount = imported.filter((r) =>
-      r.id.startsWith("__POOL__"),
-    ).length;
-    const directAssigned = imported.filter((r) => !r.id.startsWith("__POOL__"));
-
-    if (imported.length === 0) {
+    if (poolRows.length > 0 && directAssignments.length > 0) {
       setSlotUploadAlert({
         type: "ERR",
-        text: "No valid rows found. Use columns: Instructor, Date, Slot Time, Domain",
+        text: "Please upload examiner availability and direct student appointments separately. They are processed as separate transactions.",
       });
-      return;
+      return false;
+    }
+    if (poolRows.length === 0 && directAssignments.length === 0) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text: "No valid rows found in the uploaded data.",
+      });
+      return false;
     }
 
-    if (poolCount > 0 && directAssigned.length === 0) {
+    try {
+      let allottedSlots: OneOnOneSlotRecord[] = [];
+
+      if (directAssignments.length > 0) {
+        const res = await apiFetch(
+          "/api/v1/portal-state/examiner-slots/bulk-allot",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slots: directAssignments }),
+          },
+        );
+
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(
+            typeof data.detail === "string"
+              ? data.detail
+              : `Direct appointment import failed (HTTP ${res.status}).`,
+          );
+        }
+
+        if (
+          !Array.isArray(data.slots) ||
+          data.slots.length !== directAssignments.length
+        ) {
+          throw new Error(
+            "Backend returned an incomplete appointment response. Please refresh before retrying.",
+          );
+        }
+
+        allottedSlots = data.slots as OneOnOneSlotRecord[];
+
+        setOneOnOneSlots((prev) => {
+          const updated = [...prev];
+
+          allottedSlots.forEach((item) => {
+            const existingIdx = updated.findIndex(
+              (s) =>
+                s.id === item.id ||
+                (s.studentEmail?.trim().toLowerCase() ===
+                  item.studentEmail?.trim().toLowerCase() &&
+                  ["ALLOTTED", "SCHEDULED"].includes(s.status)),
+            );
+
+            if (existingIdx >= 0) {
+              updated[existingIdx] = item;
+            } else {
+              updated.unshift(item);
+            }
+          });
+
+          return updated;
+        });
+      }
+
+      if (poolRows.length > 0) {
+        const availabilityRes = await apiFetch(
+          "/api/v1/portal-state/examiner-slots/availability/bulk",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slots: poolRows.map((slot) => ({
+                id: slot.id,
+                instructorEmail: slot.instructorEmail,
+                date: slot.date,
+                slotTime: slot.slotTime,
+              })),
+            }),
+          },
+        );
+
+        const availabilityData = await availabilityRes.json().catch(() => ({}));
+
+        if (!availabilityRes.ok) {
+          throw new Error(
+            typeof availabilityData.detail === "string"
+              ? availabilityData.detail
+              : `Examiner availability import failed (HTTP ${availabilityRes.status}).`,
+          );
+        }
+
+        if (
+          !Array.isArray(availabilityData.slots) ||
+          availabilityData.slots.length !== poolRows.length
+        ) {
+          throw new Error(
+            "Backend returned an incomplete availability response. Refresh before retrying.",
+          );
+        }
+
+        setExaminerSlots((prev) => {
+          const existingIds = new Set(prev.map((slot) => slot.id));
+          const additions = availabilityData.slots.filter(
+            (slot: any) => !existingIds.has(slot.id),
+          );
+          return [...prev, ...additions];
+        });
+      }
+
+      const messages: string[] = [];
+
+      if (poolRows.length > 0) {
+        messages.push(
+          `Published ${poolRows.length} availability slot(s) as OPEN`,
+        );
+      }
+
+      if (allottedSlots.length > 0) {
+        messages.push(
+          `Allotted ${allottedSlots.length} appointment(s) as ALLOTTED`,
+        );
+      }
+
       setSlotUploadAlert({
         type: "OK",
-        text: `Published ${poolCount} Examiner availability slot(s) from ${sourceLabel}. Unlocked students can now pick 1 preferred slot.`,
+        text: `${messages.join(". ")} from ${sourceLabel}.`,
       });
-      return;
-    }
 
-    setOneOnOneSlots((prev) => {
-      const updated = [...prev];
-      directAssigned.forEach((item) => {
-        const existingIdx = updated.findIndex(
-          (s) =>
-            s.studentEmail.toLowerCase() === item.studentEmail.toLowerCase() &&
-            s.status === "SCHEDULED",
+      if (user && allottedSlots.length > 0) {
+        appendAudit(
+          user.email,
+          user.role,
+          "ONE_ON_ONE_SLOTS_BULK_UPLOADED",
+          `${allottedSlots.length} direct appointment(s) imported via ${sourceLabel}`,
+          "SUCCESS",
         );
-        if (existingIdx >= 0) {
-          updated[existingIdx] = {
-            ...updated[existingIdx],
-            ...item,
-            id: updated[existingIdx].id,
-          };
-        } else {
-          updated.unshift(item);
-        }
-      });
-      return updated;
-    });
+      }
 
-    setSlotUploadAlert({
-      type: "OK",
-      text: `Synced ${imported.length} 1-on-1 slot(s) from ${sourceLabel} to Examiner & Student dashboards.`,
-    });
-    if (user) {
-      appendAudit(
-        user.email,
-        user.role,
-        "ONE_ON_ONE_SLOTS_BULK_UPLOADED",
-        `${imported.length} slot(s) imported via ${sourceLabel}`,
-        "SUCCESS",
-      );
+      return true;
+    } catch (error) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Unable to import appointment rows. Please try again.",
+      });
+
+      return false;
     }
   };
 
@@ -5095,9 +5547,12 @@ export default function App() {
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
         firstSheet,
-        { defval: "", raw: false },
+        {
+          defval: "",
+          raw: false,
+        },
       );
-      ingestParsedSlotRows(rows, file.name);
+      await ingestParsedSlotRows(rows, file.name);
     } catch {
       setSlotUploadAlert({
         type: "ERR",
@@ -5108,7 +5563,7 @@ export default function App() {
     }
   };
 
-  const handlePasteSlotRowsSubmit = (e: React.FormEvent) => {
+  const handlePasteSlotRowsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slotPasteText.trim()) return;
     try {
@@ -5118,8 +5573,14 @@ export default function App() {
         defval: "",
         raw: false,
       });
-      ingestParsedSlotRows(rows, "Pasted Spreadsheet Table");
-      setSlotPasteText("");
+      const succeeded = await ingestParsedSlotRows(
+        rows,
+        "Pasted Spreadsheet Table",
+      );
+
+      if (succeeded) {
+        setSlotPasteText("");
+      }
     } catch {
       setSlotUploadAlert({
         type: "ERR",
@@ -5128,8 +5589,9 @@ export default function App() {
     }
   };
 
-  const handleAddSingleSlot = (e: React.FormEvent) => {
+  const handleAddSingleSlot = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (
       !manualSlotEmail.trim() ||
       !manualSlotName.trim() ||
@@ -5143,22 +5605,44 @@ export default function App() {
       });
       return;
     }
-    ingestParsedSlotRows(
+
+    const examiner = registrations.find(
+      (r) =>
+        r.role === "EXAMINER" &&
+        r.status === "APPROVED" &&
+        r.fullName.trim().toLowerCase() ===
+          manualSlotInstructor.trim().toLowerCase(),
+    );
+
+    if (!examiner) {
+      setSlotUploadAlert({
+        type: "ERR",
+        text: "Selected examiner is not an approved registered examiner. External examiners cannot be directly allotted.",
+      });
+      return;
+    }
+
+    await ingestParsedSlotRows(
       [
         {
           Email: manualSlotEmail.trim(),
           "Student Name": manualSlotName.trim(),
           Date: manualSlotDate.trim(),
           "Slot Time": manualSlotTime.trim(),
-          Instructor: manualSlotInstructor.trim(),
+          Instructor: examiner.fullName,
+          "Examiner Email": examiner.email,
         },
       ],
       "Manual Slot Entry",
     );
-    setManualSlotEmail("");
-    setManualSlotName("");
-    setManualSlotDate("");
-    setManualSlotTime("");
+
+    // Clear fields only after successful processing.
+    if (slotUploadAlert?.type !== "ERR") {
+      setManualSlotEmail("");
+      setManualSlotName("");
+      setManualSlotDate("");
+      setManualSlotTime("");
+    }
   };
 
   const handleDownloadSampleSlotsCsv = () => {
@@ -6078,6 +6562,12 @@ export default function App() {
             examinerDraft,
             handleConfirmPaymentAndEnterDashboard,
             handleLogin,
+            handleGoogleLogin,
+            handleGoogleStudentProfileSubmit,
+            handleCancelGoogleProfile,
+            googleCredential,
+            googleVerifiedEmail,
+            googleLoading,
             handleRegister,
             handleStudentRegistrationSubmit,
             onboardingStep,

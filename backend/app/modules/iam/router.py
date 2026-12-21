@@ -58,6 +58,11 @@ class GoogleLoginRequest(BaseModel):
     credential: str = Field(..., min_length=20, max_length=10000)
 
 
+class GoogleProfileCompletionRequest(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=10000)
+    student_profile: "StudentSignupProfileIn"
+
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=6, max_length=128)
@@ -206,6 +211,8 @@ class ExaminerProfileDetailsOut(BaseModel):
 
 RegisterRequest.model_rebuild()
 
+GoogleProfileCompletionRequest.model_rebuild()
+
 
 async def _ensure_student_record(
     db: AsyncSession,
@@ -302,6 +309,55 @@ async def _ensure_student_record(
 
     await db.flush()
     return student
+
+
+def _student_profile_is_complete(student: Optional[Student]) -> bool:
+    if student is None or student.profile is None:
+        return False
+
+    profile = student.profile
+
+    required_student_fields = (
+        student.roll_number,
+        student.program,
+        student.degree_type,
+        student.current_level,
+        student.cgpa,
+        student.active_backlogs,
+        student.applying_track,
+        student.target_domain,
+    )
+
+    required_profile_fields = (
+        profile.gender,
+        profile.personal_email,
+        profile.phone,
+        profile.state,
+        profile.category,
+    )
+
+    if not all(
+        value is not None and (not isinstance(value, str) or bool(value.strip()))
+        for value in (*required_student_fields, *required_profile_fields)
+    ):
+        return False
+
+    if getattr(profile, "is_working_professional", False):
+        required_professional_fields = (
+            profile.years_of_experience,
+            profile.work_domain,
+            profile.present_company,
+            profile.work_location,
+            profile.current_ctc_lpa,
+        )
+
+        if not all(
+            value is not None and (not isinstance(value, str) or bool(value.strip()))
+            for value in required_professional_fields
+        ):
+            return False
+
+    return True
 
 
 def _registration_response(user: User, role: RoleName) -> "PendingRegistrationOut":
@@ -587,6 +643,7 @@ async def list_registrations(
             selectinload(User.recruiter_profile),
             selectinload(User.examiner_profile),
         )
+        .where(User.approval_status != "")
         .order_by(User.created_at.desc())
     )
 
@@ -637,6 +694,22 @@ async def decide_registration(
     if user is None:
         raise HTTPException(status_code=404, detail="User registration not found")
 
+    if payload.decision == "APPROVED":
+        role_names = {ur.role.name for ur in user.user_roles}
+
+        if RoleName.STUDENT in role_names:
+            student = (
+                await db.execute(
+                    select(Student).options(selectinload(Student.profile)).where(Student.user_id == user.id)
+                )
+            ).scalar_one_or_none()
+
+            if not _student_profile_is_complete(student):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Cannot approve student: the student profile is incomplete.",
+                )
+
     if user.approval_status == "APPROVED" and payload.decision == "REJECTED":
         raise HTTPException(
             status_code=400,
@@ -675,7 +748,14 @@ async def admin_create_user(
     principal: CurrentPrincipal = Depends(require_roles(RoleName.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
-
+    if payload.role == RoleName.STUDENT and payload.approval_status == "APPROVED":
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Cannot create an approved student account without a complete "
+                "student profile. Create the account as PENDING instead."
+            ),
+        )
     normalized_email = payload.email.strip().lower()
     existing = (
         await db.execute(select(User).where(func.lower(User.email) == normalized_email))
@@ -797,6 +877,24 @@ async def admin_update_user(
 
     if payload.organization_or_dept is not None:
         user.organization_or_dept = payload.organization_or_dept.strip()
+
+    effective_role = payload.role if payload.role is not None else prev_role
+    effective_approval_status = (
+        payload.approval_status if payload.approval_status is not None else user.approval_status
+    )
+
+    if effective_role == RoleName.STUDENT and effective_approval_status == "APPROVED":
+        student = (
+            await db.execute(
+                select(Student).options(selectinload(Student.profile)).where(Student.user_id == user.id)
+            )
+        ).scalar_one_or_none()
+
+        if not _student_profile_is_complete(student):
+            raise HTTPException(
+                status_code=422,
+                detail="Cannot approve student: the student profile is incomplete.",
+            )
 
     if payload.approval_status is not None:
         user.approval_status = payload.approval_status
@@ -1009,7 +1107,7 @@ async def google_login(
             google_sub=google_sub,
             password_hash=None,
             is_active=False,
-            approval_status="PENDING",
+            approval_status="",
             organization_or_dept="IIT Madras",
         )
         db.add(user)
@@ -1046,9 +1144,9 @@ async def google_login(
             user_id=str(user.id),
             email=user.email,
             full_name=user.full_name,
-            approval_status="PENDING",
+            approval_status="PROFILE_REQUIRED",
             message=(
-                "Your IIT Madras account has been registered. Please wait for Placement Admin approval."
+                "Your Google identity has been verified. Please complete your Student registration profile."
             ),
         )
 
@@ -1060,7 +1158,7 @@ async def google_login(
             detail="Google authentication is available only for student accounts.",
         )
 
-    await _ensure_student_record(db, user)
+    student = await _ensure_student_record(db, user)
 
     if user.google_sub is None:
         user.google_sub = google_sub
@@ -1074,17 +1172,30 @@ async def google_login(
         )
 
     if user.approval_status != "APPROVED":
-        message = (
-            "Your registration was rejected by Placement Admin."
-            if user.approval_status == "REJECTED"
-            else "Your registration is pending Placement Admin approval."
-        )
+        if user.approval_status == "REJECTED":
+            return GooglePendingApprovalResponse(
+                user_id=str(user.id),
+                email=user.email,
+                full_name=user.full_name,
+                approval_status="REJECTED",
+                message="Your registration was rejected by Placement Admin.",
+            )
+
+        if not _student_profile_is_complete(student) or not user.approval_status:
+            return GooglePendingApprovalResponse(
+                user_id=str(user.id),
+                email=user.email,
+                full_name=user.full_name,
+                approval_status="PROFILE_REQUIRED",
+                message="Your Google identity is verified. Please complete your Student registration and payment before Admin approval.",
+            )
+
         return GooglePendingApprovalResponse(
             user_id=str(user.id),
             email=user.email,
             full_name=user.full_name,
             approval_status=user.approval_status,
-            message=message,
+            message="Your registration is pending Placement Admin approval.",
         )
 
     if not user.is_active:
@@ -1094,6 +1205,14 @@ async def google_login(
             full_name=user.full_name,
             approval_status="INACTIVE",
             message="Your account is inactive. Please contact Placement Admin.",
+        )
+    if not _student_profile_is_complete(student):
+        return GooglePendingApprovalResponse(
+            user_id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            approval_status="PROFILE_REQUIRED",
+            message="Your account is approved. Please complete your Student profile before accessing the dashboard.",
         )
 
     user.last_login_at = datetime.now(timezone.utc)
@@ -1117,6 +1236,173 @@ async def google_login(
             "email": user.email,
             "active_role": RoleName.STUDENT.value,
             "auth_provider": "GOOGLE",
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+    return AuthResponse(
+        access_token=token,
+        user_id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        active_role=RoleName.STUDENT,
+        available_roles=available_roles,
+    )
+
+
+@router.post(
+    "/auth/google/complete-profile",
+    response_model=AuthResponse | GooglePendingApprovalResponse,
+)
+async def complete_google_student_profile(
+    payload: GoogleProfileCompletionRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse | GooglePendingApprovalResponse:
+    """Complete a Google student's registration profile; issue a session only after approval."""
+
+    claims = await run_in_threadpool(
+        verify_google_credential,
+        payload.credential,
+    )
+
+    email = claims["email"].strip().lower()
+    google_sub = claims["sub"]
+    validate_email_for_role(email, RoleName.STUDENT)
+
+    stmt = (
+        select(User)
+        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .where(User.google_sub == google_sub)
+    )
+    user = (await db.execute(stmt)).scalar_one_or_none()
+
+    if user is not None and user.email.strip().lower() != email:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Google identity does not match the registered account email.",
+        )
+
+    if user is None:
+        stmt = (
+            select(User)
+            .options(selectinload(User.user_roles).selectinload(UserRole.role))
+            .where(func.lower(User.email) == email)
+        )
+        user = (await db.execute(stmt)).scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No registered Google student account was found.",
+        )
+
+    available_roles = [ur.role.name for ur in user.user_roles]
+
+    if RoleName.STUDENT not in available_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Google profile completion is available only for student accounts.",
+        )
+
+    approval_status = str(user.approval_status).upper()
+
+    if approval_status == "REJECTED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your registration was rejected by Placement Admin.",
+        )
+
+    if approval_status not in ("", "PENDING", "APPROVED"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is not eligible for profile completion.",
+        )
+
+    if approval_status == "APPROVED" and not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is inactive. Please contact Placement Admin.",
+        )
+
+    if user.google_sub is None:
+        user.google_sub = google_sub
+        if isinstance(claims.get("picture"), str):
+            user.avatar_url = claims["picture"][:512]
+    elif user.google_sub != google_sub:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is linked to a different Google identity.",
+        )
+
+    student = await _ensure_student_record(
+        db,
+        user,
+        payload.student_profile,
+    )
+
+    if not _student_profile_is_complete(student):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Student profile is incomplete.",
+        )
+
+    if approval_status in ("", "PENDING"):
+        user.approval_status = "PENDING"
+
+    await db.flush()
+
+    if approval_status in ("", "PENDING"):
+        await record_audit_event(
+            db,
+            actor_id=user.id,
+            actor_role=RoleName.STUDENT.value,
+            action="GOOGLE_STUDENT_PROFILE_COMPLETED",
+            entity_type="Student",
+            entity_id=str(student.id),
+            after_state={
+                "email": user.email,
+                "auth_provider": "GOOGLE",
+                "profile_completed": True,
+                "approval_status": "PENDING",
+            },
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+
+        return GooglePendingApprovalResponse(
+            user_id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            approval_status="PENDING",
+            message=(
+                "Your Student profile has been submitted successfully. Please wait for Placement Admin approval."
+            ),
+        )
+
+    user.last_login_at = datetime.now(timezone.utc)
+
+    session_id = str(uuid.uuid4())
+    await register_sliding_session(session_id, user.id)
+
+    token = create_session_token(
+        user.id,
+        RoleName.STUDENT,
+        session_id,
+    )
+
+    await record_audit_event(
+        db,
+        actor_id=user.id,
+        actor_role=RoleName.STUDENT.value,
+        action="GOOGLE_STUDENT_PROFILE_COMPLETED",
+        entity_type="Student",
+        entity_id=str(student.id),
+        after_state={
+            "email": user.email,
+            "auth_provider": "GOOGLE",
+            "profile_completed": True,
         },
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),

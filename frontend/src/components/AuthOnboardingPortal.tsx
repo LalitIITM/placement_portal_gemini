@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { INDIAN_STATES } from "../data/seedCatalog";
 import type {
   CategoryOption,
@@ -34,6 +35,11 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
     examinerDraft,
     handleConfirmPaymentAndEnterDashboard,
     handleLogin,
+    handleGoogleLogin,
+    handleCancelGoogleProfile,
+    googleCredential,
+    googleLoading,
+    googleVerifiedEmail,
     handleRegister,
     handleStudentRegistrationSubmit,
     onboardingStep,
@@ -61,41 +67,108 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
     studentDraft,
   } = ctx;
 
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (selectedRole !== "STUDENT") return;
+    if (onboardingStep === "STUDENT_FORM") return;
+
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+    if (!clientId) {
+      setAuthError("Google Sign-In is not configured.");
+      return;
+    }
+
+    const renderGoogleButton = () => {
+      if (!window.google || !googleButtonRef.current) return;
+
+      googleButtonRef.current.innerHTML = "";
+
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          if (response.credential) {
+            void handleGoogleLogin(response.credential);
+          }
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        width: 320,
+      });
+    };
+
+    if (window.google) {
+      renderGoogleButton();
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogleButton;
+    script.onerror = () => {
+      setAuthError("Unable to load Google Sign-In. Please try again.");
+    };
+
+    document.head.appendChild(script);
+
+    return () => {
+      script.onload = null;
+    };
+  }, [selectedRole, onboardingStep]);
+
   if (onboardingStep === "STUDENT_FORM") {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
         <div className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-2">
-                <GraduationCap className="w-4 h-4" />
-                Step 1 of 2 • Student Registration & Eligibility Verification
-              </div>
-              <h1 className="text-xl font-bold text-white">
-                New Student Registration
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                All fields marked with{" "}
-                <span className="text-rose-400 font-bold">*</span> are
-                mandatory. Your domain & degree eligibility will be verified
-                upon submission.
-              </p>
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-2">
+              <GraduationCap className="w-4 h-4" />
+              {googleCredential
+                ? "Google Verified • Student Profile Completion"
+                : "Step 1 of 2 • Student Registration & Eligibility Verification"}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                resetStudentDraft();
-                setOnboardingStep("AUTH");
-                setAuthMode("SIGN_IN");
-                setAuthError(null);
-                setEligibilityVerdict(null);
-              }}
-              className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 hover:border-slate-700"
-            >
-              ← Back to Sign In
-            </button>
-          </div>
 
+            <h1 className="text-xl font-bold text-white">
+              {googleCredential
+                ? "Complete Your Student Profile"
+                : "New Student Registration"}
+            </h1>
+
+            <p className="text-xs text-slate-400 mt-0.5">
+              {googleCredential
+                ? "Complete all mandatory details. Your profile will be submitted to Placement Admin for review and approval."
+                : "All fields marked with * are mandatory. Your domain & degree eligibility will be verified upon submission."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (googleCredential) {
+                handleCancelGoogleProfile();
+                return;
+              }
+
+              resetStudentDraft();
+              setOnboardingStep("AUTH");
+              setAuthMode("SIGN_IN");
+              setAuthError(null);
+              setEligibilityVerdict(null);
+            }}
+            className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 transition-colors"
+          >
+            ← Back to Sign In
+          </button>
           {authError && (
             <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -167,37 +240,53 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <label className="block text-slate-300 font-medium mb-1">
                   IITM Student Email <span className="text-rose-400">*</span>
                 </label>
-                <input
-                  type="email"
-                  required
-                  value={studentDraft.email}
-                  onChange={(e) =>
-                    setStudentDraft({ ...studentDraft, email: e.target.value })
-                  }
-                  placeholder="23f1002345@ds.study.iitm.ac.in"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
-                />
+
+                {googleCredential ? (
+                  <input
+                    type="email"
+                    value={googleVerifiedEmail}
+                    readOnly
+                    className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 cursor-not-allowed"
+                  />
+                ) : (
+                  <input
+                    type="email"
+                    required
+                    value={studentDraft.email}
+                    onChange={(e) =>
+                      setStudentDraft({
+                        ...studentDraft,
+                        email: e.target.value,
+                      })
+                    }
+                    placeholder="23f1002345@ds.study.iitm.ac.in"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  />
+                )}
               </div>
-              <div>
-                <label className="block text-slate-300 font-medium mb-1">
-                  Create Password <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  value={studentDraft.password}
-                  onChange={(e) =>
-                    setStudentDraft({
-                      ...studentDraft,
-                      password: e.target.value,
-                    })
-                  }
-                  placeholder="Minimum 6 characters"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
-                />
-              </div>
+
+              {!googleCredential && (
+                <div>
+                  <label className="block text-slate-300 font-medium mb-1">
+                    Create Password <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={studentDraft.password}
+                    onChange={(e) =>
+                      setStudentDraft({
+                        ...studentDraft,
+                        password: e.target.value,
+                      })
+                    }
+                    placeholder="Minimum 6 characters"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -700,10 +789,15 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
             <button
               type="submit"
-              className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2"
+              disabled={googleCredential && googleLoading}
+              className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Verify Eligibility & Proceed to Payment
+              {googleCredential
+                ? googleLoading
+                  ? "Submitting Profile..."
+                  : "Submit Student Profile for Admin Approval"
+                : "Verify Eligibility & Proceed to Payment"}
             </button>
           </form>
         </div>
@@ -899,6 +993,28 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </span>
             </div>
           )}
+          {/* Existing Sign In / Register tabs */}
+
+          {/* Google Sign-In button */}
+          {selectedRole === "STUDENT" && authMode === "SIGN_IN" && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span>OR CONTINUE WITH</span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+
+              <div className="flex justify-center">
+                <div ref={googleButtonRef} />
+              </div>
+
+              {googleLoading && (
+                <p className="text-center text-sm text-slate-400">
+                  Verifying Google identity...
+                </p>
+              )}
+            </div>
+          )}
 
           <form
             onSubmit={
@@ -956,9 +1072,8 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 {selectedRole === "STUDENT" && (
                   <>
                     Allowed student domains:{" "}
-                    <span className="text-slate-300">@ds.study.iitm.ac.in</span>
+                    <span className="text-slate-300">@*s.study.iitm.ac.in</span>
                     ,{" "}
-                    <span className="text-slate-300">@es.study.iitm.ac.in</span>
                   </>
                 )}
                 {selectedRole === "RECRUITER" && (

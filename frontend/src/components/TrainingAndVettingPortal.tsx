@@ -288,14 +288,63 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const [exPoolInstructor, setExPoolInstructor] = useState("");
   const [exPoolDate, setExPoolDate] = useState("");
   const [exPoolTime, setExPoolTime] = useState("");
-  const [exPoolDomain] = useState("Data Science");
   const [exPoolAlert, setExPoolAlert] = useState<{
     type: "OK" | "ERR";
     text: string;
   } | null>(null);
   const [studentSlotAlert, setStudentSlotAlert] = useState<string | null>(null);
   const [bookingSlotId, setBookingSlotId] = useState<string | null>(null);
+  const [isClearingPool, setIsClearingPool] = useState(false);
+  const handleClearExaminerPool = async () => {
+    if (isClearingPool) return;
 
+    const confirmed = window.confirm(
+      "Delete all OPEN examiner availability slots?\n\n" +
+        "REQUESTED, ALLOTTED and COMPLETED appointments will be preserved.",
+    );
+
+    if (!confirmed) return;
+
+    setIsClearingPool(true);
+    setExPoolAlert(null);
+
+    try {
+      const response = await apiFetch(
+        "/api/v1/portal-state/examiner-slots/open",
+        { method: "DELETE" },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data?.detail || `Could not clear pool (HTTP ${response.status}).`,
+        );
+      }
+
+      // Remove only OPEN entries from the local pool.
+      setExaminerSlots((prev: any[]) =>
+        prev.filter(
+          (slot: any) => String(slot.status || "OPEN").toUpperCase() !== "OPEN",
+        ),
+      );
+
+      setExPoolAlert({
+        type: "OK",
+        text: `${data.deleted_count ?? 0} OPEN availability slots deleted. Existing appointments were preserved.`,
+      });
+    } catch (error) {
+      setExPoolAlert({
+        type: "ERR",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Unable to clear examiner availability.",
+      });
+    } finally {
+      setIsClearingPool(false);
+    }
+  };
   const approvedExaminers = registrations.filter(
     (r: any) => r.role === "EXAMINER" && r.status === "APPROVED",
   );
@@ -500,7 +549,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             const filteredSlots = effectiveOneOnOneSlots.filter((s: any) =>
               slotProgressFilter === "ALL"
                 ? true
-                : s.status === slotProgressFilter,
+                : slotProgressFilter === "SCHEDULED"
+                  ? ["ALLOTTED", "SCHEDULED"].includes(s.status)
+                  : s.status === "COMPLETED",
             );
 
             return (
@@ -1060,10 +1111,13 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     {examinerSlots.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setExaminerSlots([])}
-                        className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold"
+                        onClick={handleClearExaminerPool}
+                        disabled={isClearingPool}
+                        className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Clear Pool ({examinerSlots.length})
+                        {isClearingPool
+                          ? "Clearing..."
+                          : `Clear Pool (${examinerSlots.filter((s: any) => String(s.status || "OPEN").toUpperCase() === "OPEN").length})`}
                       </button>
                     )}
                   </div>
@@ -1115,7 +1169,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     />
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           !exPoolInstructor ||
                           !exPoolDate ||
@@ -1127,26 +1181,74 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           });
                           return;
                         }
+
                         const exObj = approvedExaminers.find(
                           (ex: any) => ex.fullName === exPoolInstructor,
                         );
-                        setExaminerSlots((prev: any[]) => [
-                          ...prev,
-                          {
-                            id: `EXPOOL-${Date.now()}`,
-                            instructor: exPoolInstructor,
-                            instructorEmail: exObj?.email || "",
-                            date: exPoolDate,
-                            slotTime: exPoolTime.trim(),
-                            domain: exPoolDomain,
-                            status: "OPEN",
-                          },
-                        ]);
-                        setExPoolTime("");
-                        setExPoolAlert({
-                          type: "OK",
-                          text: "Added Examiner slot to Student selection pool.",
-                        });
+
+                        if (!exObj?.email) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text: "The selected examiner does not have a valid registered email.",
+                          });
+                          return;
+                        }
+
+                        const slot = {
+                          id: `AVAIL-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                          instructorEmail: exObj.email.trim().toLowerCase(),
+                          date: exPoolDate,
+                          slotTime: exPoolTime.trim(),
+                        };
+
+                        try {
+                          const response = await apiFetch(
+                            "/api/v1/portal-state/examiner-slots/availability/bulk",
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ slots: [slot] }),
+                            },
+                          );
+
+                          const data = await response.json().catch(() => ({}));
+
+                          if (!response.ok) {
+                            throw new Error(
+                              typeof data.detail === "string"
+                                ? data.detail
+                                : `Could not create availability (HTTP ${response.status}).`,
+                            );
+                          }
+
+                          if (
+                            !Array.isArray(data.slots) ||
+                            data.slots.length !== 1
+                          ) {
+                            throw new Error(
+                              "The server response did not confirm the availability slot. Refresh before retrying.",
+                            );
+                          }
+
+                          setExaminerSlots((prev: any[]) => [
+                            ...prev,
+                            data.slots[0],
+                          ]);
+
+                          setExPoolTime("");
+                          setExPoolAlert({
+                            type: "OK",
+                            text: "Examiner availability saved successfully.",
+                          });
+                        } catch (error) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text:
+                              error instanceof Error
+                                ? error.message
+                                : "Unable to create examiner availability.",
+                          });
+                        }
                       }}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                     >

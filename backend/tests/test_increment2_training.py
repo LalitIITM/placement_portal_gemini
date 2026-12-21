@@ -6,21 +6,16 @@ from sqlalchemy import select
 
 from app.main import app
 from app.modules.iam.models import User
-from app.modules.iam.seed import ensure_base_seed
 from app.modules.portal_state.models import OneOnOneSlotRecordModel, PortalExaminerEvaluationRecord
 from app.modules.student.models import Student
 from app.modules.training.models import QuizQuestionBank
 from app.modules.training.seed import ensure_training_seed
-from app.shared.database import AsyncSessionLocal, Base, engine
+from app.shared.database import AsyncSessionLocal
 
 
 @pytest.fixture(autouse=True)
-async def setup_db():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
+async def setup_db(isolated_test_database):
     async with AsyncSessionLocal() as session:
-        await ensure_base_seed(session)
         await ensure_training_seed(session)
         await session.commit()
     yield

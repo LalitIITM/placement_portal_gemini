@@ -9,7 +9,7 @@ from app.main import app
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import ImmutableAuditError
 from app.modules.iam.models import Role, RoleName, User, UserRole
-from app.modules.iam.seed import ensure_base_seed, hash_password
+from app.modules.iam.seed import hash_password
 from app.modules.portal_state.models import PortalExaminerEvaluationRecord
 from app.modules.student.models import (
     ProgramType,
@@ -18,17 +18,11 @@ from app.modules.student.models import (
     StudentProject,
 )
 from app.modules.training.models import ExaminerEvaluation
-from app.shared.database import AsyncSessionLocal, Base, engine
+from app.shared.database import AsyncSessionLocal
 
 
 @pytest.fixture(autouse=True)
-async def setup_db():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-    async with AsyncSessionLocal() as session:
-        await ensure_base_seed(session)
-        await session.commit()
+async def setup_db(isolated_test_database):
     yield
 
 
@@ -424,7 +418,7 @@ async def test_audit_log_immutability():
 
 
 @pytest.mark.asyncio
-async def test_admin_can_delete_user_and_deleted_user_cannot_login():
+async def test_admin_can_delete_user_and_deleted_user_cannot_login(register_approved_student):
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -440,20 +434,15 @@ async def test_admin_can_delete_user_and_deleted_user_cannot_login():
         assert login.status_code == 200
         admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-        # Create a disposable user
-        create = await client.post(
-            "/api/v1/admin/users",
-            headers=admin_headers,
-            json={
-                "email": "delete.test@ds.study.iitm.ac.in",
-                "full_name": "Delete Test User",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "TestPass_123!",
-            },
+        # Create a disposable student through the real registration workflow.
+        student = await register_approved_student(
+            client,
+            admin_headers,
+            email="delete.test@ds.study.iitm.ac.in",
+            full_name="Delete Test User",
+            roll_number="26F3009001",
         )
-        assert create.status_code == 201
-        user_id = create.json()["user_id"]
+        user_id = student["user_id"]
 
         # Delete the user
         delete = await client.delete(
@@ -611,7 +600,7 @@ async def test_admin_can_delete_examiner_user_and_deleted_examiner_cannot_login(
 
 
 @pytest.mark.asyncio
-async def test_deleting_examiner_preserves_student_evaluations():
+async def test_deleting_examiner_preserves_student_evaluations(register_approved_student):
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -642,19 +631,14 @@ async def test_deleting_examiner_preserves_student_evaluations():
         assert examiner_create.status_code == 201
         examiner_id = examiner_create.json()["user_id"]
 
-        # Create disposable Student
-        student_create = await client.post(
-            "/api/v1/admin/users",
-            headers=headers,
-            json={
-                "email": "preserve.student@ds.study.iitm.ac.in",
-                "full_name": "Preserve Test Student",
-                "role": "STUDENT",
-                "approval_status": "APPROVED",
-                "password": "TestPass_123!",
-            },
+        # Create disposable Student through the real registration workflow.
+        await register_approved_student(
+            client,
+            headers,
+            email="preserve.student@ds.study.iitm.ac.in",
+            full_name="Preserve Test Student",
+            roll_number="PRESERVE001",
         )
-        assert student_create.status_code == 201
 
         # Create student and both evaluation records
         async with AsyncSessionLocal() as session:
@@ -668,14 +652,10 @@ async def test_deleting_examiner_preserves_student_evaluations():
                 )
             ).scalar_one()
 
-            # Explicitly create the canonical Student record.
-            student = Student(
-                user_id=student_user.id,
-                roll_number="PRESERVE001",
-                program=ProgramType.BS_DATA_SCIENCE,
-            )
-            session.add(student)
-            await session.flush()
+            # Reuse the canonical Student record created during registration.
+            student = (
+                await session.execute(select(Student).where(Student.user_id == student_user.id))
+            ).scalar_one()
 
             training_eval = ExaminerEvaluation(
                 student_id=student.id,
@@ -825,11 +805,13 @@ async def test_admin_can_grant_and_manage_admin_role_with_protected_admin_accoun
             json={
                 "email": "grant.target@test.iitm.ac.in",
                 "full_name": "Grant Target",
-                "role": "STUDENT",
+                "role": "RECRUITER",
                 "approval_status": "APPROVED",
                 "password": "StrongPass_123!",
             },
         )
+        assert ordinary_user.status_code == 201
+        target_id = ordinary_user.json()["user_id"]
         assert ordinary_user.status_code == 201
         target_id = ordinary_user.json()["user_id"]
 
