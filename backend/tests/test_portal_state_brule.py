@@ -743,7 +743,7 @@ async def test_brule_21_prevent_evaluator_slot_double_booking(register_approved_
         assert snapshot_init.status_code == 200, snapshot_init.text
 
         # Register and approve both students through the real workflow.
-        student_one = await register_approved_student(
+        await register_approved_student(
             client,
             admin_headers,
             email="23f1000001@ds.study.iitm.ac.in",
@@ -751,7 +751,7 @@ async def test_brule_21_prevent_evaluator_slot_double_booking(register_approved_
             roll_number="23F1000001",
         )
 
-        student_two = await register_approved_student(
+        await register_approved_student(
             client,
             admin_headers,
             email="23f1000002@ds.study.iitm.ac.in",

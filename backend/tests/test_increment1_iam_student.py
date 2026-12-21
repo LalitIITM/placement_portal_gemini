@@ -632,7 +632,7 @@ async def test_deleting_examiner_preserves_student_evaluations(register_approved
         examiner_id = examiner_create.json()["user_id"]
 
         # Create disposable Student through the real registration workflow.
-        student_data = await register_approved_student(
+        await register_approved_student(
             client,
             headers,
             email="preserve.student@ds.study.iitm.ac.in",
