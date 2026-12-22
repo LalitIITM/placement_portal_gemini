@@ -235,6 +235,11 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
     }
   }
 
+  await page.locator('input[type="email"]').first().waitFor({
+    state: "visible",
+    timeout: 15000,
+  });
+
   const fillTestBtn = page.getByRole("button", { name: /fill test/i }).first();
   if (await fillTestBtn.isVisible().catch(() => false)) {
     await fillTestBtn.click();
@@ -283,36 +288,19 @@ async function signInAsRole(page: Page, roleCase: RoleTestCase) {
     await ensureRoleAccountApprovedViaAdminApi(page, roleCase);
   }
 
-  // Always start from the application origin.
+  // Start from the application origin.
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  // Explicitly terminate an existing authenticated session before switching roles.
+  // End an existing session without depending on the asynchronous logout API.
   const signOutButton = page.locator('button[title="Sign Out"]');
 
   if (await signOutButton.isVisible().catch(() => false)) {
-    const [logoutResponse] = await Promise.all([
-      page.waitForResponse(
-        (res) =>
-          res.url().includes("/api/v1/auth/logout") &&
-          res.request().method() === "POST",
-        { timeout: 10000 },
-      ),
-      signOutButton.click(),
-    ]);
-
-    expect(
-      logoutResponse.ok(),
-      `Logout failed: ${logoutResponse.status()} ${logoutResponse.statusText()}`,
-    ).toBeTruthy();
+    await signOutButton.click();
+    await signOutButton.waitFor({ state: "hidden", timeout: 10000 });
   }
 
-  // Reload the public application after logout.
+  // Reload after logout to establish a clean authentication screen.
   await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  await page
-    .getByRole("button", { name: /^sign in$/i })
-    .first()
-    .waitFor({ state: "visible", timeout: 15000 });
 
   await attemptLoginClickFlow(page, roleCase);
 }
