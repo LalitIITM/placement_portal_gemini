@@ -136,6 +136,7 @@ export type ActiveTab =
   | "RECRUITMENT"
   | "PLACEMENT"
   | "GOVERNANCE"
+  | "NOTIFICATIONS"
   | "RECRUITER_COMPANY"
   | "RECRUITER_DRIVES"
   | "HELPDESK";
@@ -518,4 +519,101 @@ export function fromBackendRole(role: string): Role {
   };
 
   return aliases[normalizedRole] ?? "STUDENT";
+}
+
+// Notifications
+
+export type NotificationAudienceGroup =
+  | "ALL_STUDENTS"
+  | "DS_INTERNSHIP"
+  | "DS_FULL_TIME"
+  | "SOFTWARE_DEVELOPMENT_INTERNSHIP"
+  | "SOFTWARE_DEVELOPMENT_FULL_TIME"
+  | "ALL_RECRUITERS"
+  | "ALL_EXAMINERS";
+
+export type NotificationPriority = "NORMAL" | "IMPORTANT" | "URGENT";
+
+export type NotificationDeliveryChannel = "IN_APP" | "IN_APP_EMAIL";
+
+export interface NotificationDirectoryUser {
+  user_id: string;
+  full_name: string;
+  roles: string[];
+}
+
+export interface NotificationCreateRequest {
+  title: string;
+  message: string;
+  recipient_groups: NotificationAudienceGroup[];
+  recipient_user_ids: string[];
+  priority: NotificationPriority;
+  delivery_channel: NotificationDeliveryChannel;
+  action_url?: string | null;
+}
+
+export interface NotificationCreatedResponse {
+  id: string;
+  title: string;
+  priority: NotificationPriority;
+  delivery_channel: NotificationDeliveryChannel;
+  recipient_count: number;
+  email_queued_count: number;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  priority: NotificationPriority;
+  action_url: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  unread_count: number;
+}
+
+export interface NotificationUnreadCountResponse {
+  unread_count: number;
+}
+
+export interface NotificationReadResponse {
+  id: string;
+  is_read: boolean;
+  read_at: string | null;
+}
+
+export interface NotificationSentItem {
+  id: string;
+  title: string;
+  priority: NotificationPriority;
+  delivery_channel: NotificationDeliveryChannel;
+  recipient_count: number;
+  email_queued_count: number;
+  email_sent_count: number;
+  email_failed_count: number;
+  created_at: string;
+}
+
+export interface NotificationRecipientItem {
+  user_id: string;
+  full_name: string;
+  is_read: boolean;
+  read_at: string | null;
+  email_status: "PENDING" | "SENDING" | "SENT" | "FAILED" | null;
+  email_attempt_count: number;
+}
+
+export interface NotificationRecipientListResponse {
+  items: NotificationRecipientItem[];
+  total: number;
+  page: number;
+  page_size: number;
 }

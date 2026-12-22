@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   LogOut,
   Award,
+  Bell,
   BookOpen,
   Database,
   Briefcase,
@@ -105,12 +106,16 @@ const PlacementOffersPortal = lazy(
   () => import("./components/PlacementOffersPortal"),
 );
 const HelpdeskPortal = lazy(() => import("./components/HelpdeskPortal"));
+const NotificationManagementPortal = lazy(
+  () => import("./components/NotificationManagementPortal"),
+);
 const RecruitmentPortal = lazy(() => import("./components/RecruitmentPortal"));
 const IdentityPortal = lazy(() => import("./components/IdentityPortal"));
 const AuthOnboardingPortal = lazy(
   () => import("./components/AuthOnboardingPortal"),
 );
 import SharedModals from "./components/SharedModals";
+import NotificationBell from "./components/NotificationBell";
 
 const isIitmStudentEmail = (email: string): boolean => {
   const domain = email.trim().toLowerCase().split("@").pop() ?? "";
@@ -3926,7 +3931,7 @@ export default function App() {
       cleanRollNumber.length > 32 ||
       (!googleCredential && !studentDraft.password.trim()) ||
       !cleanPersonalEmail ||
-      !/^\\d{10}$/.test(cleanMobile) ||
+      !/^\d{10}$/.test(cleanMobile) ||
       !studentDraft.cgpa.trim() ||
       !Number.isFinite(cgpaNum) ||
       cgpaNum < 0 ||
@@ -6658,6 +6663,7 @@ export default function App() {
                 {user.role} PORTAL
               </span>
             )}
+            <NotificationBell role={user.role} />
             <button
               onClick={() => {
                 if (authToken) {
@@ -6774,6 +6780,17 @@ export default function App() {
               >
                 <Database className="w-3.5 h-3.5" />
                 Training & Operations
+              </button>
+              <button
+                onClick={() => setActiveTab("NOTIFICATIONS")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
+                  activeTab === "NOTIFICATIONS"
+                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                Send Notifications
               </button>
             </>
           ) : user.role === "EXAMINER" ? (
@@ -6951,6 +6968,17 @@ export default function App() {
                 <BarChart3 className="w-3.5 h-3.5" />
                 Interviews, Offers &amp; Analytics (
                 {interviews.length + offers.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("NOTIFICATIONS")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
+                  activeTab === "NOTIFICATIONS"
+                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                Send Notifications
               </button>
             </>
           )}
@@ -7436,6 +7464,19 @@ export default function App() {
             />
           </Suspense>
         )}
+
+        {activeTab === "NOTIFICATIONS" &&
+          (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-slate-400">
+                  Loading Notification Management...
+                </div>
+              }
+            >
+              <NotificationManagementPortal />
+            </Suspense>
+          )}
 
         <SharedModals
           ctx={{
