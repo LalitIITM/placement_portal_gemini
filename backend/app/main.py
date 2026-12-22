@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.modules.audit import models as audit_models  # noqa: F401
 from app.modules.iam import models as iam_models  # noqa: F401
+from app.modules.notifications import models as notifications_models  # noqa: F401
 from app.modules.iam.router import router as iam_router
 from app.modules.iam.seed import ensure_base_seed
 from app.modules.placement import models as placement_models  # noqa: F401
@@ -20,6 +21,7 @@ from app.modules.student import models as student_models  # noqa: F401
 from app.modules.student.router import router as student_router
 from app.modules.training import models as training_models  # noqa: F401
 from app.modules.training.router import router as training_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.training.seed import ensure_training_seed
 from app.shared.database import AsyncSessionLocal
 
@@ -60,6 +62,7 @@ app.add_middleware(
 app.include_router(iam_router)
 app.include_router(student_router)
 app.include_router(training_router)
+app.include_router(notifications_router)
 app.include_router(recruitment_router)
 app.include_router(placement_router)
 app.include_router(portal_state_router)

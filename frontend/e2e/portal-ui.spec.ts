@@ -227,11 +227,21 @@ async function ensureRoleAccountApprovedViaAdminApi(
 
 async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
   for (const pattern of roleCase.labelPatterns) {
-    const roleBtn = page.getByRole("button", { name: pattern }).first();
-    if (await roleBtn.isVisible().catch(() => false)) {
-      await roleBtn.click();
-      await page.waitForTimeout(250);
-      break;
+    const roleBtn = page
+      .getByRole("button", { name: pattern })
+      .filter({ visible: true })
+      .first();
+
+    try {
+      await roleBtn.waitFor({ state: "visible", timeout: 5000 });
+
+      if (await roleBtn.isEnabled()) {
+        await roleBtn.click({ timeout: 5000 });
+        await page.waitForTimeout(250);
+        break;
+      }
+    } catch {
+      continue;
     }
   }
 
@@ -250,9 +260,10 @@ async function attemptLoginClickFlow(page: Page, roleCase: RoleTestCase) {
   if (roleCase.testEmail) {
     const emailInput = page.locator('input[type="email"]').first();
     const passwordInput = page.locator('input[type="password"]').first();
-    if (await emailInput.isVisible().catch(() => false)) {
-      await emailInput.click();
-      await emailInput.fill("");
+    if (
+      (await emailInput.isVisible().catch(() => false)) &&
+      (await emailInput.isEnabled())
+    ) {
       await emailInput.fill(roleCase.testEmail);
       await expect(emailInput).toHaveValue(roleCase.testEmail);
     }
@@ -288,19 +299,17 @@ async function signInAsRole(page: Page, roleCase: RoleTestCase) {
     await ensureRoleAccountApprovedViaAdminApi(page, roleCase);
   }
 
-  // Start from the application origin.
+  // Establish a clean authentication state for every role.
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  // End an existing session without depending on the asynchronous logout API.
-  const signOutButton = page.locator('button[title="Sign Out"]');
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
-  if (await signOutButton.isVisible().catch(() => false)) {
-    await signOutButton.click();
-    await signOutButton.waitFor({ state: "hidden", timeout: 10000 });
-  }
+  await page.context().clearCookies();
 
-  // Reload after logout to establish a clean authentication screen.
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.reload({ waitUntil: "domcontentloaded" });
 
   await attemptLoginClickFlow(page, roleCase);
 }
@@ -453,7 +462,9 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     page,
   }) => {
     // 1. Verify Student Dashboard displays dynamic 24-question pool (not hardcoded 20)
+
     await signInAsRole(page, DASHBOARD_ROLES[0]);
+
     const trainingTab = page
       .locator('aside button, nav button, [role="tab"], button')
       .filter({ hasText: /training|courses|vetting|quiz/i })
@@ -465,13 +476,16 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await expect(page.locator("body")).toContainText(
       /Active Bank:\s*(2[4-9]|[3-9]\d)\s*Qs/i,
     );
+
     await expect(page.locator("body")).not.toContainText(/Pool:\s*20\s*Qs/i);
 
     // 2. Verify Coordinator Question Bank 4-pool counts, search, inline edit, delete & CSV download
     const coordRole = DASHBOARD_ROLES.find(
       (r) => r.roleCode === "PLACEMENT_COORDINATOR",
     )!;
+
     await signInAsRole(page, coordRole);
+
     const coordTrainingTab = page.getByRole("button", {
       name: /training\s*&\s*operations/i,
     });
@@ -480,10 +494,6 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await expect(page.locator("body")).toContainText(
       /All 4 Banks \((9[6-9]|\d{3,})\)/i,
     );
-    if (await coordTrainingTab.isVisible().catch(() => false)) {
-      await coordTrainingTab.click();
-      await page.waitForTimeout(600);
-    }
 
     await expect(page.locator("body")).toContainText(
       /All 4 Banks \((9[6-9]|\d{3,})\)/i,
@@ -520,7 +530,9 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
 
     // 3. Verify Admin Governance Question Bank CRUD (Create -> Read -> Update -> Delete) + CSV download
     const adminRole = DASHBOARD_ROLES.find((r) => r.roleCode === "ADMIN")!;
+
     await signInAsRole(page, adminRole);
+
     const govTab = page.getByRole("button", {
       name: /training\s*&\s*operations/i,
     });
