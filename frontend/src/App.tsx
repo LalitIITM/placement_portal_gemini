@@ -3915,18 +3915,25 @@ export default function App() {
     const cleanPersonalEmail = studentDraft.personalEmail.trim().toLowerCase();
     const cleanMobile = studentDraft.mobileNumber.trim();
     const cgpaNum = Number(studentDraft.cgpa);
+    const backlogsNum = Number(studentDraft.activeBacklogs);
+    const yearsExpNum = Number(studentDraft.yearsExp);
+    const currentCtcNum = Number(studentDraft.currentCtc);
 
     if (
       !cleanFullName ||
       !normalizedEmail ||
-      !cleanRollNumber ||
+      cleanRollNumber.length < 8 ||
+      cleanRollNumber.length > 32 ||
       (!googleCredential && !studentDraft.password.trim()) ||
       !cleanPersonalEmail ||
-      !cleanMobile ||
+      !/^\\d{10}$/.test(cleanMobile) ||
       !studentDraft.cgpa.trim() ||
-      Number.isNaN(cgpaNum) ||
+      !Number.isFinite(cgpaNum) ||
       cgpaNum < 0 ||
       cgpaNum > 10 ||
+      !Number.isInteger(backlogsNum) ||
+      backlogsNum < 0 ||
+      backlogsNum > 10 ||
       !studentDraft.gender ||
       !studentDraft.stateName
     ) {
@@ -3939,14 +3946,19 @@ export default function App() {
     if (studentDraft.isWorkingProf) {
       if (
         !studentDraft.yearsExp.trim() ||
-        Number(studentDraft.yearsExp) <= 0 ||
+        !Number.isFinite(yearsExpNum) ||
+        yearsExpNum < 0.5 ||
+        yearsExpNum > 40 ||
+        yearsExpNum * 2 !== Math.round(yearsExpNum * 2) ||
         !studentDraft.presentCompany.trim() ||
         !studentDraft.workLocation.trim() ||
         !studentDraft.currentCtc.trim() ||
-        Number(studentDraft.currentCtc) < 0
+        !Number.isFinite(currentCtcNum) ||
+        currentCtcNum < 0 ||
+        currentCtcNum > 500
       ) {
         setAuthError(
-          "Working Professional details (Years of Experience, Work Domain, Present Company, Location, and Current CTC) are mandatory when 'Yes' is selected.",
+          "Please enter valid Working Professional details. Experience must be 0.5–40 years in 0.5-year increments, and CTC must be between 0 and 500 LPA.",
         );
         return;
       }

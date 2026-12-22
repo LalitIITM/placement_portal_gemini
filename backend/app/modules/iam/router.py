@@ -89,7 +89,7 @@ class RegisterRequest(BaseModel):
 class StudentSignupProfileIn(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
-    roll_number: str = Field(..., min_length=2, max_length=32)
+    roll_number: str = Field(..., min_length=8, max_length=32)
     program: ProgramType
     current_level: ProgramLevel
     degree_type: DegreeType
