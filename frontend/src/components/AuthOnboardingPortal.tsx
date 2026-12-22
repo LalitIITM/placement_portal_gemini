@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { INDIAN_STATES } from "../data/seedCatalog";
 import type {
   CategoryOption,
@@ -68,6 +68,113 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
   } = ctx;
 
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
+
+  const [studentFieldErrors, setStudentFieldErrors] = useState<
+    Record<string, string>
+  >({});
+
+  const validateStudentField = (
+    field: string,
+    value: string | number,
+  ): string => {
+    const text = String(value).trim();
+
+    switch (field) {
+      case "fullName":
+        return text ? "" : "Full name is required.";
+
+      case "rollNumber":
+        return text.length >= 8 && text.length <= 32
+          ? ""
+          : "IITM Roll Number must contain between 8 and 32 characters.";
+
+      case "personalEmail":
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+          ? ""
+          : "Enter a valid personal email address.";
+
+      case "mobileNumber":
+        return text.length >= 8 && text.length <= 24
+          ? ""
+          : "Mobile number must contain between 8 and 24 characters.";
+
+      case "cgpa": {
+        const number = Number(value);
+        return text && Number.isFinite(number) && number >= 0 && number <= 10
+          ? ""
+          : "CGPA must be between 0 and 10.";
+      }
+
+      case "activeBacklogs": {
+        const number = Number(value);
+        return text && Number.isInteger(number) && number >= 0 && number <= 10
+          ? ""
+          : "Backlogs must be a whole number between 0 and 10.";
+      }
+
+      case "yearsExp": {
+        const number = Number(value);
+        return Number.isFinite(number) &&
+          number >= 0.5 &&
+          number <= 40 &&
+          number * 2 === Math.round(number * 2)
+          ? ""
+          : "Experience must be between 0.5 and 40 years, in 0.5-year increments.";
+      }
+
+      case "presentCompany":
+      case "workLocation":
+        return text ? "" : "This field is required.";
+
+      case "currentCtc": {
+        const number = Number(value);
+        return text && Number.isFinite(number) && number >= 0 && number <= 500
+          ? ""
+          : "CTC must be between 0 and 500 LPA.";
+      }
+
+      default:
+        return "";
+    }
+  };
+
+  const updateStudentFieldError = (field: string, value: string | number) => {
+    setStudentFieldErrors((previous) => ({
+      ...previous,
+      [field]: validateStudentField(field, value),
+    }));
+  };
+
+  const validateStudentForm = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    const fields: Array<[string, string | number]> = [
+      ["fullName", studentDraft.fullName],
+      ["rollNumber", studentDraft.rollNumber],
+      ["personalEmail", studentDraft.personalEmail],
+      ["mobileNumber", studentDraft.mobileNumber],
+      ["cgpa", studentDraft.cgpa],
+      ["activeBacklogs", studentDraft.activeBacklogs],
+    ];
+
+    if (studentDraft.isWorkingProf) {
+      fields.push(
+        ["yearsExp", studentDraft.yearsExp],
+        ["presentCompany", studentDraft.presentCompany],
+        ["workLocation", studentDraft.workLocation],
+        ["currentCtc", studentDraft.currentCtc],
+      );
+    }
+
+    fields.forEach(([field, value]) => {
+      const error = validateStudentField(field, value);
+      if (error) errors[field] = error;
+    });
+
+    setStudentFieldErrors(errors);
+
+    return Object.keys(errors).length === 0;
+  };
 
   useEffect(() => {
     if (selectedRole !== "STUDENT") return;
@@ -193,7 +300,14 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
           )}
 
           <form
-            onSubmit={handleStudentRegistrationSubmit}
+            onSubmit={(e) => {
+              if (!validateStudentForm()) {
+                e.preventDefault();
+                return;
+              }
+
+              handleStudentRegistrationSubmit(e);
+            }}
             autoComplete="off"
             className="space-y-4 text-xs"
           >
@@ -202,38 +316,68 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <label className="block text-slate-300 font-medium mb-1">
                   Full Name <span className="text-rose-400">*</span>
                 </label>
+
                 <input
                   type="text"
                   required
                   value={studentDraft.fullName}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
+
                     setStudentDraft({
                       ...studentDraft,
-                      fullName: e.target.value,
-                    })
-                  }
+                      fullName: value,
+                    });
+
+                    updateStudentFieldError("fullName", value);
+                  }}
                   placeholder="e.g., Ananya Krishnan"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.fullName
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+
+                {studentFieldErrors.fullName && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.fullName}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
                   IITM Roll Number <span className="text-rose-400">*</span>
                 </label>
+
                 <input
                   type="text"
                   required
                   value={studentDraft.rollNumber}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value.toUpperCase().trim();
+
                     setStudentDraft({
                       ...studentDraft,
-                      rollNumber: e.target.value.toUpperCase().trim(),
-                    })
-                  }
+                      rollNumber: value,
+                    });
+
+                    updateStudentFieldError("rollNumber", value);
+                  }}
                   placeholder="e.g., 23f1002345"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.rollNumber
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+
+                {studentFieldErrors.rollNumber && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.rollNumber}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -298,15 +442,26 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   type="email"
                   required
                   value={studentDraft.personalEmail}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
                     setStudentDraft({
                       ...studentDraft,
-                      personalEmail: e.target.value,
-                    })
-                  }
+                      personalEmail: value,
+                    });
+                    updateStudentFieldError("personalEmail", value);
+                  }}
                   placeholder="ananya.personal@gmail.com"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.personalEmail
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+                {studentFieldErrors.personalEmail && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.personalEmail}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
@@ -315,16 +470,31 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <input
                   type="tel"
                   required
+                  maxLength={24}
                   value={studentDraft.mobileNumber}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
+
                     setStudentDraft({
                       ...studentDraft,
-                      mobileNumber: e.target.value,
-                    })
-                  }
-                  placeholder="+91 9876543210"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                      mobileNumber: value,
+                    });
+
+                    updateStudentFieldError("mobileNumber", value);
+                  }}
+                  placeholder="e.g., +91 9876543210"
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.mobileNumber
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+
+                {studentFieldErrors.mobileNumber && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.mobileNumber}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -340,31 +510,56 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   min="0"
                   max="10"
                   value={studentDraft.cgpa}
-                  onChange={(e) =>
-                    setStudentDraft({ ...studentDraft, cgpa: e.target.value })
-                  }
-                  placeholder="e.g., 8.45"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setStudentDraft({ ...studentDraft, cgpa: value });
+                    updateStudentFieldError("cgpa", value);
+                  }}
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.cgpa
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+                {studentFieldErrors.cgpa && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.cgpa}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
                   Active Backlogs <span className="text-rose-400">*</span>
                 </label>
+
                 <input
                   type="number"
                   required
                   min="0"
                   max="10"
                   value={studentDraft.activeBacklogs}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const value = e.target.value;
+
                     setStudentDraft({
                       ...studentDraft,
-                      activeBacklogs: Number(e.target.value),
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                      activeBacklogs: value === "" ? 0 : Number(value),
+                    });
+
+                    updateStudentFieldError("activeBacklogs", value);
+                  }}
+                  className={`w-full px-3 py-2 rounded-lg bg-slate-950 border text-slate-100 focus:outline-none ${
+                    studentFieldErrors.activeBacklogs
+                      ? "border-rose-500"
+                      : "border-slate-800 focus:border-indigo-500"
+                  }`}
                 />
+
+                {studentFieldErrors.activeBacklogs && (
+                  <p className="mt-1 text-rose-400 text-[11px]" role="alert">
+                    {studentFieldErrors.activeBacklogs}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
@@ -682,6 +877,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         Years of Experience{" "}
                         <span className="text-rose-400">*</span>
                       </label>
+
                       <input
                         type="number"
                         required
@@ -689,15 +885,32 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         min="0.5"
                         max="40"
                         value={studentDraft.yearsExp}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.target.value;
+
                           setStudentDraft({
                             ...studentDraft,
-                            yearsExp: e.target.value,
-                          })
-                        }
+                            yearsExp: value,
+                          });
+
+                          updateStudentFieldError("yearsExp", value);
+                        }}
                         placeholder="e.g., 2.5"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                        className={`w-full px-3 py-2 rounded-lg bg-slate-900 border text-slate-100 focus:outline-none ${
+                          studentFieldErrors.yearsExp
+                            ? "border-rose-500"
+                            : "border-slate-800 focus:border-indigo-500"
+                        }`}
                       />
+
+                      {studentFieldErrors.yearsExp && (
+                        <p
+                          className="mt-1 text-rose-400 text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.yearsExp}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-slate-300 mb-1">
@@ -725,19 +938,37 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       <label className="block text-slate-300 mb-1">
                         Present Company <span className="text-rose-400">*</span>
                       </label>
+
                       <input
                         type="text"
                         required
                         value={studentDraft.presentCompany}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.target.value;
+
                           setStudentDraft({
                             ...studentDraft,
-                            presentCompany: e.target.value,
-                          })
-                        }
+                            presentCompany: value,
+                          });
+
+                          updateStudentFieldError("presentCompany", value);
+                        }}
                         placeholder="e.g., TCS / Fractal / Zoho"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                        className={`w-full px-3 py-2 rounded-lg bg-slate-900 border text-slate-100 focus:outline-none ${
+                          studentFieldErrors.presentCompany
+                            ? "border-rose-500"
+                            : "border-slate-800 focus:border-indigo-500"
+                        }`}
                       />
+
+                      {studentFieldErrors.presentCompany && (
+                        <p
+                          className="mt-1 text-rose-400 text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.presentCompany}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -746,25 +977,44 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       <label className="block text-slate-300 mb-1">
                         Work Location <span className="text-rose-400">*</span>
                       </label>
+
                       <input
                         type="text"
                         required
                         value={studentDraft.workLocation}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.target.value;
+
                           setStudentDraft({
                             ...studentDraft,
-                            workLocation: e.target.value,
-                          })
-                        }
+                            workLocation: value,
+                          });
+
+                          updateStudentFieldError("workLocation", value);
+                        }}
                         placeholder="e.g., Bengaluru / Chennai / Remote"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                        className={`w-full px-3 py-2 rounded-lg bg-slate-900 border text-slate-100 focus:outline-none ${
+                          studentFieldErrors.workLocation
+                            ? "border-rose-500"
+                            : "border-slate-800 focus:border-indigo-500"
+                        }`}
                       />
+
+                      {studentFieldErrors.workLocation && (
+                        <p
+                          className="mt-1 text-rose-400 text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.workLocation}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-slate-300 mb-1">
                         Current CTC (LPA){" "}
                         <span className="text-rose-400">*</span>
                       </label>
+
                       <input
                         type="number"
                         required
@@ -772,15 +1022,32 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         min="0"
                         max="500"
                         value={studentDraft.currentCtc}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = e.target.value;
+
                           setStudentDraft({
                             ...studentDraft,
-                            currentCtc: e.target.value,
-                          })
-                        }
+                            currentCtc: value,
+                          });
+
+                          updateStudentFieldError("currentCtc", value);
+                        }}
                         placeholder="e.g., 12.5"
-                        className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                        className={`w-full px-3 py-2 rounded-lg bg-slate-900 border text-slate-100 focus:outline-none ${
+                          studentFieldErrors.currentCtc
+                            ? "border-rose-500"
+                            : "border-slate-800 focus:border-indigo-500"
+                        }`}
                       />
+
+                      {studentFieldErrors.currentCtc && (
+                        <p
+                          className="mt-1 text-rose-400 text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.currentCtc}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
