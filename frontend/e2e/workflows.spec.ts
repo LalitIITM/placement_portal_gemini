@@ -440,7 +440,56 @@ test.describe
         },
       );
       expect(rRes.status(), await rRes.text()).toBe(201);
+
+      // Temporary diagnostic: verify each resume is persisted and active.
+      const check = await request.get(`${BACKEND_URL}/api/v1/students/me`, {
+        headers: authHeaders(studentToken),
+      });
+      const workspace = await check.json();
+
+      console.log(`RESUME COUNT AFTER POST ${i}:`, {
+        status: check.status(),
+        studentId: workspace.id,
+        email: workspace.email,
+        rollNumber: workspace.roll_number,
+        count: (workspace.resumes || []).length,
+        resumes: (workspace.resumes || []).map((r: any) => ({
+          id: r.id,
+          fileName: r.file_name,
+        })),
+      });
+
+      expect(check.ok(), await check.text()).toBeTruthy();
+      expect(
+        (workspace.resumes || []).length,
+        `Expected ${i} active resumes after POST ${i}`,
+      ).toBe(i);
     }
+
+    // Capture persisted state immediately before attempting resume 4.
+    const beforeFourthResponse = await request.get(
+      `${BACKEND_URL}/api/v1/students/me`,
+      { headers: authHeaders(studentToken) },
+    );
+    const beforeFourth = await beforeFourthResponse.json();
+
+    console.log("RESUME CAP DIAGNOSTIC BEFORE FOURTH POST:", {
+      status: beforeFourthResponse.status(),
+      studentId: beforeFourth.id,
+      email: beforeFourth.email,
+      rollNumber: beforeFourth.roll_number,
+      activeResumeCount: (beforeFourth.resumes || []).length,
+      resumes: (beforeFourth.resumes || []).map((r: any) => ({
+        id: r.id,
+        fileName: r.file_name,
+      })),
+    });
+
+    expect(
+      beforeFourthResponse.ok(),
+      await beforeFourthResponse.text(),
+    ).toBeTruthy();
+    expect((beforeFourth.resumes || []).length).toBe(3);
 
     const fourthResume = await request.post(
       `${BACKEND_URL}/api/v1/students/me/resumes`,
