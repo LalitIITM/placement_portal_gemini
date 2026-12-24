@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { INDIAN_STATES } from "../data/seedCatalog";
+import { normalizePhoneNumber } from "../utils/validation";
 import type {
   CategoryOption,
   DegreeTypeOption,
@@ -94,9 +95,9 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
           : "Enter a valid personal email address.";
 
       case "mobileNumber":
-        return text.length >= 8 && text.length <= 24
+        return normalizePhoneNumber(text)
           ? ""
-          : "Mobile number must contain between 8 and 24 characters.";
+          : "Enter a valid international phone number with country code (e.g. +91 98765 43210).";
 
       case "cgpa": {
         const number = Number(value);

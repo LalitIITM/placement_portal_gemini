@@ -29,6 +29,7 @@ from app.modules.iam.security import (
     validate_email_for_role,
 )
 from app.modules.iam.seed import hash_password, verify_password
+from app.modules.portal_state.models import PortalStateSnapshot
 from app.modules.student.models import (
     DegreeType,
     ProgramLevel,
@@ -984,50 +985,118 @@ async def admin_delete_user(
         "full_name": user.full_name,
         "roles": [r.value for r in role_names],
     }
+
     await revoke_user_sessions(user_id)
-    # Delete any child records referencing students.id first
-    # Clean up user-linked relational records.
-    # Student child records are removed through FK ON DELETE CASCADE.
-    cleanup_statements = [
-        "UPDATE audit_logs SET actor_id = NULL WHERE actor_id = :uid",
-        "UPDATE configuration_settings SET updated_by = NULL WHERE updated_by = :uid",
-        "UPDATE user_roles SET assigned_by = NULL WHERE assigned_by = :uid",
-        "DELETE FROM students WHERE user_id = :uid",
-    ]
 
-    for stmt_sql in cleanup_statements:
-        await db.execute(sa_text(stmt_sql), {"uid": user_id})
+    # Capture student identity BEFORE deleting the Student row.
+    student_roll = None
+    student_email = user.email.strip().lower()
 
-    # Clean up denormalized records only for student accounts.
     if RoleName.STUDENT in role_names:
         student = (await db.execute(select(Student).where(Student.user_id == user.id))).scalar_one_or_none()
-        student_roll = student.roll_number.strip().upper() if student else None
-        student_email = user.email.strip().lower()
+
+        if student is not None and student.roll_number:
+            student_roll = student.roll_number.strip().upper()
+
+        email_cleanup_statements = [
+            "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
+            "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
+            "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
+        ]
+
+        for stmt_sql in email_cleanup_statements:
+            await db.execute(
+                sa_text(stmt_sql),
+                {"student_email": student_email},
+            )
 
         if student_roll:
-            student_cleanup_statements = [
-                "DELETE FROM portal_examiner_evaluation_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
-                "DELETE FROM student_training_stage_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
-                "DELETE FROM student_profile_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM student_resume_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM portal_job_application_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM portal_interview_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM portal_offer_letter_records WHERE upper(student_roll) = :student_roll",
-                "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
-                "DELETE FROM portal_state_snapshots WHERE scope_key = :docs_key",
+            # Keep your existing student_cleanup_statements and loop here.
+            student_roll = student.roll_number.strip().upper()
+
+    # Clean up records identified by email.
+    email_cleanup_statements = [
+        "DELETE FROM one_on_one_slot_records WHERE lower(student_email) = :student_email",
+        "DELETE FROM activity_point_submission_records WHERE lower(student_email) = :student_email",
+        "DELETE FROM helpdesk_ticket_records WHERE lower(raised_by_email) = :student_email",
+    ]
+
+    for stmt_sql in email_cleanup_statements:
+        await db.execute(
+            sa_text(stmt_sql),
+            {"student_email": student_email},
+        )
+
+    if student_roll:
+        # Clean up denormalized records identified by roll number.
+        student_cleanup_statements = [
+            "DELETE FROM portal_examiner_evaluation_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM student_training_stage_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM student_profile_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM student_resume_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_job_application_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_interview_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_offer_letter_records WHERE upper(student_roll) = :student_roll",
+            "DELETE FROM portal_state_snapshots WHERE scope_key = :docs_key",
+        ]
+
+        params = {
+            "student_roll": student_roll,
+            "docs_key": f"STUDENT_DOCS::{student_roll}",
+        }
+
+        for stmt_sql in student_cleanup_statements:
+            await db.execute(sa_text(stmt_sql), params)
+
+    # Remove this student's entries from the shared global snapshot.
+    # Preserve all shared configuration and all other students' records.
+    global_snapshot = (
+        await db.execute(
+            select(PortalStateSnapshot)
+            .where(PortalStateSnapshot.scope_key == "GLOBAL_PORTAL_STATE")
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+
+    if global_snapshot is not None:
+        payload = dict(global_snapshot.payload) if isinstance(global_snapshot.payload, dict) else {}
+
+        registrations = payload.get("registrations")
+        if isinstance(registrations, list):
+            payload["registrations"] = [
+                registration
+                for registration in registrations
+                if not (
+                    isinstance(registration, dict)
+                    and str(registration.get("email", "")).strip().lower() == student_email
+                )
             ]
 
-            params = {
-                "student_roll": student_roll,
-                "student_email": student_email,
-                "docs_key": f"STUDENT_DOCS::{student_roll}",
+        stages_by_roll = payload.get("trainingStagesByRoll")
+        if isinstance(stages_by_roll, dict) and student_roll:
+            payload["trainingStagesByRoll"] = {
+                roll: stages
+                for roll, stages in stages_by_roll.items()
+                if str(roll).strip().upper() != student_roll
             }
 
-            for stmt_sql in student_cleanup_statements:
-                await db.execute(sa_text(stmt_sql), params)
+        global_snapshot.payload = payload
 
+    # Remove audit/configuration references to the deleted user.
+    await db.execute(
+        sa_text("UPDATE audit_logs SET actor_id = NULL WHERE actor_id = :uid"),
+        {"uid": user_id},
+    )
+    await db.execute(
+        sa_text("UPDATE configuration_settings SET updated_by = NULL WHERE updated_by = :uid"),
+        {"uid": user_id},
+    )
+    await db.execute(
+        sa_text("UPDATE user_roles SET assigned_by = NULL WHERE assigned_by = :uid"),
+        {"uid": user_id},
+    )
+
+    # Student relational child records are removed through FK cascades.
     await db.delete(user)
     await db.flush()
 
@@ -1041,6 +1110,7 @@ async def admin_delete_user(
         before_state=snapshot,
         ip_address=request.client.host if request.client else None,
     )
+
     return {"status": "deleted", "user_id": str(user_id)}
 
 

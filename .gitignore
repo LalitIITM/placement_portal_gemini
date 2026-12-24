@@ -34,3 +34,9 @@ user_ids.txt
 *.p12
 *.pfx
 .tmp-unit-tests/
+# Local database backups (do not commit)
+/database_backups/
+/portal_state_snapshots_*.sql
+**/*_before_*.sql
+# PostgreSQL migration backups
+backups/postgres_migration/

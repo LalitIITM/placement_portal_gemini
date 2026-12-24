@@ -129,3 +129,23 @@ export function parseCsvRows(text: string): string[][] {
   }
   return rows;
 }
+
+/**
+ * Normalizes an international phone number to E.164 format.
+ * Accepts formatting spaces, hyphens, and parentheses, but requires
+ * an explicit international country-code prefix (+).
+ * Returns null when the number is invalid.
+ */
+export function normalizePhoneNumber(raw: string | undefined | null): string | null {
+  const input = String(raw || "").trim();
+
+  if (!input || !/^\+[0-9\s().-]+$/.test(input)) {
+    return null;
+  }
+
+  const normalized = `+${input.slice(1).replace(/[\s().-]/g, "")}`;
+
+  return /^\+[1-9]\d{7,14}$/.test(normalized)
+    ? normalized
+    : null;
+}

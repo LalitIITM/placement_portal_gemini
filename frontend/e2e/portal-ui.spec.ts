@@ -1,7 +1,7 @@
 import { test, expect, Page } from "@playwright/test";
 
 const BACKEND_URL = (
-  process.env.LIVE_BACKEND_URL || "http://127.0.0.1:8000"
+  process.env.LIVE_BACKEND_URL || "http://127.0.0.1:8001"
 ).replace(/\/$/, "");
 
 interface RoleTestCase {

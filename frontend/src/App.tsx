@@ -1,6 +1,7 @@
 import {
   buildCsvContent,
   normalizeStudentRoll,
+  normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
 import { evaluateDriveEligibility } from "./utils/eligibilityEngine";
@@ -3256,6 +3257,7 @@ export default function App() {
     const cleanRollNumber = studentDraft.rollNumber.trim().toUpperCase();
     const cleanPersonalEmail = studentDraft.personalEmail.trim().toLowerCase();
     const cleanMobile = studentDraft.mobileNumber.trim();
+    const normalizedMobile = normalizePhoneNumber(cleanMobile);
     const cgpaNum = Number(studentDraft.cgpa);
 
     if (
@@ -3271,6 +3273,13 @@ export default function App() {
       !studentDraft.stateName
     ) {
       setAuthError("Please complete all mandatory student profile fields.");
+      return;
+    }
+
+    if (!normalizedMobile) {
+      setAuthError(
+        "Enter a valid international phone number with country code (e.g. +91 98765 43210).",
+      );
       return;
     }
 
@@ -3324,7 +3333,7 @@ export default function App() {
               activeBacklogs: studentDraft.activeBacklogs,
               gender: studentDraft.gender,
               personalEmail: cleanPersonalEmail,
-              mobileNumber: cleanMobile,
+              mobileNumber: normalizedMobile,
               state: studentDraft.stateName.trim(),
               category: studentDraft.category,
               isWorkingProfessional: studentDraft.isWorkingProf,
@@ -3442,6 +3451,7 @@ export default function App() {
 
     if (selectedRole === "EXAMINER") {
       const cleanMobile = examinerDraft.mobileNumber.trim();
+      const normalizedMobile = normalizePhoneNumber(cleanMobile);
       const cleanExOrg = examinerDraft.organization.trim();
       const cleanDesig = examinerDraft.designation.trim();
       const expNum = Number(examinerDraft.yearsExperience);
@@ -3464,6 +3474,13 @@ export default function App() {
       ) {
         setAuthError(
           "Please complete all mandatory Examiner fields (Name, Email, Password, Mobile, Organization, Designation, Experience, LinkedIn URL, and Technical Specializations).",
+        );
+        return;
+      }
+
+      if (!normalizedMobile) {
+        setAuthError(
+          "Enter a valid international phone number with country code (e.g. +91 98765 43210).",
         );
         return;
       }
@@ -3515,7 +3532,7 @@ export default function App() {
       cleanOrg = `${categoryLabels[examinerDraft.category]} • ${cleanExOrg} (${cleanDesig}, ${expNum} yrs) • Domain: ${domainLabels[examinerDraft.evaluationDomain]} • Cap: ${examinerDraft.weeklyVivaCapacity}/wk`;
       examinerDetailsPayload = {
         ...examinerDraft,
-        mobileNumber: cleanMobile,
+        mobileNumber: normalizedMobile,
         organization: cleanExOrg,
         designation: cleanDesig,
         yearsExperience: String(expNum),
@@ -3527,6 +3544,7 @@ export default function App() {
       };
     } else if (selectedRole === "RECRUITER") {
       const cleanMobile = recruiterDraft.mobileNumber.trim();
+      const normalizedMobile = normalizePhoneNumber(cleanMobile);
       const cleanCompany = recruiterDraft.companyName.trim();
       const cleanWebsite = recruiterDraft.companyWebsite.trim();
       const cleanHq = recruiterDraft.headquartersLocation.trim();
@@ -3554,6 +3572,13 @@ export default function App() {
       ) {
         setAuthError(
           "Please complete all mandatory Company, Location, and Recruiter fields (Company Name, Size, Website, HQ Location, Hiring Locations, Company Overview, Designation, Mobile, LinkedIn URL, Target Roles, and Compensation Band).",
+        );
+        return;
+      }
+
+      if (!normalizedMobile) {
+        setAuthError(
+          "Enter a valid international phone number with country code (e.g. +91 98765 43210).",
         );
         return;
       }
@@ -3625,7 +3650,7 @@ export default function App() {
       cleanOrg = `${cleanCompany} (${companyTypeLabels[recruiterDraft.companyType]} • ${recruiterDraft.companySize}) • HQ: ${cleanHq} • Hiring: ${cleanHiringLocs} (${workModeLabels[recruiterDraft.workMode]}) • ${hiringModeLabels[recruiterDraft.hiringMode]} • ${cleanDesig}`;
       var recruiterDetailsPayload: RecruiterOnboardingDetails | undefined = {
         ...recruiterDraft,
-        mobileNumber: cleanMobile,
+        mobileNumber: normalizedMobile,
         companyName: cleanCompany,
         foundedYear: (recruiterDraft.foundedYear || "").trim() || undefined,
         companyWebsite: cleanWebsite,
@@ -3924,6 +3949,23 @@ export default function App() {
     const yearsExpNum = Number(studentDraft.yearsExp);
     const currentCtcNum = Number(studentDraft.currentCtc);
 
+    if (import.meta.env.DEV) {
+      console.table({
+        fullName: !!cleanFullName,
+        email: !!normalizedEmail,
+        rollNumber: cleanRollNumber.length,
+        passwordPresent: !!studentDraft.password.trim(),
+        personalEmail: !!cleanPersonalEmail,
+        cgpaValid: Number.isFinite(cgpaNum) && cgpaNum >= 0 && cgpaNum <= 10,
+        backlogsValid:
+          Number.isInteger(backlogsNum) &&
+          backlogsNum >= 0 &&
+          backlogsNum <= 10,
+        gender: !!studentDraft.gender,
+        stateName: !!studentDraft.stateName,
+      });
+    }
+
     if (
       !cleanFullName ||
       !normalizedEmail ||
@@ -3931,7 +3973,6 @@ export default function App() {
       cleanRollNumber.length > 32 ||
       (!googleCredential && !studentDraft.password.trim()) ||
       !cleanPersonalEmail ||
-      !/^\d{10}$/.test(cleanMobile) ||
       !studentDraft.cgpa.trim() ||
       !Number.isFinite(cgpaNum) ||
       cgpaNum < 0 ||
@@ -3944,6 +3985,13 @@ export default function App() {
     ) {
       setAuthError(
         "All fields marked with * are mandatory. Please fill in every required field.",
+      );
+      return;
+    }
+
+    if (!normalizePhoneNumber(cleanMobile)) {
+      setAuthError(
+        "Enter a valid international phone number with country code (e.g. +91 98765 43210).",
       );
       return;
     }
@@ -4043,6 +4091,15 @@ export default function App() {
     const normalizedEmail = studentDraft.email.trim().toLowerCase();
     const cleanFullName = studentDraft.fullName.trim();
     const rollCode = studentDraft.rollNumber.trim().toUpperCase();
+    const normalizedMobile = normalizePhoneNumber(studentDraft.mobileNumber);
+
+    if (!normalizedMobile) {
+      setAuthError(
+        "Enter a valid international phone number with country code (e.g. +91 98765 43210).",
+      );
+      setPaymentProcessing(false);
+      return;
+    }
 
     const isDegreeLevel =
       studentDraft.programLevel === "BSC" || studentDraft.programLevel === "BS";
@@ -4073,7 +4130,7 @@ export default function App() {
       activeBacklogs: studentDraft.activeBacklogs,
       gender: studentDraft.gender,
       personalEmail: studentDraft.personalEmail.trim().toLowerCase(),
-      mobileNumber: studentDraft.mobileNumber.trim(),
+      mobileNumber: normalizedMobile,
       state: studentDraft.stateName.trim(),
       category: studentDraft.category,
       isWorkingProfessional: studentDraft.isWorkingProf,

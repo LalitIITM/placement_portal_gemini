@@ -6,12 +6,11 @@ from dotenv import dotenv_values
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 
-DEFAULT_TEST_DATABASE_NAME = "placement_pytest_isolated_db"
+DEFAULT_TEST_DATABASE_NAME = "placement_automated_test_db"
 
-# Only dedicated, disposable automated-test databases are permitted.
 ALLOWED_TEST_DATABASES = {
+    "placement_automated_test_db",
     "placement_pytest_isolated_db",
-    "placement_test_db",
 }
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]

@@ -4,6 +4,7 @@ import {
   buildCsvContent,
   escapeCsvCell,
   normalizeStudentRoll,
+  normalizePhoneNumber,
   parseCsvRows,
   parseGoogleDriveLink,
   toGoogleDriveEmbedUrl,
@@ -55,4 +56,19 @@ test("CSV serializer & parser preserve RFC-4180 quotes/commas/newlines and neutr
   assert.equal(parsed.length, 2);
   assert.deepEqual(parsed[0], ["Roll", "Notes", "Formula"]);
   assert.deepEqual(parsed[1], ["22F3001234", "Line 1, \"Quoted\"\nLine 2", "'=SUM(A1:A5)"]);
+});
+
+
+test("normalizePhoneNumber accepts and normalizes international E.164 numbers", () => {
+  assert.equal(normalizePhoneNumber("+91 98765 43210"), "+919876543210");
+  assert.equal(normalizePhoneNumber("+1 (202) 555-0123"), "+12025550123");
+  assert.equal(normalizePhoneNumber("+44 7700 900123"), "+447700900123");
+});
+
+test("normalizePhoneNumber rejects invalid or incomplete international numbers", () => {
+  assert.equal(normalizePhoneNumber("9876543210"), null);
+  assert.equal(normalizePhoneNumber("+0123456789"), null);
+  assert.equal(normalizePhoneNumber("+12345"), null);
+  assert.equal(normalizePhoneNumber(""), null);
+  assert.equal(normalizePhoneNumber("+91 ABCDE 12345"), null);
 });

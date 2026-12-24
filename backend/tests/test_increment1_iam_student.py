@@ -10,7 +10,12 @@ from app.modules.audit.models import AuditLog
 from app.modules.audit.service import ImmutableAuditError
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.iam.seed import hash_password
-from app.modules.portal_state.models import PortalExaminerEvaluationRecord
+from app.modules.portal_state.models import (
+    ActivityPointSubmissionRecord,
+    PortalExaminerEvaluationRecord,
+    PortalStateSnapshot,
+    StudentTrainingStageRecord,
+)
 from app.modules.student.models import (
     ProgramType,
     Student,
@@ -418,11 +423,19 @@ async def test_audit_log_immutability():
 
 
 @pytest.mark.asyncio
-async def test_admin_can_delete_user_and_deleted_user_cannot_login(register_approved_student):
+async def test_admin_can_delete_user_and_deleted_user_cannot_login(
+    register_approved_student,
+):
     transport = ASGITransport(app=app)
 
+    email = "delete.test@ds.study.iitm.ac.in"
+    roll = "26F3009001"
+    other_email = "other.student@ds.study.iitm.ac.in"
+    other_roll = "26F3009002"
+    stage_id = "DEL_TEST_STAGE"
+    submission_id = "delete-test-submission"
+
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # Login as the seeded Admin
         login = await client.post(
             "/api/v1/auth/sso-login",
             json={
@@ -434,30 +447,185 @@ async def test_admin_can_delete_user_and_deleted_user_cannot_login(register_appr
         assert login.status_code == 200
         admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-        # Create a disposable student through the real registration workflow.
         student = await register_approved_student(
             client,
             admin_headers,
-            email="delete.test@ds.study.iitm.ac.in",
+            email=email,
             full_name="Delete Test User",
-            roll_number="26F3009001",
+            roll_number=roll,
         )
         user_id = student["user_id"]
 
-        # Delete the user
+        # Seed student-specific records and shared snapshot data.
+        async with AsyncSessionLocal() as session:
+            session.add(
+                StudentTrainingStageRecord(
+                    student_roll=roll,
+                    stage_id=stage_id,
+                    level=1,
+                    stage_num=99,
+                    title="Deletion regression test",
+                    description="Temporary test score",
+                    evaluation_type="MARKS",
+                    max_marks=100,
+                    min_required=50,
+                    obtained_marks=88,
+                    attempts_used=1,
+                    max_attempts=2,
+                    status_text="PASSED",
+                )
+            )
+
+            session.add(
+                ActivityPointSubmissionRecord(
+                    id=submission_id,
+                    student_name="Delete Test User",
+                    student_email=email,
+                    activity_id="DELETE_TEST_ACTIVITY",
+                    evidence_file_name="proof.pdf",
+                    evidence_file_type="application/pdf",
+                    evidence_file_size="1024",
+                    proof_url="https://example.invalid/proof.pdf",
+                    completed_date="2026-12-24",
+                    review_status="PENDING_COORDINATOR",
+                )
+            )
+
+            global_snapshot = await session.get(
+                PortalStateSnapshot,
+                "GLOBAL_PORTAL_STATE",
+            )
+
+            if global_snapshot is None:
+                global_snapshot = PortalStateSnapshot(
+                    scope_key="GLOBAL_PORTAL_STATE",
+                    payload={},
+                )
+                session.add(global_snapshot)
+
+            payload = dict(global_snapshot.payload or {})
+
+            registrations = list(payload.get("registrations", []))
+            registrations = [
+                item
+                for item in registrations
+                if not (
+                    isinstance(item, dict)
+                    and str(item.get("email", "")).lower() in {email.lower(), other_email.lower()}
+                )
+            ]
+            registrations.extend(
+                [
+                    {"id": "delete-test", "email": email, "role": "STUDENT"},
+                    {"id": "other-test", "email": other_email, "role": "STUDENT"},
+                ]
+            )
+            payload["registrations"] = registrations
+
+            stages = dict(payload.get("trainingStagesByRoll", {}))
+            stages[roll] = [
+                {
+                    "id": stage_id,
+                    "level": 1,
+                    "stageNum": 99,
+                    "title": "Old score",
+                    "description": "Test",
+                    "evaluationType": "MARKS",
+                    "maxMarks": 100,
+                    "minRequired": 50,
+                    "obtainedMarks": 88,
+                    "attemptsUsed": 1,
+                    "maxAttempts": 2,
+                    "statusText": "PASSED",
+                }
+            ]
+            stages[other_roll] = [
+                {
+                    "id": "OTHER_STAGE",
+                    "level": 1,
+                    "stageNum": 1,
+                    "title": "Other student",
+                    "description": "Preserve",
+                    "evaluationType": "MARKS",
+                    "maxMarks": 100,
+                    "minRequired": 50,
+                    "obtainedMarks": 75,
+                    "attemptsUsed": 1,
+                    "maxAttempts": 2,
+                    "statusText": "PASSED",
+                }
+            ]
+            payload["trainingStagesByRoll"] = stages
+
+            question_bank = list(payload.get("questionBank", []))
+            question_bank.append(
+                {
+                    "id": "DELETE_TEST_SHARED_QUESTION",
+                    "domain": "DATA_SCIENCE",
+                    "track": "INTERNSHIP",
+                    "prompt": "Shared configuration preservation test",
+                    "options": ["A", "B"],
+                    "correctIndex": 0,
+                }
+            )
+            payload["questionBank"] = question_bank
+
+            global_snapshot.payload = payload
+            await session.commit()
+
+        # Delete the student through the real Admin endpoint.
         delete = await client.delete(
             f"/api/v1/admin/users/{user_id}",
             headers=admin_headers,
         )
-        assert delete.status_code == 200
+        assert delete.status_code == 200, delete.text
         assert delete.json()["status"] == "deleted"
 
-        # Verify the database no longer contains the user
         async with AsyncSessionLocal() as session:
-            deleted_user = await session.execute(
-                select(User).where(User.email == "delete.test@ds.study.iitm.ac.in")
+            assert (
+                await session.execute(select(User).where(User.email == email))
+            ).scalar_one_or_none() is None
+
+            assert (
+                await session.execute(
+                    select(StudentTrainingStageRecord).where(
+                        StudentTrainingStageRecord.student_roll == roll,
+                        StudentTrainingStageRecord.stage_id == stage_id,
+                    )
+                )
+            ).scalar_one_or_none() is None
+
+            assert (
+                await session.execute(
+                    select(ActivityPointSubmissionRecord).where(
+                        ActivityPointSubmissionRecord.id == submission_id
+                    )
+                )
+            ).scalar_one_or_none() is None
+
+            updated_snapshot = await session.get(
+                PortalStateSnapshot,
+                "GLOBAL_PORTAL_STATE",
             )
-            assert deleted_user.scalar_one_or_none() is None
+            payload = updated_snapshot.payload
+
+            assert not any(
+                isinstance(item, dict) and str(item.get("email", "")).lower() == email.lower()
+                for item in payload.get("registrations", [])
+            )
+
+            assert roll not in {str(key).strip().upper() for key in payload.get("trainingStagesByRoll", {})}
+
+            assert other_roll in {str(key).strip().upper() for key in payload.get("trainingStagesByRoll", {})}
+
+            assert any(
+                isinstance(item, dict) and item.get("email", "").lower() == other_email.lower()
+                for item in payload.get("registrations", [])
+            )
+
+            assert any(
+                item.get("id") == "DELETE_TEST_SHARED_QUESTION" for item in payload.get("questionBank", [])
+            )
 
             audit = await session.execute(
                 select(AuditLog).where(
@@ -467,16 +635,44 @@ async def test_admin_can_delete_user_and_deleted_user_cannot_login(register_appr
             )
             assert audit.scalar_one_or_none() is not None
 
-        # Deleted user must not be able to log in
+        # The deleted user must not be able to log in.
         deleted_login = await client.post(
             "/api/v1/auth/sso-login",
             json={
-                "email": "delete.test@ds.study.iitm.ac.in",
-                "password": "TestPass_123!",
+                "email": email,
+                "password": "TestPassword123!",
                 "role": "STUDENT",
             },
         )
         assert deleted_login.status_code in (401, 403)
+
+        # Register the exact same email and roll number again.
+        recreated = await register_approved_student(
+            client,
+            admin_headers,
+            email=email,
+            full_name="Delete Test User",
+            roll_number=roll,
+        )
+        assert recreated["user_id"] != user_id
+
+        async with AsyncSessionLocal() as session:
+            assert (
+                await session.execute(
+                    select(StudentTrainingStageRecord).where(
+                        StudentTrainingStageRecord.student_roll == roll,
+                        StudentTrainingStageRecord.stage_id == stage_id,
+                    )
+                )
+            ).scalar_one_or_none() is None
+
+            assert (
+                await session.execute(
+                    select(ActivityPointSubmissionRecord).where(
+                        ActivityPointSubmissionRecord.student_email == email
+                    )
+                )
+            ).scalar_one_or_none() is None
 
 
 @pytest.mark.asyncio
