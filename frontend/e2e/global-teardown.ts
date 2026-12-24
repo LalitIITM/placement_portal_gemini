@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 async function globalTeardown() {
@@ -7,20 +8,29 @@ async function globalTeardown() {
 
   // Never reset a remote database or the normal application backend.
   const isLocalHost =
-    parsedUrl.hostname === "localhost" ||
-    parsedUrl.hostname === "127.0.0.1";
+    parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1";
 
-  if (!isLocalHost || parsedUrl.port !== "8001") {
-    console.log("Skipping E2E database cleanup: target is not the isolated local backend.");
+  if (!isLocalHost || !["8001", "8010"].includes(parsedUrl.port)) {
+    console.log(
+      "Skipping E2E database cleanup: target is not the isolated local backend.",
+    );
     return;
   }
 
   const backendDir = path.resolve(process.cwd(), "../backend");
 
+  const windowsPython = path.join(backendDir, ".venv", "Scripts", "python.exe");
+
+  const unixPython = path.join(backendDir, ".venv", "bin", "python");
+
   const python =
     process.platform === "win32"
-      ? path.join(backendDir, ".venv", "Scripts", "python.exe")
-      : path.join(backendDir, ".venv", "bin", "python");
+      ? existsSync(windowsPython)
+        ? windowsPython
+        : "python"
+      : existsSync(unixPython)
+        ? unixPython
+        : "python3";
 
   console.log("Running isolated E2E database cleanup...");
 

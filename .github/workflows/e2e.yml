@@ -19,9 +19,9 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: postgres
+          POSTGRES_USER: placement_user
           POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
-          POSTGRES_DB: placement_portal
+          POSTGRES_DB: placement_test_db
         ports:
           - 5432:5432
         options: >-
@@ -40,7 +40,7 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: postgresql+asyncpg://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@127.0.0.1:5432/placement_portal
+      DATABASE_URL: postgresql+asyncpg://placement_user:${{ secrets.CI_POSTGRES_PASSWORD }}@127.0.0.1:5432/placement_test_db
       REDIS_URL: redis://127.0.0.1:6379/0
       SECRET_KEY: ${{ secrets.CI_JWT_SECRET_KEY || 'ci-e2e-jwt-secret-key-min-32-chars!!' }}
       LIVE_BACKEND_URL: http://127.0.0.1:8010
