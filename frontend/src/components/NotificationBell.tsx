@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, LoaderCircle } from "lucide-react";
+import { Bell, CheckCheck, LoaderCircle, X } from "lucide-react";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -75,10 +75,15 @@ export default function NotificationBell({ role }: { role: Role }) {
     }
   };
 
-  const priorityClass: Record<NotificationItem["priority"], string> = {
-    NORMAL: "text-slate-400",
-    IMPORTANT: "text-amber-400",
-    URGENT: "text-rose-400",
+  const priorityBadge: Record<NotificationItem["priority"], string> = {
+    NORMAL: "badge",
+    IMPORTANT: "badge badge-warning",
+    URGENT: "badge badge-danger",
+  };
+  const priorityLabel: Record<NotificationItem["priority"], string> = {
+    NORMAL: "Normal",
+    IMPORTANT: "Important",
+    URGENT: "Urgent",
   };
 
   return (
@@ -86,62 +91,64 @@ export default function NotificationBell({ role }: { role: Role }) {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="relative p-2 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 hover:text-white hover:border-indigo-500/50"
+        className="icon-btn"
         title="Notifications"
         aria-label={`Notifications, ${unreadCount} unread`}
         aria-expanded={open}
       >
-        <Bell className="w-4 h-4" />
+        <Bell />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-maroon-700 text-white text-[10.5px] font-bold grid place-items-center border-2 border-white">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-[min(92vw,380px)] rounded-xl border border-slate-700 bg-slate-900 shadow-2xl z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div className="card absolute right-0 top-full mt-2 w-[min(92vw,380px)] z-50 overflow-hidden shadow-lg">
+          <div className="card-head">
             <div>
-              <h3 className="text-sm font-bold text-white">Notifications</h3>
-              <p className="text-[11px] text-slate-400">
-                {unreadCount} unread
-              </p>
+              <h3>Notifications</h3>
+              <p>{unreadCount === 0 ? "No unread notifications" : `${unreadCount} unread`}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="row gap-sm">
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={() => void handleMarkAllRead()}
-                  className="text-[11px] text-indigo-300 hover:text-white flex items-center gap-1"
+                  className="btn btn-ghost btn-sm"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" />
+                  <CheckCheck />
                   Mark all read
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-slate-400 hover:text-white text-lg px-1"
+                className="btn btn-ghost btn-sm"
                 aria-label="Close notifications"
               >
-                ×
+                <X />
               </button>
             </div>
           </div>
 
           {loading ? (
-            <div className="p-6 flex justify-center text-slate-400">
-              <LoaderCircle className="w-5 h-5 animate-spin" />
+            <div className="empty">
+              <LoaderCircle className="animate-spin" />
             </div>
           ) : error ? (
-            <div className="p-4 text-xs text-rose-300">{error}</div>
+            <div className="p-4">
+              <div className="alert alert-danger">{error}</div>
+            </div>
           ) : items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">
-              You're all caught up. No notifications.
+            <div className="empty">
+              <Bell />
+              <h3>You're all caught up</h3>
+              <p className="text-[12.5px]">New notices from the placement office will show here.</p>
             </div>
           ) : (
-            <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-800">
+            <ul className="list max-h-[420px] overflow-y-auto">
               {items.map((item) => {
                 const isExpanded = expandedIds.has(item.id);
                 const isLong = item.message.length > 180;
@@ -151,71 +158,67 @@ export default function NotificationBell({ role }: { role: Role }) {
                     : item.message;
 
                 return (
-                <div
-                  key={item.id}
-                  className={`w-full text-left px-4 py-3 hover:bg-slate-800/70 ${
-                    item.is_read ? "opacity-70" : "bg-indigo-500/5"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-semibold text-slate-100">
-                      {item.title}
-                    </span>
-                    <span
-                      className={`text-[9px] font-bold uppercase ${priorityClass[item.priority]}`}
-                    >
-                      {item.priority}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400 whitespace-pre-wrap break-words">
-                    {displayedMessage}
-                  </p>
-                  {isLong && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedIds((current) => {
-                          const next = new Set(current);
-                          if (next.has(item.id)) next.delete(item.id);
-                          else next.add(item.id);
-                          return next;
-                        })
-                      }
-                      className="mt-1 text-[11px] font-semibold text-indigo-300 hover:text-white"
-                    >
-                      {isExpanded ? "Show less" : "Read more"}
-                    </button>
-                  )}
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">
-                      {new Date(item.created_at).toLocaleString()}
-                    </span>
-                    {!item.is_read && (
-                      <button
-                        type="button"
-                        onClick={() => void handleMarkRead(item)}
-                        className="text-[10px] text-indigo-300 hover:text-white"
-                      >
-                        Mark read
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  <li
+                    key={item.id}
+                    className={`list-item items-start${item.is_read ? "" : " bg-maroon-50/60"}`}
+                  >
+                    <div className="grow">
+                      <div className="row-between items-start">
+                        <span className="list-title">{item.title}</span>
+                        <span className={`${priorityBadge[item.priority]} plain`}>
+                          {priorityLabel[item.priority]}
+                        </span>
+                      </div>
+                      <p className="list-sub mt-1 whitespace-pre-wrap break-words">
+                        {displayedMessage}
+                      </p>
+                      {isLong && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedIds((current) => {
+                              const next = new Set(current);
+                              if (next.has(item.id)) next.delete(item.id);
+                              else next.add(item.id);
+                              return next;
+                            })
+                          }
+                          className="mt-1 text-[12px] font-semibold text-maroon-700 hover:underline"
+                        >
+                          {isExpanded ? "Show less" : "Read more"}
+                        </button>
+                      )}
+                      <div className="row-between mt-2">
+                        <span className="text-[11.5px] text-faint">
+                          {new Date(item.created_at).toLocaleString()}
+                        </span>
+                        {!item.is_read && (
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkRead(item)}
+                            className="text-[12px] font-semibold text-maroon-700 hover:underline"
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
 
-          <div className="border-t border-slate-800 px-4 py-2">
+          <div className="card-foot justify-between">
             <button
               type="button"
               onClick={() => void loadNotifications()}
-              className="text-[11px] text-indigo-300 hover:text-white"
+              className="btn btn-ghost btn-sm"
             >
-              Refresh notifications
+              Refresh
             </button>
-            <span className="float-right text-[10px] text-slate-500">
-              {role.replace("_", " ")}
+            <span className="text-[11.5px] text-muted">
+              {role.replace("_", " ").toLowerCase()}
             </span>
           </div>
         </div>

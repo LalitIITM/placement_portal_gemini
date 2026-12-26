@@ -15,20 +15,19 @@ import React, {
   useState,
 } from "react";
 import {
-  ShieldCheck,
-  FileText,
-  AlertTriangle,
-  CheckCircle2,
-  LogOut,
-  Award,
   Bell,
-  BookOpen,
-  Database,
   Briefcase,
   Building2,
-  Calendar,
-  BarChart3,
+  CalendarCheck,
+  ClipboardCheck,
+  GraduationCap,
+  LayoutDashboard,
+  Library,
+  LifeBuoy,
+  ListChecks,
+  UserRound,
 } from "lucide-react";
+import AppShell, { type NavEntry } from "./components/layout/AppShell";
 import {
   fromBackendRole,
   toBackendRole,
@@ -6677,390 +6676,179 @@ export default function App() {
     (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
   ).length;
 
+  const handleSignOut = () => {
+    if (authToken) {
+      void apiFetch("/api/v1/auth/logout", {
+        method: "POST",
+      }).catch(() => undefined);
+    }
+    clearAccessToken();
+    setAuthToken(null);
+    setIsQuizActive(false);
+    setDbHydrated(false);
+    setResumes([]);
+    setMarksheet(null);
+    setRecruiterCandidateDossier({
+      loading: false,
+      error: null,
+      data: null,
+      inlineDoc: null,
+    });
+    setPassword("");
+    setUser(null);
+  };
+
+  const recruiterCompanyKey = (() => {
+    if (user.role !== "RECRUITER") return "";
+    const matchedReg = registrations.find(
+      (r) =>
+        r.email.toLowerCase() === user.email.toLowerCase() &&
+        r.role === "RECRUITER",
+    );
+    return (
+      matchedReg?.recruiterProfileDetails?.companyName ||
+      matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
+      newCompany ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+  })();
+  const recruiterJobCount = jobs.filter(
+    (j) =>
+      j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+      (recruiterCompanyKey &&
+        j.companyName.toLowerCase().includes(recruiterCompanyKey)),
+  ).length;
+  const openHelpdeskCount = helpdeskTickets.filter(
+    (t) => t.status !== "RESOLVED" && t.status !== "CLOSED",
+  ).length;
+  const pendingEvidenceCount = activitySubmissions.filter(
+    (s) => s.reviewStatus === "PENDING_COORDINATOR",
+  ).length;
+  const quizLockTitle = isQuizActive
+    ? "Finish or submit the quiz first"
+    : undefined;
+
+  const navByRole: Record<Role, NavEntry[]> = {
+    STUDENT: [
+      { group: "Workspace" },
+      {
+        tab: "IDENTITY",
+        label: "My profile",
+        icon: UserRound,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      { tab: "TRAINING", label: "Training", icon: GraduationCap },
+      {
+        tab: "RECRUITMENT",
+        label: "Jobs and applications",
+        icon: Briefcase,
+        count: applications.length,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      { group: "Support" },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+    ],
+    RECRUITER: [
+      { group: "Hiring" },
+      { tab: "RECRUITER_COMPANY", label: "Company profile", icon: Building2 },
+      {
+        tab: "RECRUITER_DRIVES",
+        label: "Job drives",
+        icon: Briefcase,
+        count: recruiterJobCount,
+      },
+      { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+    EXAMINER: [
+      { group: "Evaluation" },
+      { tab: "TRAINING", label: "Viva sessions", icon: ClipboardCheck },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+    PLACEMENT_COORDINATOR: [
+      { group: "Training" },
+      {
+        tab: "TRAINING",
+        label: "Training review",
+        icon: ListChecks,
+        count: pendingEvidenceCount,
+      },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
+      { group: "Communication" },
+      { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+    ADMIN: [
+      { group: "Overview" },
+      { tab: "GOVERNANCE", label: "Dashboard", icon: LayoutDashboard },
+      { group: "Placements" },
+      { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
+      { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
+      { group: "Training" },
+      {
+        tab: "TRAINING",
+        label: "Training review",
+        icon: ListChecks,
+        count: pendingEvidenceCount,
+      },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
+      { group: "Communication" },
+      { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-600/20 border border-indigo-500/30 text-indigo-400">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-sm">
-                  IITM Career & Placement OS
-                </span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                  Inc 1 • Inc 2 • Inc 3 Live •{" "}
-                  {dbSyncStatus === "SYNCED"
-                    ? "PostgreSQL Synced"
-                    : dbSyncStatus === "SYNCING"
-                      ? "Syncing DB..."
-                      : "Local Mode"}
-                </span>
-                {isPlaced && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
-                    PLACED (BRULE-21)
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400">{user.email}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {user.role === "ADMIN" ? (
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-bold tracking-wide">
-                  ADMIN • FULL CRUD &amp; OVERSIGHT
-                </span>
-              </div>
-            ) : (
-              <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 border border-indigo-500/40 text-indigo-300">
-                {user.role} PORTAL
-              </span>
-            )}
-            <NotificationBell role={user.role} />
-            <button
-              onClick={() => {
-                if (authToken) {
-                  void apiFetch("/api/v1/auth/logout", {
-                    method: "POST",
-                  }).catch(() => undefined);
-                }
-                clearAccessToken();
-                setAuthToken(null);
-                setIsQuizActive(false);
-                setDbHydrated(false);
-                setResumes([]);
-                setMarksheet(null);
-                setRecruiterCandidateDossier({
-                  loading: false,
-                  error: null,
-                  data: null,
-                  inlineDoc: null,
-                });
-                setPassword("");
-                setUser(null);
-              }}
-              className="ml-2 p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Workspace Module Navigation */}
-        <div className="max-w-6xl mx-auto px-6 flex flex-wrap gap-2 border-t border-slate-800/70 pt-2 pb-2">
-          {user.role === "STUDENT" ? (
-            <>
-              <button
-                disabled={isQuizActive}
-                onClick={() => setActiveTab("IDENTITY")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "IDENTITY"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200 disabled:opacity-40"
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                My Profile, Scorecard & Resumes ({resumes.length}/3)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Training & Readiness Progress
-                {badges.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px]">
-                    {badges.length} Badges
-                  </span>
-                )}
-              </button>
-
-              <button
-                disabled={isQuizActive}
-                onClick={() => setActiveTab("RECRUITMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITMENT"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200 disabled:opacity-40"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                Opportunities (
-                {
-                  jobs.filter(
-                    (j) =>
-                      j.domain === studentTargetDomain &&
-                      (studentApplyingTrack === "FULL_TIME" ||
-                        j.roleType === "INTERNSHIP"),
-                  ).length
-                }{" "}
-                Open • {applications.length} Applied)
-              </button>
-            </>
-          ) : user.role === "PLACEMENT_COORDINATOR" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Activity Evidence Verification & 3-Level Progress (
-                {
-                  activitySubmissions.filter(
-                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
-                  ).length
-                }{" "}
-                Pending)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("QUESTION_BANKS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "QUESTION_BANKS"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                Training & Operations
-              </button>
-              <button
-                onClick={() => setActiveTab("NOTIFICATIONS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "NOTIFICATIONS"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Send Notifications
-              </button>
-            </>
-          ) : user.role === "EXAMINER" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Award className="w-3.5 h-3.5" />
-                1-on-1 Viva &amp; Student Readiness Evaluation
-              </button>
-            </>
-          ) : user.role === "RECRUITER" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("RECRUITER_COMPANY")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITER_COMPANY"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                Company Profile &amp; Hiring Charter
-              </button>
-
-              <button
-                onClick={() => setActiveTab("RECRUITER_DRIVES")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITER_DRIVES"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                {(() => {
-                  if (user.role !== "RECRUITER") {
-                    return `Job Drives & Candidate Shortlisting (${jobs.length} Drives • ${applications.length} ${applications.length === 1 ? "Applicant" : "Applicants"})`;
-                  }
-                  const matchedReg = registrations.find(
-                    (r) =>
-                      r.email.toLowerCase() === user.email.toLowerCase() &&
-                      r.role === "RECRUITER",
-                  );
-                  const myCo = (
-                    matchedReg?.recruiterProfileDetails?.companyName ||
-                    matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
-                    newCompany ||
-                    ""
-                  )
-                    .trim()
-                    .toLowerCase();
-                  const myJobs = jobs.filter(
-                    (j) =>
-                      j.postedByEmail?.toLowerCase() ===
-                        user.email.toLowerCase() ||
-                      (myCo && j.companyName.toLowerCase().includes(myCo)),
-                  );
-                  const myJobIds = new Set(myJobs.map((j) => j.id));
-                  const myAppsCount = applications.filter((a) =>
-                    myJobIds.has(a.jobId),
-                  ).length;
-                  return `Job Drives & Candidate Shortlisting (${myJobs.length} ${myJobs.length === 1 ? "Drive" : "Drives"} • ${myAppsCount} ${myAppsCount === 1 ? "Applicant" : "Applicants"})`;
-                })()}
-              </button>
-
-              <button
-                onClick={() => setActiveTab("PLACEMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "PLACEMENT"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                {(() => {
-                  if (user.role !== "RECRUITER") {
-                    return `Interviews & Offer Rollout (${interviews.length + offers.length})`;
-                  }
-                  const matchedReg = registrations.find(
-                    (r) =>
-                      r.email.toLowerCase() === user.email.toLowerCase() &&
-                      r.role === "RECRUITER",
-                  );
-                  const myCo = (
-                    matchedReg?.recruiterProfileDetails?.companyName ||
-                    matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
-                    newCompany ||
-                    ""
-                  )
-                    .trim()
-                    .toLowerCase();
-                  const myIvCount = interviews.filter(
-                    (iv) => myCo && iv.companyName.toLowerCase().includes(myCo),
-                  ).length;
-                  const myOfferCount = offers.filter(
-                    (o) => myCo && o.companyName.toLowerCase().includes(myCo),
-                  ).length;
-                  return `Interviews & Offer Rollout (${myIvCount + myOfferCount})`;
-                })()}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => setActiveTab("GOVERNANCE")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "GOVERNANCE"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Executive Command, CRUD &amp; Exports ({
-                  registrations.length
-                }{" "}
-                Users)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Award className="w-3.5 h-3.5" />
-                Examiner Viva &amp; 3-Level Operations (
-                {
-                  activitySubmissions.filter(
-                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
-                  ).length
-                }{" "}
-                Pending)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("QUESTION_BANKS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "QUESTION_BANKS"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                Training & Operations
-              </button>
-
-              <button
-                onClick={() => setActiveTab("RECRUITMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITMENT"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                All Job Drives &amp; Shortlisting ({jobs.length} Drives •{" "}
-                {applications.length} Apps)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("PLACEMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "PLACEMENT"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                Interviews, Offers &amp; Analytics (
-                {interviews.length + offers.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("NOTIFICATIONS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "NOTIFICATIONS"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Send Notifications
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => setActiveTab("HELPDESK")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-              activeTab === "HELPDESK"
-                ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                : "text-slate-400 hover:text-slate-200"
+    <AppShell
+      role={user.role}
+      userName={user.name || fullName}
+      userEmail={user.email}
+      nav={navByRole[user.role]}
+      activeTab={activeTab}
+      onNavigate={setActiveTab}
+      onSignOut={handleSignOut}
+      topbarExtras={<NotificationBell role={user.role} />}
+      status={
+        <>
+          <span
+            className={`badge ${
+              dbSyncStatus === "SYNCED"
+                ? "badge-success"
+                : dbSyncStatus === "SYNCING"
+                  ? "badge-info"
+                  : "badge-warning"
             }`}
+            title="Database sync status"
           >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Helpdesk &amp; Support (
-            {
-              helpdeskTickets.filter(
-                (t) => t.status !== "RESOLVED" && t.status !== "CLOSED",
-              ).length
-            }{" "}
-            Open)
-          </button>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-6 py-8">
+            {dbSyncStatus === "SYNCED"
+              ? "Saved"
+              : dbSyncStatus === "SYNCING"
+                ? "Saving"
+                : "Offline, saved locally"}
+          </span>
+          {isPlaced && (
+            <span className="badge badge-gold" title="BRULE-21 placement lock">
+              Placed
+            </span>
+          )}
+        </>
+      }
+    >
         {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
           <Suspense
             fallback={
@@ -7573,7 +7361,6 @@ export default function App() {
             />
           </Suspense>
         )}
-      </main>
-    </div>
+    </AppShell>
   );
 }

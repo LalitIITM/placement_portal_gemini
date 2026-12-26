@@ -487,7 +487,7 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, coordRole);
 
     const coordTrainingTab = page.getByRole("button", {
-      name: /training\s*&\s*operations/i,
+      name: /question banks/i,
     });
     await expect(coordTrainingTab).toBeVisible();
     await coordTrainingTab.click();
@@ -534,7 +534,7 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, adminRole);
 
     const govTab = page.getByRole("button", {
-      name: /training\s*&\s*operations/i,
+      name: /question banks/i,
     });
 
     await expect(govTab).toBeVisible();
