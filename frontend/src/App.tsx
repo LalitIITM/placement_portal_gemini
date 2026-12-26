@@ -4,7 +4,7 @@ import {
   normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
-import { evaluateDriveEligibility } from "./utils/eligibilityEngine";
+import { evaluateDriveEligibility, type EligibilityResult } from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
 import React, {
   lazy,
@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 import AppShell, { type NavEntry, type SearchItem } from "./components/layout/AppShell";
 import StudentOverview from "./components/StudentOverview";
+import StudentJobs from "./components/StudentJobs";
+import StudentApplications from "./components/StudentApplications";
 import CandidateBoard from "./components/CandidateBoard";
 import QuestionBankExplorerCard from "./components/QuestionBankExplorerCard";
 import {
@@ -4725,7 +4727,7 @@ export default function App() {
           o.status === "ACCEPTED",
       );
       if (alreadyAcceptedFt) {
-        const msg = `BRULE-35 Lock: Already accepted full-time offer from ${alreadyAcceptedFt.companyName} (${alreadyAcceptedFt.offerCode}).`;
+        const msg = `BRULE-35: You already accepted a full-time offer from ${alreadyAcceptedFt.companyName}.`;
         setPlacementAlert({ type: "ERR", text: msg });
         appendAudit(
           user.email,
@@ -4772,8 +4774,8 @@ export default function App() {
       type: "OK",
       text:
         decision === "ACCEPTED"
-          ? `Offer ${target.offerCode} from ${target.companyName} ACCEPTED! Placement status updated.`
-          : `Offer ${target.offerCode} from ${target.companyName} declined.`,
+          ? `You accepted the offer from ${target.companyName}.`
+          : `You declined the offer from ${target.companyName}.`,
     });
     appendAudit(
       user.email,
@@ -6369,9 +6371,7 @@ export default function App() {
     );
   };
 
-  const evaluateEligibilityForDrive = (
-    job: JobDriveItem,
-  ): { eligible: boolean; reasons: string[] } =>
+  const evaluateEligibilityForDrive = (job: JobDriveItem): EligibilityResult =>
     evaluateDriveEligibility(job, {
       cgpa: parseFloat(cgpaInput) || 0,
       activeBacklogs,
@@ -6405,7 +6405,9 @@ export default function App() {
     if (!elig.eligible) {
       setJobAlert({
         type: "ERR",
-        text: `Application Blocked by Eligibility Engine: ${elig.reasons.join(" ")}`,
+        text: `You can't apply yet. ${elig.reasons
+          .map((r) => r.replace(/^BRULE-\d+:\s*/, ""))
+          .join(" ")}`,
       });
       appendAudit(
         user.email,
@@ -6422,7 +6424,7 @@ export default function App() {
     if (!chosenResume) {
       setJobAlert({
         type: "ERR",
-        text: "Upload at least one PDF resume in your vault before applying.",
+        text: "Add a resume under My profile before you apply.",
       });
       return;
     }
@@ -7052,7 +7054,7 @@ export default function App() {
     APPLICATIONS: {
       title: "Applications",
       description:
-        "Every application you have sent, the resume you used, and where it stands with the recruiter.",
+        "Every application, interview and offer, with the next step for each.",
     },
     CANDIDATES: {
       title: "Candidates",
@@ -7215,10 +7217,33 @@ export default function App() {
           </div>
         )}
 
-        {(activeTab === "RECRUITMENT" ||
-          activeTab === "RECRUITER_DRIVES" ||
-          activeTab === "APPLICATIONS" ||
-          activeTab === "CANDIDATES") && (
+        {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
+          <StudentApplications
+            applications={myStudentApplications}
+            interviews={myStudentInterviews}
+            offers={myStudentOffers}
+            onRespondToOffer={handleRespondToOffer}
+            alert={placementAlert}
+            onNavigate={setActiveTab}
+          />
+        )}
+
+        {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
+          <StudentJobs
+            jobs={studentMatchingJobs}
+            applications={myStudentApplications}
+            resumes={resumes}
+            selectedResumeId={selectedResumeIdForApply}
+            onSelectResume={setSelectedResumeIdForApply}
+            evaluate={evaluateEligibilityForDrive}
+            onApply={handleApplyToDrive}
+            alert={jobAlert}
+          />
+        )}
+
+        {(activeTab === "RECRUITER_DRIVES" ||
+          activeTab === "CANDIDATES" ||
+          (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
@@ -7228,7 +7253,7 @@ export default function App() {
           >
             <RecruitmentPortal
               ctx={{
-                studentSection: activeTab === "APPLICATIONS" ? "APPLICATIONS" : "JOBS",
+                studentSection: "JOBS",
                 recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
                 activeBacklogs,
                 activeJdModalJob,

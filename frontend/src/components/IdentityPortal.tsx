@@ -1,14 +1,18 @@
+import { useState } from "react";
 import StudentDossierRecords from "./StudentDossierRecords";
 import {
   AlertTriangle,
-  Briefcase,
+  BookOpen,
+  Circle,
   CheckCircle2,
+  Eye,
+  FileCheck2,
   FileText,
-  GraduationCap,
+  FolderGit2,
+  Link2,
   Plus,
   Trash2,
-  Upload,
-  UserCheck,
+  UserRound,
 } from "lucide-react";
 import { INDIAN_STATES } from "../data/seedCatalog";
 import type {
@@ -18,6 +22,30 @@ import type {
   ResumeItem,
   WorkDomainOption,
 } from "../types/portal";
+
+const LEVEL_LABEL: Record<string, string> = {
+  FOUNDATION: "Foundation",
+  DIPLOMA: "Diploma",
+  BSC: "BSc",
+  BS: "BS",
+};
+const TRACK_LABEL: Record<string, string> = {
+  INTERNSHIP: "Internships",
+  FULL_TIME: "Full-time roles",
+  BOTH: "Internships and full-time roles",
+};
+const DOMAIN_LABEL: Record<string, string> = {
+  DATA_SCIENCE: "Data science",
+  SOFTWARE_DEVELOPMENT: "Software development",
+};
+
+type Tab = "ACADEMIC" | "RESUMES" | "PERSONAL" | "LINKS" | "PROJECTS";
+
+function initialsOf(name: string) {
+  const words = name.replace(/[^A-Za-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function IdentityPortal({ ctx }: { ctx: any }) {
@@ -87,635 +115,610 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
     yearsExp,
   } = ctx;
 
+  const [tab, setTab] = useState<Tab>("ACADEMIC");
+  const [showResumeForm, setShowResumeForm] = useState(false);
+  const isStudent = user.role === "STUDENT";
+
+  const meta = resolveStudentRegMeta(user.email);
+  const effLevel: string = meta?.details.programLevel || programLevel;
+  const effTrack: string = meta?.details.applyingTrack || studentApplyingTrack;
+  const effDomain: string = meta?.details.targetDomain || studentTargetDomain;
+  const roll = user.email.split("@")[0].toUpperCase();
+  const verified = (meta?.reg.status || "APPROVED") === "APPROVED";
+
+  const strength = [
+    { label: "Academic record", ok: Boolean(cgpaInput) },
+    { label: "Grade card linked", ok: Boolean(marksheet) },
+    { label: "At least one resume", ok: resumes.length > 0 },
+    { label: "Contact details", ok: Boolean(personalEmail && mobileNumber) },
+    { label: "LinkedIn profile", ok: Boolean(linkedinId) },
+    { label: "GitHub profile", ok: Boolean(githubUsername) },
+    { label: "Kaggle profile", ok: Boolean(kaggleUsername) },
+  ];
+  const strengthPct = Math.round(
+    (strength.filter((s) => s.ok).length / strength.length) * 100,
+  );
+
+  const tabs: Array<{ key: Tab; label: string; icon: typeof BookOpen; count?: string }> = [
+    { key: "ACADEMIC", label: "Academic record", icon: BookOpen },
+    { key: "RESUMES", label: "Resumes", icon: FileText, count: `${resumes.length}/3` },
+    { key: "PERSONAL", label: "Personal details", icon: UserRound },
+    { key: "LINKS", label: "Links", icon: Link2 },
+    { key: "PROJECTS", label: "Projects and experience", icon: FolderGit2 },
+  ];
+
+  const regAlertBox = regAlert && (
+    <div className={`alert ${regAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+      {regAlert.type === "OK" ? <CheckCircle2 /> : <AlertTriangle />}
+      <span>{regAlert.text}</span>
+    </div>
+  );
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left Column: Complete Registration details */}
-      <div className="lg:col-span-7 space-y-6">
-        <div className="bg-white border border-line rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-maroon-700" />
-              <h2 className="font-semibold text-ink">
-                Registration details
-              </h2>
+    <div className="grid-side">
+      {/* Left: identity */}
+      <div className="stack">
+        <section className="card">
+          <div className="card-body text-center">
+            <span className="avatar avatar-lg mx-auto">{initialsOf(fullName || user.name)}</span>
+            <h2 className="mt-3">{fullName || user.name}</h2>
+            <p className="text-[12.5px] muted break-all">{user.email}</p>
+            <div className="row mt-3 justify-center">
+              <span className={verified ? "badge badge-success" : "badge badge-warning"}>
+                {verified ? "Verified" : "Awaiting approval"}
+              </span>
+              <span className="badge badge-gold plain">{LEVEL_LABEL[effLevel] ?? effLevel}</span>
             </div>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 text-maroon-700 border border-maroon-100 font-mono">
-              Roll: {user.email.split("@")[0].toUpperCase()}
-            </span>
           </div>
+          <hr className="divider m-0" />
+          <div className="card-body">
+            <dl className="kv" style={{ gridTemplateColumns: "100px 1fr" }}>
+              <dt>Roll number</dt>
+              <dd className="mono">{roll}</dd>
+              <dt>Level</dt>
+              <dd>
+                {LEVEL_LABEL[effLevel] ?? effLevel}
+                {degreeType === "DUAL_DEGREE" ? ", dual degree" : ""}
+              </dd>
+              <dt>Domain</dt>
+              <dd>{DOMAIN_LABEL[effDomain] ?? effDomain}</dd>
+              <dt>Looking for</dt>
+              <dd>{TRACK_LABEL[effTrack] ?? effTrack}</dd>
+            </dl>
+          </div>
+        </section>
 
-          {(() => {
-            const meta = resolveStudentRegMeta(user.email);
-            const effLevel = meta?.details.programLevel || programLevel;
-            const effTrack =
-              meta?.details.applyingTrack || studentApplyingTrack;
-            const effDomain = meta?.details.targetDomain || studentTargetDomain;
-            const isDeg = effLevel === "BSC" || effLevel === "BS";
-            const dsDip = isDeg || Boolean(meta?.details.hasDiplomaDataScience);
-            const progDip =
-              isDeg || Boolean(meta?.details.hasDiplomaProgramming);
-            return (
-              <div className="mb-4 p-3.5 rounded-xl bg-maroon-50 border border-maroon-100 text-xs space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-maroon-700 uppercase tracking-wider text-[11px]">
-                    Verified registration and track eligibility
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
-                    {meta?.reg.status || "VERIFIED"} •{" "}
-                    {meta?.reg.paymentStatus || "PAID"}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-white border border-line-strong text-ink">
-                    Program: <strong>{effLevel}</strong> (
-                    {degreeType.replace("_", " ")})
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700">
-                    Opted Track:{" "}
-                    <strong>
-                      {effTrack === "BOTH"
-                        ? "BOTH (Internship + Full-Time)"
-                        : effTrack}
-                    </strong>
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-info-bg border border-[#c9daf3] text-info">
-                    Domain:{" "}
-                    <strong>
-                      {effDomain === "DATA_SCIENCE"
-                        ? "Data Science"
-                        : "Software Development"}
-                    </strong>
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-success-bg border border-[#bfe0cd] text-success">
-                    Diplomas: {dsDip ? "Data Science ✓" : "DS ✗"} •{" "}
-                    {progDip ? "Programming ✓" : "Prog ✗"}
-                  </span>
-                </div>
-              </div>
-            );
-          })()}
+        <section className="card">
+          <div className="card-head">
+            <h2>Profile strength</h2>
+            <span className="strong text-maroon-700">{strengthPct}%</span>
+          </div>
+          <div className="card-body">
+            <div className="progress">
+              <span style={{ width: `${strengthPct}%` }} />
+            </div>
+            <ul className="stack-sm text-[12.5px] list-none p-0 mt-4 mb-0">
+              {strength.map((s) => (
+                <li key={s.label} className={`row${s.ok ? "" : " muted"}`}>
+                  {s.ok ? <CheckCircle2 className="text-success" /> : <Circle />}
+                  {s.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      </div>
 
-          {regAlert && (
-            <div
-              className={`mb-4 p-3 rounded-lg border text-xs flex items-center gap-2 ${
-                regAlert.type === "OK"
-                  ? "bg-success-bg border-[#bfe0cd] text-success"
-                  : "bg-danger-bg border-[#f2c4bf] text-danger"
-              }`}
+      {/* Right: details */}
+      <div className="stack min-w-0">
+        <div className="tabs" role="tablist">
+          {tabs.map(({ key, label, icon: Icon, count }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`tab${tab === key ? " active" : ""}`}
+              onClick={() => setTab(key)}
             >
-              {regAlert.type === "OK" ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-              )}
-              <span>{regAlert.text}</span>
-            </div>
-          )}
+              <Icon />
+              {label}
+              {count && <span className="count">{count}</span>}
+            </button>
+          ))}
+        </div>
 
-          <form onSubmit={handleSaveRegistration} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-muted mb-1">Full name</label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
-                />
+        {tab === "ACADEMIC" && (
+          <>
+            <div className="grid-3">
+              <div className="card stat">
+                <div className="stat-label">CGPA</div>
+                <div className="stat-value">{cgpaInput || "–"}</div>
+                <div className="stat-meta">Out of 10</div>
               </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  Student Email ID (IITM)
-                </label>
-                <input
-                  type="email"
-                  value={user.email}
-                  disabled
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-muted cursor-not-allowed"
-                />
+              <div className="card stat">
+                <div className="stat-label">Active backlogs</div>
+                <div className="stat-value">{activeBacklogs}</div>
+                <div className="stat-meta">{activeBacklogs === 0 ? "None" : "Some drives may be closed to you"}</div>
+              </div>
+              <div className="card stat">
+                <div className="stat-label">Level</div>
+                <div className="stat-value text-[22px]">{LEVEL_LABEL[programLevel] ?? programLevel}</div>
+                <div className="stat-meta">{degreeType === "DUAL_DEGREE" ? "Dual degree" : "Standalone"}</div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-muted mb-1">
-                  Personal email ID
-                </label>
-                <input
-                  type="email"
-                  value={personalEmail}
-                  onChange={(e) => setPersonalEmail(e.target.value)}
-                  placeholder="personal@gmail.com"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
-                />
-              </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  Mobile number
-                </label>
-                <input
-                  type="tel"
-                  value={mobileNumber}
-                  onChange={(e) => setMobileNumber(e.target.value)}
-                  placeholder="+91 9876543210"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-muted mb-1">
-                  Current CGPA
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="10"
-                  value={cgpaInput}
-                  onChange={(e) => setCgpaInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
-                />
-              </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  Program level
-                </label>
-                <select
-                  value={programLevel}
-                  onChange={(e) =>
-                    setProgramLevel(e.target.value as ProgramLevelOption)
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                >
-                  <option value="FOUNDATION">Foundation</option>
-                  <option value="DIPLOMA">Diploma</option>
-                  <option value="BSC">BSc</option>
-                  <option value="BS">BS</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  Active backlogs
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  value={activeBacklogs}
-                  onChange={(e) => setActiveBacklogs(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-muted mb-1">Gender</label>
-                <select
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                >
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-muted mb-1">State</label>
-                <select
-                  value={stateName}
-                  onChange={(e) => setStateName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                >
-                  {INDIAN_STATES.map((st: string) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted mb-1">Category</label>
-                <select
-                  value={category}
-                  onChange={(e) =>
-                    setCategory(e.target.value as CategoryOption)
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                >
-                  <option value="GENERAL">General</option>
-                  <option value="GENERAL_EWS">General-EWS</option>
-                  <option value="OBC">OBC</option>
-                  <option value="OBC_NCL">OBC-NCL</option>
-                  <option value="SC_ST">SC/ST</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted mb-1">Degree type</label>
-                <select
-                  value={degreeType}
-                  onChange={(e) =>
-                    setDegreeType(e.target.value as DegreeTypeOption)
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                >
-                  <option value="STANDALONE">Standalone</option>
-                  <option value="DUAL_DEGREE">Dual degree</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-ink flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4 text-maroon-700" />
-                  Working Professional?
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsWorkingProf(true)}
-                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
-                      isWorkingProf
-                        ? "bg-maroon-700 border-maroon-700 text-white"
-                        : "bg-white border-line text-muted"
-                    }`}
-                  >
-                    Yes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsWorkingProf(false)}
-                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
-                      !isWorkingProf
-                        ? "bg-maroon-700 border-maroon-700 text-white"
-                        : "bg-white border-line text-muted"
-                    }`}
-                  >
-                    No
-                  </button>
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Academic details</h2>
+                  <p>Recruiters check these against your grade card.</p>
                 </div>
               </div>
-
-              {isWorkingProf && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line">
-                  <div>
-                    <label className="block text-muted mb-1">
-                      Years of experience
-                    </label>
+              <form onSubmit={handleSaveRegistration} className="card-body stack">
+                {regAlertBox}
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="pf-cgpa">CGPA</label>
                     <input
+                      id="pf-cgpa"
+                      className="input num"
                       type="number"
-                      step="0.5"
+                      step="0.01"
                       min="0"
-                      max="40"
-                      value={yearsExp}
-                      onChange={(e) => setYearsExp(e.target.value)}
-                      placeholder="e.g., 2.5"
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
+                      max="10"
+                      value={cgpaInput}
+                      onChange={(e) => setCgpaInput(e.target.value)}
                     />
                   </div>
-                  <div>
-                    <label className="block text-muted mb-1">Domain</label>
+                  <div className="field">
+                    <label htmlFor="pf-backlogs">Active backlogs</label>
+                    <input
+                      id="pf-backlogs"
+                      className="input num"
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={activeBacklogs}
+                      onChange={(e) => setActiveBacklogs(Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pf-level">Current level</label>
                     <select
-                      value={workDomain}
-                      onChange={(e) =>
-                        setWorkDomain(e.target.value as WorkDomainOption)
-                      }
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
+                      id="pf-level"
+                      className="select"
+                      value={programLevel}
+                      onChange={(e) => setProgramLevel(e.target.value as ProgramLevelOption)}
                     >
-                      <option value="DATA_SCIENCE">Data Science</option>
-                      <option value="SOFTWARE_DEVELOPMENT">
-                        Software Development
-                      </option>
-                      <option value="OTHERS">Others</option>
+                      <option value="FOUNDATION">Foundation</option>
+                      <option value="DIPLOMA">Diploma</option>
+                      <option value="BSC">BSc</option>
+                      <option value="BS">BS</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="block text-muted mb-1">
-                      Present company
-                    </label>
-                    <input
-                      type="text"
-                      value={presentCompany}
-                      onChange={(e) => setPresentCompany(e.target.value)}
-                      placeholder="e.g., TCS / Fractal / Zoho"
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-muted mb-1">
-                      Work location
-                    </label>
-                    <input
-                      type="text"
-                      value={workLocation}
-                      onChange={(e) => setWorkLocation(e.target.value)}
-                      placeholder="e.g., Bengaluru / Chennai"
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-muted mb-1">
-                      Current CTC (LPA)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="500"
-                      value={currentCtc}
-                      onChange={(e) => setCurrentCtc(e.target.value)}
-                      placeholder="e.g., 12.5"
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                    />
+                  <div className="field">
+                    <label htmlFor="pf-degree">Degree type</label>
+                    <select
+                      id="pf-degree"
+                      className="select"
+                      value={degreeType}
+                      onChange={(e) => setDegreeType(e.target.value as DegreeTypeOption)}
+                    >
+                      <option value="STANDALONE">Standalone</option>
+                      <option value="DUAL_DEGREE">Dual degree</option>
+                    </select>
                   </div>
                 </div>
-              )}
-            </div>
+                <div className="row justify-end">
+                  <button type="submit" className="btn btn-primary">Save</button>
+                </div>
+              </form>
+            </section>
 
-            <button
-              type="submit"
-              className="w-full py-2.5 px-4 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
-            >
-              Save registration details
-            </button>
-          </form>
-        </div>
-
-        <div className="bg-white border border-line rounded-2xl p-6">
-          <h2 className="font-semibold text-ink mb-3">
-            Profile links
-          </h2>
-          {handlesSavedBanner && (
-            <div className="mb-3 p-3 rounded-lg bg-success-bg border border-[#bfe0cd] text-success text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{handlesSavedBanner}</span>
-            </div>
-          )}
-          <form onSubmit={handleSaveHandles} className="space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-muted mb-1">
-                  LinkedIn user ID
-                </label>
-                <input
-                  type="text"
-                  value={linkedinId}
-                  onChange={(e) => {
-                    setLinkedinId(e.target.value);
-                    setHandlesSavedBanner(null);
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                />
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Grade card</h2>
+                  <p>A Google Drive link to your BS portal grade card, shared so anyone with the link can view it.</p>
+                </div>
               </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  GitHub username
-                </label>
-                <input
-                  type="text"
-                  value={githubUsername}
-                  onChange={(e) => {
-                    setGithubUsername(e.target.value);
-                    setHandlesSavedBanner(null);
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-muted mb-1">
-                  Kaggle username
-                </label>
-                <input
-                  type="text"
-                  value={kaggleUsername}
-                  onChange={(e) => {
-                    setKaggleUsername(e.target.value);
-                    setHandlesSavedBanner(null);
-                  }}
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2 px-4 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold transition"
-            >
-              Save developer & LinkedIn handles
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Right Column: BS Marksheet & Resume Vault */}
-      <div className="lg:col-span-5 space-y-6">
-        <div className="bg-white border border-line rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-success" />
-              <h2 className="font-semibold text-ink">
-                Grade card
-              </h2>
-            </div>
-            <span
-              className={`text-xs px-2.5 py-1 rounded-full border ${
-                marksheet
-                  ? "bg-success-bg text-success border-[#bfe0cd]"
-                  : "bg-surface-2 text-muted border-line"
-              }`}
-            >
-              {marksheet ? "Linked" : "Pending Drive Link"}
-            </span>
-          </div>
-
-          {marksheet && (
-            <div className="mb-4 p-3.5 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-semibold text-success">
-                  {marksheet.fileName}
-                </p>
-                <p className="text-muted mt-0.5">
-                  CGPA:{" "}
-                  <span className="text-ink font-semibold">
-                    {marksheet.cgpa}
-                  </span>{" "}
-                  • {marksheet.uploadedAt}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {marksheet.driveUrl && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDriveDocPreview({
-                        title: marksheet.fileName,
-                        subtitle: `IITM BS Portal Scorecard • CGPA ${marksheet.cgpa}`,
-                        url: marksheet.driveUrl,
-                      })
-                    }
-                    className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold"
-                  >
-                    Inline preview
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {marksheetAlert && (
-            <div className="mb-4 p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning text-xs flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{marksheetAlert}</span>
-            </div>
-          )}
-
-          {user.role === "STUDENT" && (
-            <form onSubmit={handleUploadMarksheet} className="space-y-3">
-              <div>
-                <input
-                  type="url"
-                  required
-                  value={marksheetDriveUrl}
-                  onChange={(e) => setMarksheetDriveUrl(e.target.value)}
-                  placeholder="Paste Google Drive link to BS Portal Scorecard PDF (Anyone with link can view)"
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-surface-2 border border-line text-xs text-ink"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2 px-3.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Save BS scorecard Drive link
-              </button>
-            </form>
-          )}
-        </div>
-
-        <div className="bg-white border border-line rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-maroon-700" />
-              <h2 className="font-semibold text-ink">
-                Resumes (up to 3)
-              </h2>
-            </div>
-            <span
-              className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
-                resumes.length >= 3
-                  ? "bg-warning-bg text-warning border-[#f1d9a8]"
-                  : "bg-surface-2 text-ink-2 border-line"
-              }`}
-            >
-              {resumes.length} / 3 Active
-            </span>
-          </div>
-
-          <div className="space-y-2.5 mb-5">
-            {resumes.map((res: ResumeItem) => (
-              <div
-                key={res.id}
-                className="p-3.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-ink truncate">
-                      {res.title}
-                    </p>
-                    {res.isPrimary && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 shrink-0">
-                        PRIMARY
-                      </span>
+              <div className="card-body stack">
+                {marksheet && (
+                  <div className="row p-3 border border-line rounded-lg">
+                    <FileCheck2 className="text-success" />
+                    <div className="grow min-w-0">
+                      <div className="strong text-[13px] truncate">{marksheet.fileName}</div>
+                      <div className="text-[11.5px] muted">
+                        CGPA {marksheet.cgpa} · added {marksheet.uploadedAt}
+                      </div>
+                    </div>
+                    {marksheet.driveUrl && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() =>
+                          setDriveDocPreview({
+                            title: marksheet.fileName,
+                            subtitle: `Grade card · CGPA ${marksheet.cgpa}`,
+                            url: marksheet.driveUrl,
+                          })
+                        }
+                      >
+                        <Eye />
+                        View
+                      </button>
                     )}
                   </div>
-                  <p className="text-xs text-muted mt-0.5">
-                    {res.targetRole} • {res.updatedAt}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {res.driveUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDriveDocPreview({
-                          title: res.title,
-                          subtitle: `Target Role: ${res.targetRole}`,
-                          url: res.driveUrl,
-                        })
-                      }
-                      className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-xs font-semibold"
-                    >
-                      Inline preview
+                )}
+                {marksheetAlert && (
+                  <div className="alert alert-warning">
+                    <AlertTriangle />
+                    <span>{marksheetAlert}</span>
+                  </div>
+                )}
+                {isStudent && (
+                  <form onSubmit={handleUploadMarksheet} className="row">
+                    <input
+                      className="input grow"
+                      type="url"
+                      required
+                      aria-label="Grade card Drive link"
+                      value={marksheetDriveUrl}
+                      onChange={(e) => setMarksheetDriveUrl(e.target.value)}
+                      placeholder="https://drive.google.com/file/d/..."
+                    />
+                    <button type="submit" className="btn btn-secondary">
+                      {marksheet ? "Replace" : "Save link"}
                     </button>
-                  )}
-                  {user.role === "STUDENT" && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteResume(res.id, res.title)}
-                      className="p-1.5 rounded-lg text-faint hover:text-danger hover:bg-danger-bg transition"
-                      title="Archive Resume"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
+                  </form>
+                )}
               </div>
-            ))}
-          </div>
+            </section>
+          </>
+        )}
 
-          {vaultAlert && (
-            <div className="mb-4 p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning text-xs flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{vaultAlert}</span>
-            </div>
-          )}
-
-          {user.role === "STUDENT" && (
-            <form onSubmit={handleAddResume} className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={newTarget}
-                  onChange={(e) => setNewTarget(e.target.value)}
-                  placeholder="Target Role (e.g., Data Scientist, SDE)"
-                  className="px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
-                />
-                <input
-                  type="text"
-                  value={newResumeTitle}
-                  onChange={(e) => setNewResumeTitle(e.target.value)}
-                  placeholder="Resume Label (optional, e.g., DS_Resume.pdf)"
-                  className="px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
-                />
+        {tab === "RESUMES" && (
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2>Your resumes</h2>
+                <p>Keep up to three and pick one each time you apply.</p>
               </div>
-
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  required
-                  value={newResumeDriveUrl}
-                  onChange={(e) => setNewResumeDriveUrl(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
-                  className="flex-1 px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Drive resume
+              {isStudent && resumes.length < 3 && !showResumeForm && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowResumeForm(true)}>
+                  <Plus />
+                  Add resume
                 </button>
+              )}
+            </div>
+            {resumes.length === 0 && !showResumeForm ? (
+              <div className="empty">
+                <FileText />
+                <h3>No resumes yet</h3>
+                <p className="text-[12.5px]">You need at least one to apply to a drive.</p>
+              </div>
+            ) : (
+              <ul className="list">
+                {resumes.map((res: ResumeItem) => (
+                  <li key={res.id} className="list-row">
+                    <div className="icon-tile">
+                      <FileText />
+                    </div>
+                    <div className="grow">
+                      <div className="list-title">{res.title}</div>
+                      <div className="list-sub">
+                        {res.targetRole} · updated {res.updatedAt}
+                      </div>
+                    </div>
+                    {res.isPrimary && <span className="badge badge-gold plain">Default</span>}
+                    {res.driveUrl && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-label={`View ${res.title}`}
+                        onClick={() =>
+                          setDriveDocPreview({
+                            title: res.title,
+                            subtitle: res.targetRole,
+                            url: res.driveUrl,
+                          })
+                        }
+                      >
+                        <Eye />
+                      </button>
+                    )}
+                    {isStudent && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-label={`Remove ${res.title}`}
+                        title="Remove"
+                        onClick={() => handleDeleteResume(res.id, res.title)}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {vaultAlert && (
+              <div className="card-body pt-0">
+                <div className="alert alert-warning">
+                  <AlertTriangle />
+                  <span>{vaultAlert}</span>
+                </div>
+              </div>
+            )}
+            {isStudent && showResumeForm && (
+              <form
+                onSubmit={(e) => {
+                  handleAddResume(e);
+                  setShowResumeForm(false);
+                }}
+                className="card-body stack border-t border-line"
+              >
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="rs-role">Role it's written for</label>
+                    <input
+                      id="rs-role"
+                      className="input"
+                      value={newTarget}
+                      onChange={(e) => setNewTarget(e.target.value)}
+                      placeholder="Data scientist"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="rs-title">Name (optional)</label>
+                    <input
+                      id="rs-title"
+                      className="input"
+                      value={newResumeTitle}
+                      onChange={(e) => setNewResumeTitle(e.target.value)}
+                      placeholder="Data science resume"
+                    />
+                  </div>
+                  <div className="field full">
+                    <label htmlFor="rs-url">Google Drive link</label>
+                    <input
+                      id="rs-url"
+                      className="input"
+                      type="url"
+                      required
+                      value={newResumeDriveUrl}
+                      onChange={(e) => setNewResumeDriveUrl(e.target.value)}
+                      placeholder="https://drive.google.com/file/d/..."
+                    />
+                    <span className="hint">Share the PDF so anyone with the link can view it.</span>
+                  </div>
+                </div>
+                <div className="row justify-end">
+                  <button type="button" className="btn btn-secondary" onClick={() => setShowResumeForm(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary">Add resume</button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
+
+        {tab === "PERSONAL" && (
+          <section className="card">
+            <div className="card-head">
+              <h2>Personal details</h2>
+            </div>
+            <form onSubmit={handleSaveRegistration} className="card-body stack">
+              {regAlertBox}
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="pf-name">Full name</label>
+                  <input id="pf-name" className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-email">Institute email</label>
+                  <input id="pf-email" className="input" value={user.email} readOnly disabled />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-personal">Personal email</label>
+                  <input
+                    id="pf-personal"
+                    className="input"
+                    type="email"
+                    value={personalEmail}
+                    onChange={(e) => setPersonalEmail(e.target.value)}
+                    placeholder="name@gmail.com"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-mobile">Mobile number</label>
+                  <input
+                    id="pf-mobile"
+                    className="input"
+                    type="tel"
+                    value={mobileNumber}
+                    onChange={(e) => setMobileNumber(e.target.value)}
+                    placeholder="+91 98765 43210"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-gender">Gender</label>
+                  <select id="pf-gender" className="select" value={gender} onChange={(e) => setGender(e.target.value)}>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-state">State</label>
+                  <select id="pf-state" className="select" value={stateName} onChange={(e) => setStateName(e.target.value)}>
+                    {INDIAN_STATES.map((st: string) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-category">Category</label>
+                  <select
+                    id="pf-category"
+                    className="select"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as CategoryOption)}
+                  >
+                    <option value="GENERAL">General</option>
+                    <option value="GENERAL_EWS">General-EWS</option>
+                    <option value="OBC">OBC</option>
+                    <option value="OBC_NCL">OBC-NCL</option>
+                    <option value="SC_ST">SC/ST</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <span className="label">Working professional</span>
+                  <div className="segmented self-start">
+                    <button type="button" className={isWorkingProf ? "on" : ""} onClick={() => setIsWorkingProf(true)}>
+                      Yes
+                    </button>
+                    <button type="button" className={!isWorkingProf ? "on" : ""} onClick={() => setIsWorkingProf(false)}>
+                      No
+                    </button>
+                  </div>
+                </div>
+                {isWorkingProf && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="pf-company">Current company</label>
+                      <input
+                        id="pf-company"
+                        className="input"
+                        value={presentCompany}
+                        onChange={(e) => setPresentCompany(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="pf-location">Work location</label>
+                      <input
+                        id="pf-location"
+                        className="input"
+                        value={workLocation}
+                        onChange={(e) => setWorkLocation(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="pf-years">Years of experience</label>
+                      <input
+                        id="pf-years"
+                        className="input num"
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="40"
+                        value={yearsExp}
+                        onChange={(e) => setYearsExp(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="pf-ctc">Current CTC (LPA)</label>
+                      <input
+                        id="pf-ctc"
+                        className="input num"
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="500"
+                        value={currentCtc}
+                        onChange={(e) => setCurrentCtc(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="pf-workdomain">Work domain</label>
+                      <select
+                        id="pf-workdomain"
+                        className="select"
+                        value={workDomain}
+                        onChange={(e) => setWorkDomain(e.target.value as WorkDomainOption)}
+                      >
+                        <option value="DATA_SCIENCE">Data science</option>
+                        <option value="SOFTWARE_DEVELOPMENT">Software development</option>
+                        <option value="OTHERS">Other</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="row justify-end">
+                <button type="submit" className="btn btn-primary">Save</button>
               </div>
             </form>
-          )}
-        </div>
+          </section>
+        )}
+
+        {tab === "LINKS" && (
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2>Links</h2>
+                <p>Usernames only. Recruiters see them on your profile.</p>
+              </div>
+            </div>
+            <form onSubmit={handleSaveHandles} className="card-body stack">
+              {handlesSavedBanner && (
+                <div className="alert alert-success" role="status">
+                  <CheckCircle2 />
+                  <span>{handlesSavedBanner}</span>
+                </div>
+              )}
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="pf-linkedin">LinkedIn</label>
+                  <input
+                    id="pf-linkedin"
+                    className="input"
+                    value={linkedinId}
+                    onChange={(e) => {
+                      setLinkedinId(e.target.value);
+                      setHandlesSavedBanner(null);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-github">GitHub</label>
+                  <input
+                    id="pf-github"
+                    className="input"
+                    value={githubUsername}
+                    onChange={(e) => {
+                      setGithubUsername(e.target.value);
+                      setHandlesSavedBanner(null);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pf-kaggle">Kaggle</label>
+                  <input
+                    id="pf-kaggle"
+                    className="input"
+                    value={kaggleUsername}
+                    onChange={(e) => {
+                      setKaggleUsername(e.target.value);
+                      setHandlesSavedBanner(null);
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="row justify-end">
+                <button type="submit" className="btn btn-primary">Save</button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {tab === "PROJECTS" && isStudent && <StudentDossierRecords />}
       </div>
-      {user.role === "STUDENT" && <StudentDossierRecords />}
     </div>
   );
 }

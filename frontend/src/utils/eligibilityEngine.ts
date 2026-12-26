@@ -18,10 +18,32 @@ export interface EligibilityContext {
   tracks: TrainingTrack[];
 }
 
+export interface EligibilityCheck {
+  label: string;
+  ok: boolean;
+  /** The student's own value, shown next to the requirement. */
+  yours?: string;
+}
+
 export interface EligibilityResult {
   eligible: boolean;
+  /** Plain-language reasons, each tagged with the business rule it enforces. */
   reasons: string[];
+  /** One line per requirement, for checklists in the UI. */
+  checks: EligibilityCheck[];
 }
+
+const LEVEL_LABELS: Record<ProgramLevelOption, string> = {
+  FOUNDATION: "Foundation",
+  DIPLOMA: "Diploma",
+  BSC: "BSc",
+  BS: "BS",
+};
+
+const DOMAIN_LABELS: Record<string, string> = {
+  DATA_SCIENCE: "data science",
+  SOFTWARE_DEVELOPMENT: "software development",
+};
 
 /**
  * Pure BRULE-21 through BRULE-25 eligibility evaluator for IITM BS Placement & Internship drives.
@@ -31,38 +53,67 @@ export function evaluateDriveEligibility(
   ctx: EligibilityContext,
 ): EligibilityResult {
   const reasons: string[] = [];
+  const checks: EligibilityCheck[] = [];
   const examinerReady = Boolean(
     ctx.latestEvaluation && ctx.latestEvaluation.isPlacementReady,
   );
   const earnedSkillNames = new Set(ctx.studentBadges.map((b) => b.skillName));
+  const domainLabel = DOMAIN_LABELS[job.domain] ?? job.domain.toLowerCase();
+  const trackLabel = job.roleType === "FULL_TIME" ? "full-time" : "internship";
 
   if (ctx.isPlaced && job.roleType === "FULL_TIME") {
+    reasons.push("BRULE-21: You already have an accepted full-time offer.");
+    checks.push({ label: "No accepted full-time offer", ok: false });
+  }
+
+  const cgpaOk = ctx.cgpa >= job.minCgpa;
+  if (!cgpaOk) {
     reasons.push(
-      "BRULE-21: Student already holds an accepted full-time placement offer.",
+      `BRULE-23: Needs a CGPA of ${job.minCgpa.toFixed(2)} or above (yours is ${ctx.cgpa.toFixed(2)}).`,
     );
   }
-  if (ctx.cgpa < job.minCgpa) {
+  checks.push({
+    label: `CGPA ${job.minCgpa.toFixed(2)} or above`,
+    ok: cgpaOk,
+    yours: ctx.cgpa.toFixed(2),
+  });
+
+  const backlogsOk = ctx.activeBacklogs <= job.maxBacklogs;
+  if (!backlogsOk) {
     reasons.push(
-      `BRULE-23: Minimum CGPA ${job.minCgpa.toFixed(2)} required (yours: ${ctx.cgpa.toFixed(2)}).`,
+      `BRULE-23: Allows at most ${job.maxBacklogs} active backlogs (you have ${ctx.activeBacklogs}).`,
     );
   }
-  if (ctx.activeBacklogs > job.maxBacklogs) {
+  checks.push({
+    label:
+      job.maxBacklogs === 0
+        ? "No active backlogs"
+        : `At most ${job.maxBacklogs} active backlogs`,
+    ok: backlogsOk,
+    yours: String(ctx.activeBacklogs),
+  });
+
+  const levelOk = job.allowedLevels.includes(ctx.programLevel);
+  const levelList = job.allowedLevels.map((l) => LEVEL_LABELS[l] ?? l).join(", ");
+  if (!levelOk) {
     reasons.push(
-      `BRULE-23: Max ${job.maxBacklogs} active backlogs allowed (yours: ${ctx.activeBacklogs}).`,
+      `BRULE-24: Open to ${levelList} students (you are at ${LEVEL_LABELS[ctx.programLevel] ?? ctx.programLevel} level).`,
     );
   }
-  if (!job.allowedLevels.includes(ctx.programLevel)) {
-    reasons.push(
-      `BRULE-24: Requires level ${job.allowedLevels.join("/")} (yours: ${ctx.programLevel}).`,
-    );
-  }
+  checks.push({
+    label: `${levelList} level`,
+    ok: levelOk,
+    yours: LEVEL_LABELS[ctx.programLevel] ?? ctx.programLevel,
+  });
+
   if (
     ctx.studentApplyingTrack === "INTERNSHIP" &&
     job.roleType === "FULL_TIME"
   ) {
     reasons.push(
-      "Registered track is INTERNSHIP; full-time applications are not permitted.",
+      "You registered for internships, so full-time applications are not permitted.",
     );
+    checks.push({ label: "Registered for full-time roles", ok: false });
   }
 
   const trackDomainObj = ctx.tracks.find(
@@ -76,23 +127,35 @@ export function evaluateDriveEligibility(
 
   if (!passedTrackQuiz) {
     reasons.push(
-      `BRULE-25: Mandatory proctored 15-question ${job.domain.replace("_", " ")} (${job.roleType}) quiz (>= 75%) not yet passed.`,
+      `BRULE-25: Pass the ${domainLabel} ${trackLabel} quiz with 75% or more.`,
     );
   }
+  checks.push({
+    label: `Passed the ${domainLabel} ${trackLabel} quiz`,
+    ok: passedTrackQuiz,
+  });
+
   if (!examinerReady) {
     reasons.push(
-      "BRULE-25: Requires 'Placement Ready' declaration by the Examiner after your 1-on-1 interview.",
+      "BRULE-25: An examiner has to mark you placement ready after your viva.",
     );
   }
+  checks.push({ label: "Marked placement ready after the viva", ok: examinerReady });
 
   const missingBadges = job.requiredSkillTags.filter(
     (tag: string) => !earnedSkillNames.has(tag),
   );
   if (missingBadges.length > 0) {
     reasons.push(
-      `BRULE-25: Missing verified quiz badge: ${missingBadges.join(", ")}.`,
+      `BRULE-25: Needs the ${missingBadges.join(", ")} badge${missingBadges.length > 1 ? "s" : ""}.`,
     );
   }
+  if (job.requiredSkillTags.length > 0) {
+    checks.push({
+      label: `Badge: ${job.requiredSkillTags.join(", ")}`,
+      ok: missingBadges.length === 0,
+    });
+  }
 
-  return { eligible: reasons.length === 0, reasons };
+  return { eligible: reasons.length === 0, reasons, checks };
 }
