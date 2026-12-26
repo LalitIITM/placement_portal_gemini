@@ -6254,87 +6254,6 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  const handleAttemptTrainingStage = (stageId: string) => {
-    setActivityAlert(null);
-    setTrainingStages((prev) =>
-      prev.map((st) => {
-        if (st.id !== stageId) return st;
-        if (st.attemptsUsed >= st.maxAttempts) return st;
-        const nextAttempt = st.attemptsUsed + 1;
-        if (st.evaluationType === "MARKS") {
-          const improvedScore = Math.min(
-            st.maxMarks,
-            Math.max(st.minRequired + 1, st.obtainedMarks + 2),
-          );
-          return {
-            ...st,
-            attemptsUsed: nextAttempt,
-            obtainedMarks: improvedScore,
-            statusText:
-              improvedScore >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
-          };
-        }
-        return {
-          ...st,
-          attemptsUsed: nextAttempt,
-          statusText: "Hire",
-        };
-      }),
-    );
-  };
-
-  const handleSimulateOneOnOneSignoff = () => {
-    const progress = computeTrainingAndActivityProgress();
-    if (!progress.eligibleForOneOnOne) {
-      setActivityAlert(
-        `1-on-1 Session Blocked: Requires Level 1 (80%), Level 2 (60%), Level 3 Test + AI Mock Hire, and minimum ${progress.requiredTotalPoints} Activity Points (${progress.earnedPointsForTrack}/${progress.requiredTotalPoints} earned).`,
-      );
-      return;
-    }
-    setTrainingStages((prev) =>
-      prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s)),
-    );
-    const targetRoll =
-      normalizeStudentRoll(resolveActiveStudentRoll() || user?.email) ||
-      "22F3001234";
-    setEvaluations((prev) => {
-      const idx = prev.findIndex(
-        (e) => normalizeStudentRoll(e.studentRoll) === targetRoll,
-      );
-      if (idx >= 0) {
-        return prev.map((e, i) =>
-          i === idx ? { ...e, isPlacementReady: true } : e,
-        );
-      }
-      return [
-        {
-          id: `EVAL-${Date.now()}`,
-          studentRoll: targetRoll,
-          examinerEmail: user?.email || "examiner@iitm.ac.in",
-          skillsets: ["Core Domain", "Problem Solving"],
-          programmingRating: 4,
-          dataScienceRating: 4,
-          communicationRating: 4,
-          isPlacementReady: true,
-          performingExceptionallyGood: false,
-          remedialTasks: [],
-          notes: "Cleared 1-on-1 Examiner Readiness Viva.",
-          evaluatedAt: new Date().toLocaleTimeString("en-IN", {
-            hour12: false,
-          }),
-        },
-        ...prev,
-      ];
-    });
-    appendAudit(
-      "examiner@iitm.ac.in",
-      "EXAMINER",
-      "ONE_ON_ONE_READINESS_APPROVED",
-      `1-on-1 Session Readiness = Yes (${progress.earnedPointsForTrack} Activity Pts)`,
-      "SUCCESS",
-    );
-  };
-
   const getActiveStudentBadges = (): SkillBadgeItem[] => {
     const activeRoll = normalizeStudentRoll(
       resolveActiveStudentRoll() || user?.email,
@@ -7476,7 +7395,6 @@ export default function App() {
                 handleDeleteQuestionFromBank,
                 handleDownloadQuestionBankCsv,
                 handleAddSingleSlot,
-                handleAttemptTrainingStage,
                 handleBatchTrainingCsvUpload,
                 handleCoordinatorReviewActivity,
                 handleCoordinatorUpdateStageScore,
@@ -7493,7 +7411,6 @@ export default function App() {
                 handleQuestionBankFileUpload,
                 handleQuestionBankSheetUrlImport,
                 handleSaveExaminerEvaluation,
-                handleSimulateOneOnOneSignoff,
                 handleSpreadsheetSlotFileUpload,
                 handleStartRandomQuiz,
                 handleSubmitQuiz,

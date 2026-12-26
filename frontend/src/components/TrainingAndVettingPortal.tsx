@@ -139,7 +139,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     handleDeleteQuestionFromBank,
     handleDownloadQuestionBankCsv,
     handleAddSingleSlot,
-    handleAttemptTrainingStage,
     handleBatchTrainingCsvUpload,
     handleCoordinatorReviewActivity,
     handleCoordinatorUpdateStageScore,
@@ -153,7 +152,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     handleQuestionBankFileUpload,
     handleQuestionBankSheetUrlImport,
     handleSaveExaminerEvaluation,
-    handleSimulateOneOnOneSignoff,
     handleSpreadsheetSlotFileUpload,
     handleStartRandomQuiz,
     handleSubmitQuiz,
@@ -2338,7 +2336,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               <p>
                                 {state === "locked"
                                   ? `Opens when you pass Level ${lvl - 1}.`
-                                  : `${meta.cutoff}. Two tries per stage.`}
+                                  : `${meta.cutoff}. Two tries per stage. The placement team records your marks.`}
                               </p>
                             </div>
                             <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-info" : "badge"}>
@@ -2380,7 +2378,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     prog.oneOnOneCleared ? (
                                       <span className="badge badge-success">Passed</span>
                                     ) : prog.eligibleForOneOnOne ? (
-                                      <button type="button" className="btn btn-primary btn-sm" onClick={handleSimulateOneOnOneSignoff}>
+                                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setStudentTab("VIVA")}>
                                         Book viva
                                       </button>
                                     ) : (
@@ -2391,9 +2389,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   ) : state === "locked" ? (
                                     <span className="badge">Locked</span>
                                   ) : triesLeft > 0 ? (
-                                    <button type="button" className="btn btn-primary btn-sm" onClick={() => handleAttemptTrainingStage(st.id)}>
-                                      {st.attemptsUsed === 0 ? "Start" : "Try again"}
-                                    </button>
+                                    <span className={st.attemptsUsed === 0 ? "badge" : "badge badge-warning"}>
+                                      {st.attemptsUsed === 0 ? "Not started" : "Try again"}
+                                    </span>
                                   ) : (
                                     <span className="badge badge-danger">No tries left</span>
                                   )}
