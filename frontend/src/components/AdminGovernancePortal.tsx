@@ -189,6 +189,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     },
   );
 
+  const adminSection: string = ctx.adminSection || "DASHBOARD";
+  const show = (section: string) => adminSection === section;
+
   return (
     <div className="space-y-6">
       {adminCommandAlert && (
@@ -211,6 +214,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       )}
 
       {/* 1. Executive Telemetry Overview */}
+      {show("DASHBOARD") && (
       <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -228,14 +232,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               onClick={() => setActiveTab("TRAINING")}
               className="px-3 py-1.5 rounded-xl bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold transition"
             >
-              Open Examiner &amp; Coordinator Desk →
+              Open examiner and coordinator desk
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("RECRUITMENT")}
               className="px-3 py-1.5 rounded-xl bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold transition"
             >
-              Manage Drives &amp; Shortlists →
+              Manage drives and shortlists
             </button>
           </div>
         </div>
@@ -372,8 +376,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </div>
         </div>
       </div>
+      )}
 
       {/* 2. Create New Stakeholder Account (Admin CRUD - Create) */}
+      {show("ACCOUNTS") && (
       <div className="bg-white border border-line rounded-2xl p-6">
         <h3 className="text-sm font-bold text-ink mb-3 flex items-center gap-2">
           <Plus className="w-4 h-4 text-maroon-700" />
@@ -448,8 +454,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </button>
         </form>
       </div>
+      )}
 
       {/* 3. Master Stakeholder Directory & Approval Gate (Read, Update, Approve/Reject, Delete) */}
+      {show("ACCOUNTS") && (
       <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -839,8 +847,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </table>
         </div>
       </div>
+      )}
 
       {/* 4. Master Job Drives Oversight & CRUD */}
+      {show("DRIVES") && (
       <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -854,10 +864,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </div>
           <button
             type="button"
-            onClick={() => setActiveTab("RECRUITMENT")}
-            className="px-3 py-1.5 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold transition"
+            onClick={() =>
+              document
+                .getElementById("post-drive")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+            className="btn btn-primary btn-sm"
           >
-            + Publish New Drive
+            Post a new drive
           </button>
         </div>
 
@@ -866,8 +880,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <thead>
               <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2 pr-3">Code</th>
-                <th className="py-2 pr-3">Company &amp; role</th>
-                <th className="py-2 pr-3">Domain &amp; track</th>
+                <th className="py-2 pr-3">Company and role</th>
+                <th className="py-2 pr-3">Domain and track</th>
                 <th className="py-2 pr-3">Compensation</th>
                 <th className="py-2 pr-3">Min CGPA</th>
                 <th className="py-2 text-right">Drive CRUD</th>
@@ -1044,8 +1058,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </table>
         </div>
       </div>
+      )}
 
       {/* 5. Immutable Governance & Audit Ledger */}
+      {show("AUDIT") && (
       <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1067,8 +1083,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <thead>
               <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2 pr-3">ID / time</th>
-                <th className="py-2 pr-3">Actor &amp; role</th>
-                <th className="py-2 pr-3">Action &amp; details</th>
+                <th className="py-2 pr-3">Actor and role</th>
+                <th className="py-2 pr-3">Action and details</th>
                 <th className="py-2 text-right">Status</th>
               </tr>
             </thead>
@@ -1114,6 +1130,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </table>
         </div>
       </div>
+      )}
 
       {/* Student Complete Dossier Modal (Scorecard, Profile, Skills & Resumes) */}
       {studentDossierModal && (
@@ -1197,7 +1214,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-line">
                           <div className="text-[10px] text-muted">
-                            Department / Qualification &amp; Track
+                            Department / qualification and track
                           </div>
                           <div className="text-xs font-semibold text-ink mt-0.5">
                             {r.orgOrDept || "—"}
@@ -1248,7 +1265,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Company Type &amp; Size:
+                                  Company type and size:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.companyType} • {rec.companySize}
@@ -1288,7 +1305,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Work Mode &amp; Hiring Mode:
+                                  Work mode and hiring mode:
                                 </span>{" "}
                                 <span className="text-info font-semibold">
                                   {rec.workMode} • {rec.hiringMode}
@@ -1722,7 +1739,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-line">
                           <div className="text-[10px] text-muted">
-                            Program &amp; Level
+                            Program and level
                           </div>
                           <div className="text-xs font-semibold text-maroon-700 mt-0.5">
                             {d.program} • {d.current_level}
@@ -2253,6 +2270,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       )}
 
       {/* Consolidated Student Training & Readiness Matrix (L1-L3 + IIC Points + Badges + Viva) */}
+      {show("DASHBOARD") && (
       <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -2288,7 +2306,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted border-b border-line">
                   <tr>
-                    <th className="py-2.5 px-3">Student &amp; roll</th>
+                    <th className="py-2.5 px-3">Student and roll</th>
                     <th className="py-2.5 px-3">Level 1 (80% cutoff)</th>
                     <th className="py-2.5 px-3">Level 2 (60% cutoff)</th>
                     <th className="py-2.5 px-3">Level 3 (test / AI mock)</th>
@@ -2452,6 +2470,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           );
         })()}
       </div>
+      )}
     </div>
   );
 }

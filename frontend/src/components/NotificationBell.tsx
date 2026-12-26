@@ -160,7 +160,7 @@ export default function NotificationBell({ role }: { role: Role }) {
                 return (
                   <li
                     key={item.id}
-                    className={`list-item items-start${item.is_read ? "" : " bg-maroon-50/60"}`}
+                    className={`list-row items-start${item.is_read ? "" : " bg-maroon-50/60"}`}
                   >
                     <div className="grow">
                       <div className="row-between items-start">

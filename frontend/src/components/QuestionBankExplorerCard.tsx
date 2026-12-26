@@ -24,6 +24,8 @@ interface QuestionBankExplorerCardProps {
   title?: string;
   subtitle?: string;
   showCreateButton?: boolean;
+  /** Hide add, edit and delete controls (examiners can browse but not change questions). */
+  readOnly?: boolean;
 }
 
 const POOL_TABS: Array<{
@@ -48,6 +50,7 @@ export default function QuestionBankExplorerCard({
   title = "Complete Question Bank Explorer & CRUD Manager",
   subtitle = "Inspect, search, edit, add, delete, and export questions across all 4 assessment banks.",
   showCreateButton = true,
+  readOnly = false,
 }: QuestionBankExplorerCardProps) {
   const [selectedPoolKey, setSelectedPoolKey] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -134,7 +137,7 @@ export default function QuestionBankExplorerCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {showCreateButton && onAddQuestion && (
+          {!readOnly && showCreateButton && onAddQuestion && (
             <button
               type="button"
               onClick={() => setIsCreating((v) => !v)}
@@ -379,6 +382,7 @@ export default function QuestionBankExplorerCard({
                         <span className="font-mono text-[10px] text-faint">{q.id}</span>
                       </div>
 
+                      {!readOnly && (
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
@@ -397,6 +401,7 @@ export default function QuestionBankExplorerCard({
                           <Trash2 className="w-3 h-3" /> Delete
                         </button>
                       </div>
+                      )}
                     </div>
 
                     <div className="font-medium text-ink leading-relaxed">{q.prompt}</div>

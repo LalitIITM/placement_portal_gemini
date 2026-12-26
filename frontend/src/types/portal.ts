@@ -139,7 +139,12 @@ export type ActiveTab =
   | "NOTIFICATIONS"
   | "RECRUITER_COMPANY"
   | "RECRUITER_DRIVES"
-  | "HELPDESK";
+  | "HELPDESK"
+  | "ACCOUNTS"
+  | "AUDIT"
+  | "OVERVIEW"
+  | "APPLICATIONS"
+  | "CANDIDATES";
 
 export type CategoryOption =
   | "GENERAL"

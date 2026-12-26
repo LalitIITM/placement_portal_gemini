@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   Award,
-  BadgeCheck,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -74,6 +73,8 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
   } = ctx;
 
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const step1Ref = useRef<HTMLDivElement | null>(null);
+  const [regStep, setRegStep] = useState<1 | 2>(1);
 
   const [studentFieldErrors, setStudentFieldErrors] = useState<
     Record<string, string>
@@ -149,6 +150,38 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
       ...previous,
       [field]: validateStudentField(field, value),
     }));
+  };
+
+  const validateStudentStepOne = (): boolean => {
+    const fields: Array<[string, string | number]> = [
+      ["fullName", studentDraft.fullName],
+      ["rollNumber", studentDraft.rollNumber],
+      ["personalEmail", studentDraft.personalEmail],
+      ["mobileNumber", studentDraft.mobileNumber],
+    ];
+    if (studentDraft.isWorkingProf) {
+      fields.push(
+        ["yearsExp", studentDraft.yearsExp],
+        ["presentCompany", studentDraft.presentCompany],
+        ["workLocation", studentDraft.workLocation],
+        ["currentCtc", studentDraft.currentCtc],
+      );
+    }
+    const errors: Record<string, string> = {};
+    fields.forEach(([field, value]) => {
+      const error = validateStudentField(field, value);
+      if (error) errors[field] = error;
+    });
+    setStudentFieldErrors((prev) => ({ ...prev, ...errors }));
+    if (Object.keys(errors).length > 0) return false;
+    const invalid = step1Ref.current?.querySelector<HTMLInputElement>(
+      "input:invalid, select:invalid",
+    );
+    if (invalid) {
+      invalid.reportValidity();
+      return false;
+    }
+    return true;
   };
 
   const validateStudentForm = (): boolean => {
@@ -242,46 +275,53 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
   if (onboardingStep === "STUDENT_FORM") {
     return (
-      <div className="min-h-screen bg-surface-2 text-ink flex items-center justify-center p-6">
-        <div className="w-full max-w-3xl bg-white border border-line rounded-2xl p-8 shadow-lg space-y-6">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold mb-2">
-              <GraduationCap className="w-4 h-4" />
-              {googleCredential
-                ? "Google Verified • Student Profile Completion"
-                : "Step 1 of 2 • Student Registration & Eligibility Verification"}
+      <div className="min-h-screen bg-canvas flex items-start justify-center px-6 py-10">
+        <div className="card w-full max-w-3xl p-8 space-y-6">
+          <div className="row-between">
+            <div className="brand p-0 border-0 text-ink">
+              <span className="brand-mark">IITM</span>
+              <span>
+                <span className="brand-name text-ink">Placement Portal</span>
+                <br />
+                <span className="brand-sub text-muted">BS Degree Programme, IIT Madras</span>
+              </span>
             </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setRegStep(1);
+                if (googleCredential) {
+                  handleCancelGoogleProfile();
+                  return;
+                }
+                resetStudentDraft();
+                setOnboardingStep("AUTH");
+                setAuthMode("SIGN_IN");
+                setAuthError(null);
+                setEligibilityVerdict(null);
+              }}
+            >
+              Back to sign in
+            </button>
+          </div>
 
-            <h1 className="text-xl font-bold text-ink">
+          <RegistrationSteps current={regStep} />
+
+          <div>
+            <h1>
               {googleCredential
                 ? "Complete your profile"
-                : "Student registration"}
+                : regStep === 1
+                  ? "Create your account"
+                  : "Academic details"}
             </h1>
-
-            <p className="text-xs text-muted mt-0.5">
-              {googleCredential
-                ? "Complete all mandatory details. Your profile will be submitted to Placement Admin for review and approval."
-                : "All fields marked with * are mandatory. Your domain & degree eligibility will be verified upon submission."}
+            <p className="muted mt-1">
+              {regStep === 1
+                ? "Fields marked * are required. Use your IITM student email."
+                : "We use these to check which drives you can apply to. Internships need the diploma for your chosen domain; full-time roles need at least a BSc."}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (googleCredential) {
-                handleCancelGoogleProfile();
-                return;
-              }
-
-              resetStudentDraft();
-              setOnboardingStep("AUTH");
-              setAuthMode("SIGN_IN");
-              setAuthError(null);
-              setEligibilityVerdict(null);
-            }}
-            className="text-xs font-semibold text-maroon-700 hover:text-maroon-700 transition-colors"
-          >
-            ← Back to Sign In
-          </button>
           {authError && (
             <div className="p-3.5 rounded-xl bg-danger-bg border border-[#f2c4bf] text-danger text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -300,7 +340,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 Rule: Internship requires minimum 1 diploma in the exact chosen
                 domain (Diploma in Data Science for Data Science; Diploma in
                 Programming for Software Development). Full-Time placement
-                requires minimum BSc Pass.
+                requires minimum BSc pass.
               </p>
             </div>
           )}
@@ -317,6 +357,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             autoComplete="off"
             className="space-y-4 text-xs"
           >
+            <div ref={step1Ref} className={regStep === 1 ? "space-y-4" : "hidden"}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
@@ -504,6 +545,230 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </div>
             </div>
 
+            {/* Working Professional Mandatory Section */}
+            <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-ink flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4 text-maroon-700" />
+                  Working Professional? <span className="text-danger">*</span>
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudentDraft({ ...studentDraft, isWorkingProf: true })
+                    }
+                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
+                      studentDraft.isWorkingProf
+                        ? "bg-maroon-700 border-maroon-700 text-white"
+                        : "bg-white border-line text-muted"
+                    }`}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudentDraft({ ...studentDraft, isWorkingProf: false })
+                    }
+                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
+                      !studentDraft.isWorkingProf
+                        ? "bg-maroon-700 border-maroon-700 text-white"
+                        : "bg-white border-line text-muted"
+                    }`}
+                  >
+                    No
+                  </button>
+                </div>
+              </div>
+
+              {studentDraft.isWorkingProf && (
+                <div className="space-y-3 pt-2 border-t border-line">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-ink-2 mb-1">
+                        Years of Experience{" "}
+                        <span className="text-danger">*</span>
+                      </label>
+
+                      <input
+                        type="number"
+                        required
+                        step="0.5"
+                        min="0.5"
+                        max="40"
+                        value={studentDraft.yearsExp}
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          setStudentDraft({
+                            ...studentDraft,
+                            yearsExp: value,
+                          });
+
+                          updateStudentFieldError("yearsExp", value);
+                        }}
+                        placeholder="e.g., 2.5"
+                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
+                          studentFieldErrors.yearsExp
+                            ? "border-danger"
+                            : "border-line focus:border-maroon-700"
+                        }`}
+                      />
+
+                      {studentFieldErrors.yearsExp && (
+                        <p
+                          className="mt-1 text-danger text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.yearsExp}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-ink-2 mb-1">
+                        Work Domain <span className="text-danger">*</span>
+                      </label>
+                      <select
+                        required
+                        value={studentDraft.workDomain}
+                        onChange={(e) =>
+                          setStudentDraft({
+                            ...studentDraft,
+                            workDomain: e.target.value as WorkDomainOption,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
+                      >
+                        <option value="DATA_SCIENCE">Data Science</option>
+                        <option value="SOFTWARE_DEVELOPMENT">
+                          Software Development
+                        </option>
+                        <option value="OTHERS">Others</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-ink-2 mb-1">
+                        Present Company <span className="text-danger">*</span>
+                      </label>
+
+                      <input
+                        type="text"
+                        required
+                        value={studentDraft.presentCompany}
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          setStudentDraft({
+                            ...studentDraft,
+                            presentCompany: value,
+                          });
+
+                          updateStudentFieldError("presentCompany", value);
+                        }}
+                        placeholder="e.g., TCS / Fractal / Zoho"
+                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
+                          studentFieldErrors.presentCompany
+                            ? "border-danger"
+                            : "border-line focus:border-maroon-700"
+                        }`}
+                      />
+
+                      {studentFieldErrors.presentCompany && (
+                        <p
+                          className="mt-1 text-danger text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.presentCompany}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-ink-2 mb-1">
+                        Work Location <span className="text-danger">*</span>
+                      </label>
+
+                      <input
+                        type="text"
+                        required
+                        value={studentDraft.workLocation}
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          setStudentDraft({
+                            ...studentDraft,
+                            workLocation: value,
+                          });
+
+                          updateStudentFieldError("workLocation", value);
+                        }}
+                        placeholder="e.g., Bengaluru / Chennai / Remote"
+                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
+                          studentFieldErrors.workLocation
+                            ? "border-danger"
+                            : "border-line focus:border-maroon-700"
+                        }`}
+                      />
+
+                      {studentFieldErrors.workLocation && (
+                        <p
+                          className="mt-1 text-danger text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.workLocation}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-ink-2 mb-1">
+                        Current CTC (LPA){" "}
+                        <span className="text-danger">*</span>
+                      </label>
+
+                      <input
+                        type="number"
+                        required
+                        step="0.1"
+                        min="0"
+                        max="500"
+                        value={studentDraft.currentCtc}
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          setStudentDraft({
+                            ...studentDraft,
+                            currentCtc: value,
+                          });
+
+                          updateStudentFieldError("currentCtc", value);
+                        }}
+                        placeholder="e.g., 12.5"
+                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
+                          studentFieldErrors.currentCtc
+                            ? "border-danger"
+                            : "border-line focus:border-maroon-700"
+                        }`}
+                      />
+
+                      {studentFieldErrors.currentCtc && (
+                        <p
+                          className="mt-1 text-danger text-[11px]"
+                          role="alert"
+                        >
+                          {studentFieldErrors.currentCtc}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            </div>
+
+            <div className={regStep === 2 ? "space-y-4" : "hidden"}>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
@@ -838,240 +1103,44 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* Working Professional Mandatory Section */}
-            <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-ink flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4 text-maroon-700" />
-                  Working Professional? <span className="text-danger">*</span>
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStudentDraft({ ...studentDraft, isWorkingProf: true })
-                    }
-                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
-                      studentDraft.isWorkingProf
-                        ? "bg-maroon-700 border-maroon-700 text-white"
-                        : "bg-white border-line text-muted"
-                    }`}
-                  >
-                    Yes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStudentDraft({ ...studentDraft, isWorkingProf: false })
-                    }
-                    className={`px-3 py-1 rounded-lg font-semibold border transition ${
-                      !studentDraft.isWorkingProf
-                        ? "bg-maroon-700 border-maroon-700 text-white"
-                        : "bg-white border-line text-muted"
-                    }`}
-                  >
-                    No
-                  </button>
-                </div>
-              </div>
-
-              {studentDraft.isWorkingProf && (
-                <div className="space-y-3 pt-2 border-t border-line">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-ink-2 mb-1">
-                        Years of Experience{" "}
-                        <span className="text-danger">*</span>
-                      </label>
-
-                      <input
-                        type="number"
-                        required
-                        step="0.5"
-                        min="0.5"
-                        max="40"
-                        value={studentDraft.yearsExp}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setStudentDraft({
-                            ...studentDraft,
-                            yearsExp: value,
-                          });
-
-                          updateStudentFieldError("yearsExp", value);
-                        }}
-                        placeholder="e.g., 2.5"
-                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
-                          studentFieldErrors.yearsExp
-                            ? "border-danger"
-                            : "border-line focus:border-maroon-700"
-                        }`}
-                      />
-
-                      {studentFieldErrors.yearsExp && (
-                        <p
-                          className="mt-1 text-danger text-[11px]"
-                          role="alert"
-                        >
-                          {studentFieldErrors.yearsExp}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-ink-2 mb-1">
-                        Work Domain <span className="text-danger">*</span>
-                      </label>
-                      <select
-                        required
-                        value={studentDraft.workDomain}
-                        onChange={(e) =>
-                          setStudentDraft({
-                            ...studentDraft,
-                            workDomain: e.target.value as WorkDomainOption,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                      >
-                        <option value="DATA_SCIENCE">Data Science</option>
-                        <option value="SOFTWARE_DEVELOPMENT">
-                          Software Development
-                        </option>
-                        <option value="OTHERS">Others</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-ink-2 mb-1">
-                        Present Company <span className="text-danger">*</span>
-                      </label>
-
-                      <input
-                        type="text"
-                        required
-                        value={studentDraft.presentCompany}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setStudentDraft({
-                            ...studentDraft,
-                            presentCompany: value,
-                          });
-
-                          updateStudentFieldError("presentCompany", value);
-                        }}
-                        placeholder="e.g., TCS / Fractal / Zoho"
-                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
-                          studentFieldErrors.presentCompany
-                            ? "border-danger"
-                            : "border-line focus:border-maroon-700"
-                        }`}
-                      />
-
-                      {studentFieldErrors.presentCompany && (
-                        <p
-                          className="mt-1 text-danger text-[11px]"
-                          role="alert"
-                        >
-                          {studentFieldErrors.presentCompany}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-ink-2 mb-1">
-                        Work Location <span className="text-danger">*</span>
-                      </label>
-
-                      <input
-                        type="text"
-                        required
-                        value={studentDraft.workLocation}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setStudentDraft({
-                            ...studentDraft,
-                            workLocation: value,
-                          });
-
-                          updateStudentFieldError("workLocation", value);
-                        }}
-                        placeholder="e.g., Bengaluru / Chennai / Remote"
-                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
-                          studentFieldErrors.workLocation
-                            ? "border-danger"
-                            : "border-line focus:border-maroon-700"
-                        }`}
-                      />
-
-                      {studentFieldErrors.workLocation && (
-                        <p
-                          className="mt-1 text-danger text-[11px]"
-                          role="alert"
-                        >
-                          {studentFieldErrors.workLocation}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-ink-2 mb-1">
-                        Current CTC (LPA){" "}
-                        <span className="text-danger">*</span>
-                      </label>
-
-                      <input
-                        type="number"
-                        required
-                        step="0.1"
-                        min="0"
-                        max="500"
-                        value={studentDraft.currentCtc}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setStudentDraft({
-                            ...studentDraft,
-                            currentCtc: value,
-                          });
-
-                          updateStudentFieldError("currentCtc", value);
-                        }}
-                        placeholder="e.g., 12.5"
-                        className={`w-full px-3 py-2 rounded-lg bg-white border text-ink focus:outline-none ${
-                          studentFieldErrors.currentCtc
-                            ? "border-danger"
-                            : "border-line focus:border-maroon-700"
-                        }`}
-                      />
-
-                      {studentFieldErrors.currentCtc && (
-                        <p
-                          className="mt-1 text-danger text-[11px]"
-                          role="alert"
-                        >
-                          {studentFieldErrors.currentCtc}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
-            <button
-              type="submit"
-              disabled={googleCredential && googleLoading}
-              className="w-full py-3 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition flex items-center justify-center gap-2"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              {googleCredential
-                ? googleLoading
-                  ? "Submitting Profile..."
-                  : "Submit Student Profile for Admin Approval"
-                : "Verify Eligibility & Proceed to Payment"}
-            </button>
+            <div className="row-between pt-2">
+              {regStep === 2 ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setRegStep(1)}
+                >
+                  Back
+                </button>
+              ) : (
+                <span />
+              )}
+              {regStep === 1 ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => {
+                    if (validateStudentStepOne()) setRegStep(2);
+                  }}
+                >
+                  Continue
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={googleCredential && googleLoading}
+                  className="btn btn-primary btn-lg"
+                >
+                  {googleCredential
+                    ? googleLoading
+                      ? "Submitting..."
+                      : "Send profile for approval"
+                    : "Check eligibility and continue"}
+                </button>
+              )}
+            </div>
           </form>
         </div>
       </div>
@@ -1080,24 +1149,25 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
   if (onboardingStep === "PAYMENT") {
     return (
-      <div className="min-h-screen bg-surface-2 text-ink flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white border border-line rounded-2xl p-8 shadow-lg space-y-6">
-          <div className="flex items-center justify-between border-b border-line pb-4">
+      <div className="min-h-screen bg-canvas flex items-start justify-center px-6 py-10">
+        <div className="card w-full max-w-3xl p-8 space-y-6">
+          <RegistrationSteps current={3} />
+          <div className="row-between">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold mb-2">
-                <BadgeCheck className="w-4 h-4" />
-                Step 2 of 2 • eligibility verified
-              </div>
-              <h1 className="text-xl font-bold text-ink">
-                Registration fee
-              </h1>
+              <h1>Registration fee</h1>
+              <p className="muted mt-1">
+                Pay the fee notified by the placement office. Your registration then goes to the admin for approval.
+              </p>
             </div>
             <button
               type="button"
-              onClick={() => setOnboardingStep("STUDENT_FORM")}
-              className="px-3 py-1.5 rounded-lg bg-surface-2 border border-line text-xs text-ink-2 hover:border-line-strong"
+              onClick={() => {
+                setRegStep(2);
+                setOnboardingStep("STUDENT_FORM");
+              }}
+              className="btn btn-secondary btn-sm"
             >
-              ← Edit Form
+              Edit details
             </button>
           </div>
 
@@ -1194,9 +1264,9 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
         <div className="brand" style={{ padding: 0, border: 0 }}>
           <span className="brand-mark">IITM</span>
           <span>
-            <span className="brand-name">Placement Portal</span>
+            <span className="brand-name">Placement portal</span>
             <br />
-            <span className="brand-sub">BS Degree Programme, IIT Madras</span>
+            <span className="brand-sub">BS degree programme, IIT Madras</span>
           </span>
         </div>
 
@@ -1234,7 +1304,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
         </div>
 
         <p className="text-[12.5px]" style={{ color: "rgba(255,255,255,.6)" }}>
-          Placement Office, IIT Madras BS Degree Programme
+          Placement office, IIT Madras BS degree programme
         </p>
       </aside>
 
@@ -1358,7 +1428,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               <div className="space-y-3 p-3.5 rounded-xl bg-surface-2 border border-maroon-100">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-maroon-700">
-                    Examiner Credentials &amp; Viva Calibration
+                    Examiner credentials and viva calibration
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-100">
                     Level 3 Stage 3 panel
@@ -1498,10 +1568,10 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         Both (Data Science + Software Eng)
                       </option>
                       <option value="DATA_SCIENCE">
-                        Data Science &amp; Machine Learning
+                        Data Science and machine learning
                       </option>
                       <option value="SOFTWARE_DEVELOPMENT">
-                        Software Development &amp; Systems
+                        Software Development and systems
                       </option>
                     </select>
                   </div>
@@ -1658,7 +1728,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               <div className="space-y-3 p-3.5 rounded-xl bg-surface-2 border border-maroon-100">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-maroon-700">
-                    Corporate Organization &amp; Recruiter Verification
+                    Corporate organization and recruiter verification
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
                     Employer onboarding
@@ -1712,10 +1782,10 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       </option>
                       <option value="STARTUP">High-Growth startup</option>
                       <option value="CONSULTING_ANALYTICS">
-                        Consulting &amp; Data Analytics
+                        Consulting and data analytics
                       </option>
                       <option value="RESEARCH_PSU">
-                        R&amp;D Lab / Public Sector
+                        R&amp;D lab / public sector
                       </option>
                     </select>
                   </div>
@@ -1802,7 +1872,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Headquarters City &amp; Country *
+                      Headquarters city and country *
                     </label>
                     <input
                       type="text"
@@ -1888,7 +1958,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                 <div>
                   <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                    About the Company, Products &amp; Engineering Teams *
+                    About the company, products and engineering teams *
                   </label>
                   <textarea
                     rows={2}
@@ -2190,6 +2260,24 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
           </p>
         </div>
       </main>
+    </div>
+  );
+}
+
+function RegistrationSteps({ current }: { current: 1 | 2 | 3 }) {
+  const steps = ["1. Account", "2. Academic details", "3. Registration fee"];
+  return (
+    <div className="wizard" aria-label={`Step ${current} of 3`}>
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const state = n < current ? " done" : n === current ? " now" : "";
+        return (
+          <div key={label} className={`wizard-step${state}`}>
+            <div className="bar" />
+            <span>{label}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -98,10 +98,12 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
     user,
   } = ctx;
 
+  const studentSection: string = ctx.studentSection || "JOBS";
+
   return (
     <div className="space-y-8">
       {/* Live Student Eligibility Context Strip (Student View Only) */}
-      {user.role === "STUDENT" && (
+      {user.role === "STUDENT" && studentSection === "JOBS" && (
         <div className="bg-white border border-line rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <div>
@@ -196,6 +198,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
       {/* Clean Recruiter Workspace Navigation Bar (Prevents Cluttered Stacked Screens) */}
       {user.role === "RECRUITER" &&
+        ctx.recruiterSection !== "CANDIDATES" &&
         (() => {
           const matchedReg = registrations.find(
             (r: RegistrationRequestRecord) =>
@@ -219,52 +222,26 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           const scopedJobsCount = recruiterShowAllDrives
             ? jobs.length
             : myCompanyJobs.length;
-          const scopedJobIds = new Set(
-            (recruiterShowAllDrives ? jobs : myCompanyJobs).map(
-              (j: JobDriveItem) => j.id,
-            ),
-          );
-          const scopedAppsCount = applications.filter(
-            (a: JobApplicationRecord) => scopedJobIds.has(a.jobId),
-          ).length;
-
           return (
-            <div className="bg-white border border-maroon-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setRecruiterWorkspaceView("MY_DRIVES")}
-                  className={`px-3.5 py-2 rounded-xl font-semibold transition ${
-                    recruiterWorkspaceView === "MY_DRIVES"
-                      ? "bg-maroon-700 text-white"
-                      : "bg-surface-2 border border-line text-ink-2 hover:text-ink"
-                  }`}
-                >
-                  My Posted Drives ({scopedJobsCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecruiterWorkspaceView("POST_DRIVE")}
-                  className={`px-3.5 py-2 rounded-xl font-semibold transition ${
-                    recruiterWorkspaceView === "POST_DRIVE"
-                      ? "bg-success text-white"
-                      : "bg-surface-2 border border-line text-success hover:bg-[#efecea]"
-                  }`}
-                >
-                  + Post New Drive
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecruiterWorkspaceView("ATS_PIPELINE")}
-                  className={`px-3.5 py-2 rounded-xl font-semibold transition ${
-                    recruiterWorkspaceView === "ATS_PIPELINE"
-                      ? "bg-info text-white"
-                      : "bg-surface-2 border border-line text-info hover:bg-[#efecea]"
-                  }`}
-                >
-                  Candidates ({scopedAppsCount})
-                </button>
-              </div>
+            <div className="tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={recruiterWorkspaceView === "MY_DRIVES"}
+                onClick={() => setRecruiterWorkspaceView("MY_DRIVES")}
+                className={`tab${recruiterWorkspaceView === "MY_DRIVES" ? " active" : ""}`}
+              >
+                My drives <span className="count">{scopedJobsCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={recruiterWorkspaceView === "POST_DRIVE"}
+                onClick={() => setRecruiterWorkspaceView("POST_DRIVE")}
+                className={`tab${recruiterWorkspaceView === "POST_DRIVE" ? " active" : ""}`}
+              >
+                Post a new drive
+              </button>
             </div>
           );
         })()}
@@ -273,7 +250,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
       {(user.role === "ADMIN" ||
         (user.role === "RECRUITER" &&
           recruiterWorkspaceView === "POST_DRIVE")) && (
-        <div className="bg-white border border-maroon-100 rounded-2xl p-6">
+        <div id="post-drive" className="bg-white border border-maroon-100 rounded-2xl p-6 scroll-mt-20">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-maroon-700" />
@@ -304,7 +281,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 }}
                 className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-[11px] font-semibold text-maroon-700"
               >
-                Auto-Fill My Company &amp; Locations
+                Auto-fill my company and locations
               </button>
             )}
           </div>
@@ -504,7 +481,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   </span>
                   <p className="text-[11px] text-muted">
                     Attach a PDF brochure/JD (max 2.5 MB). Students and admins
-                    can view &amp; download it directly inside Opportunities.
+                    can view and download it directly inside opportunities.
                   </p>
                 </div>
                 <div className="space-y-2 pt-3">
@@ -554,7 +531,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 type="submit"
                 className="w-full py-2.5 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
               >
-                Publish Opportunity &amp; JD
+                Publish opportunity and JD
               </button>
             </div>
           </form>
@@ -563,6 +540,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
       {/* Opportunities Segregated by Internship & Full-Time Employment (FTE) */}
       {(user.role !== "RECRUITER" || recruiterWorkspaceView === "MY_DRIVES") &&
+        !(user.role === "STUDENT" && studentSection !== "JOBS") &&
         (() => {
           const matchedReg =
             user.role === "RECRUITER"
@@ -782,7 +760,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       <span className="text-muted">
                         Drive Status:{" "}
                         <strong className="text-success">
-                          Active &amp; Open to Verified IITM BS Talent
+                          Active and open to verified IITM BS talent
                         </strong>
                       </span>
                       <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
@@ -943,7 +921,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       Internships ({internshipJobs.length})
                     </h3>
                     <span className="text-[11px] text-muted">
-                      6-Month &amp; Summer Industry Internships
+                      6-Month and summer industry internships
                     </span>
                   </div>
                   {internshipJobs.length === 0 ? (
@@ -1119,7 +1097,9 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
       {/* Student "My Applications" Live Tracker OR Recruiter/Admin ATS Pipeline */}
       {user.role === "STUDENT"
-        ? (() => {
+        ? studentSection !== "APPLICATIONS"
+          ? null
+          : (() => {
             const activeStudentRollForApps = normalizeStudentRoll(
               resolveActiveStudentRoll() || user.email,
             );
@@ -1533,8 +1513,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                       </span>
                                     </span>
                                     <span className="inline-block mt-1 px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700 text-[10px] font-semibold">
-                                      View Scorecard, Drive Links &amp; Inline
-                                      Resume ↗
+                                      View scorecard, Drive links and inline
+                                      resume
                                     </span>
                                   </button>
                                 </td>

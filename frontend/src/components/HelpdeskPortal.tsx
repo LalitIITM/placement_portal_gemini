@@ -146,10 +146,10 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                       onChange={(e) => setHdCategory(e.target.value)}
                       className="w-full bg-white border border-line-strong rounded-lg px-3 py-2 text-xs text-ink"
                     >
-                      <option value="PLACEMENT">Placement &amp; drives</option>
+                      <option value="PLACEMENT">Placement and drives</option>
                       <option value="OFFER_VERIFICATION">Offer letter verification</option>
-                      <option value="TRAINING">Training &amp; activity points</option>
-                      <option value="EVALUATION">One-on-one viva &amp; evaluation</option>
+                      <option value="TRAINING">Training and activity points</option>
+                      <option value="EVALUATION">One-on-one viva and evaluation</option>
                       <option value="TECHNICAL">Portal technical issue</option>
                     </select>
                   </div>

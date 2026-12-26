@@ -93,7 +93,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               onClick={() => setActiveTab("RECRUITER_DRIVES")}
               className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-xs font-semibold text-white"
             >
-              Manage Job Drives &amp; Shortlists →
+              Manage job drives and shortlists
             </button>
           </div>
         </div>
@@ -119,7 +119,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                 <span className="text-[11px] text-muted block">
-                  Work Mode &amp; Company Size
+                  Work mode and company size
                 </span>
                 <span className="font-semibold text-ink mt-0.5 block">
                   {companyInfo.workMode} • {companyInfo.companySize}
@@ -127,7 +127,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                 <span className="text-[11px] text-muted block">
-                  Compensation &amp; Headcount
+                  Compensation and headcount
                 </span>
                 <span className="font-semibold text-success mt-0.5 block">
                   {companyInfo.compensationRange} (

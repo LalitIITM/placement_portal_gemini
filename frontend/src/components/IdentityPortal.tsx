@@ -118,7 +118,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               <div className="mb-4 p-3.5 rounded-xl bg-maroon-50 border border-maroon-100 text-xs space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-maroon-700 uppercase tracking-wider text-[11px]">
-                    Verified Registration &amp; Track Eligibility
+                    Verified registration and track eligibility
                   </span>
                   <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
                     {meta?.reg.status || "VERIFIED"} •{" "}

@@ -37,6 +37,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     data: any | null;
   } | null>(null);
   const [coordinatorStudentSearch, setCoordinatorStudentSearch] = useState("");
+  const [coordTab, setCoordTab] = useState<string>("EVIDENCE");
   const [coordinatorExaminerSearch, setCoordinatorExaminerSearch] =
     useState("");
   const [coordinatorExaminerProfile, setCoordinatorExaminerProfile] = useState<
@@ -529,14 +530,42 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     }
   };
 
-  if (
-    ctx.questionBanksOnly &&
-    (user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN")
-  ) {
+  const isCoordOrAdmin =
+    user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN";
+  const pendingEvidenceCount = (activitySubmissions || []).filter(
+    (sub: any) => sub.reviewStatus === "PENDING_COORDINATOR",
+  ).length;
+  const coordTabs: Array<{ key: string; label: string; count?: number }> = [
+    { key: "EVIDENCE", label: "Evidence", count: pendingEvidenceCount },
+    { key: "MARKS", label: "Level marks" },
+    { key: "SLOTS", label: "Viva slots", count: effectiveOneOnOneSlots.length },
+    { key: "STUDENTS", label: "Students and results" },
+  ];
+  const coordTabsBar = (
+    <div className="tabs" role="tablist">
+      {coordTabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          role="tab"
+          aria-selected={coordTab === tab.key}
+          className={`tab${coordTab === tab.key ? " active" : ""}`}
+          onClick={() => setCoordTab(tab.key)}
+        >
+          {tab.label}
+          {tab.count ? <span className="count">{tab.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (isCoordOrAdmin && (ctx.questionBanksOnly || coordTab !== "STUDENTS")) {
     return (
       <div className="space-y-6">
-        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
-          ctx.questionBanksOnly &&
+        {!ctx.questionBanksOnly && coordTabsBar}
+        {isCoordOrAdmin &&
+          !ctx.questionBanksOnly &&
+          coordTab === "SLOTS" &&
           (() => {
             const totalSlots = effectiveOneOnOneSlots.length;
             const completedSlots = effectiveOneOnOneSlots.filter(
@@ -559,8 +588,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
                   <div>
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                      Training Coordinator • 1-on-1 Viva &amp; Mentoring
-                      Operations
+                      Training coordinator • one-on-one viva and mentoring
+                      operations
                     </span>
                     <h2 className="text-lg font-bold text-ink mt-0.5">
                       Viva slots and progress
@@ -1289,7 +1318,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               onClick={() => handleCoordinatorAllotFromPool(ps)}
                               className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold shrink-0"
                             >
-                              Confirm &amp; Allot
+                              Confirm and allot
                             </button>
                           ) : (
                             <span className="px-2.5 py-0.5 rounded-full bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
@@ -1334,11 +1363,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <thead>
                         <tr className="bg-surface-2 border-b border-line text-[11px] uppercase text-muted">
                           <th className="py-2.5 px-3">Student</th>
-                          <th className="py-2.5 px-3">Date &amp; slot time</th>
+                          <th className="py-2.5 px-3">Date and slot time</th>
                           <th className="py-2.5 px-3">Instructor</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3">
-                            Instructor Feedback &amp; Verdict
+                            Instructor feedback and verdict
                           </th>
                         </tr>
                       </thead>
@@ -1409,7 +1438,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             );
           })()}
 
-        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") && (
+        {isCoordOrAdmin && !ctx.questionBanksOnly && coordTab === "EVIDENCE" && (
           <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1549,7 +1578,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
+        {isCoordOrAdmin &&
+          !ctx.questionBanksOnly &&
+          coordTab === "MARKS" &&
           (() => {
             const prog = computeTrainingAndActivityProgress();
             return (
@@ -2052,7 +2083,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {(user.role === "PLACEMENT_COORDINATOR" || user.role === "ADMIN") &&
+        {isCoordOrAdmin &&
+          ctx.questionBanksOnly &&
           (() => {
             const bankBuckets: {
               code: string;
@@ -2287,9 +2319,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         </button>
                       </div>
                       <p className="text-[11px] text-faint">
-                        Supports Google Sheets share links (&ldquo;Anyone with
+                        Supports Google Sheets share links (&ldquo;anyone with
                         the link can view&rdquo;) and direct .csv / .xlsx URLs.
-                        Optional Domain &amp; Track columns override target
+                        Optional domain and track columns override target
                         dropdowns per row.
                       </p>
                     </form>
@@ -2432,7 +2464,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   return (
     <>
       <div className="space-y-8">
-        {!ctx.questionBanksOnly && user?.role === "PLACEMENT_COORDINATOR" && (
+        {isCoordOrAdmin && coordTabsBar}
+        {!ctx.questionBanksOnly && isCoordOrAdmin && (
           <section className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -4407,7 +4440,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                           </div>
                                           <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
                                             <div className="text-[10px] text-muted">
-                                              Program &amp; Level
+                                              Program and level
                                             </div>
                                             <div className="text-xs font-semibold text-maroon-700 mt-0.5">
                                               {d.program || "—"} •{" "}
@@ -4429,7 +4462,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         {studentEvals.length > 0 && (
                                           <div className="pt-2 border-t border-line">
                                             <div className="text-[11px] font-semibold text-maroon-700 mb-1.5">
-                                              Examiner Assessment &amp; Viva
+                                              Examiner assessment and viva
                                               Scorecards ({studentEvals.length})
                                             </div>
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

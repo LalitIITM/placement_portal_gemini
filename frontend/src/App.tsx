@@ -19,15 +19,23 @@ import {
   Briefcase,
   Building2,
   CalendarCheck,
+  KanbanSquare,
+  LayoutGrid,
+  Send,
   ClipboardCheck,
   GraduationCap,
   LayoutDashboard,
   Library,
   LifeBuoy,
   ListChecks,
+  ScrollText,
   UserRound,
+  Users,
 } from "lucide-react";
 import AppShell, { type NavEntry } from "./components/layout/AppShell";
+import StudentOverview from "./components/StudentOverview";
+import CandidateBoard from "./components/CandidateBoard";
+import QuestionBankExplorerCard from "./components/QuestionBankExplorerCard";
 import {
   fromBackendRole,
   toBackendRole,
@@ -3101,7 +3109,7 @@ export default function App() {
               : resolvedRole === "PLACEMENT_COORDINATOR" ||
                   resolvedRole === "EXAMINER"
                 ? "TRAINING"
-                : "IDENTITY",
+                : "OVERVIEW",
         );
         setUser({
           email: data.email,
@@ -5885,6 +5893,7 @@ export default function App() {
       eligibleForOneOnOne,
       oneOnOneCleared,
       overallPlacementReady,
+      domainTrackQuizPassed,
     };
   };
 
@@ -6730,9 +6739,48 @@ export default function App() {
     ? "Finish or submit the quiz first"
     : undefined;
 
+  const studentRollKey = normalizeStudentRoll(
+    resolveActiveStudentRoll() || user.email,
+  );
+  const myStudentApplications = applications.filter(
+    (a) =>
+      normalizeStudentRoll(a.studentRoll) === studentRollKey ||
+      a.studentRoll.toLowerCase() === user.name.toLowerCase(),
+  );
+  const myStudentInterviews = interviews.filter(
+    (iv) => normalizeStudentRoll(iv.studentRoll) === studentRollKey,
+  );
+  const myStudentOffers = offers.filter(
+    (o) => normalizeStudentRoll(o.studentRoll) === studentRollKey,
+  );
+  const studentMatchingJobs = jobs.filter(
+    (j) =>
+      j.domain === studentTargetDomain && j.roleType === studentApplyingTrack,
+  );
+  const recruiterScopedJobIds = new Set(
+    jobs
+      .filter(
+        (j) =>
+          j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+          (recruiterCompanyKey &&
+            j.companyName.toLowerCase().includes(recruiterCompanyKey)),
+      )
+      .map((j) => j.id),
+  );
+  const recruiterScopedApplications = applications.filter((a) =>
+    recruiterShowAllDrives ? true : recruiterScopedJobIds.has(a.jobId),
+  );
+
   const navByRole: Record<Role, NavEntry[]> = {
     STUDENT: [
       { group: "Workspace" },
+      {
+        tab: "OVERVIEW",
+        label: "Overview",
+        icon: LayoutGrid,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
       {
         tab: "IDENTITY",
         label: "My profile",
@@ -6743,9 +6791,17 @@ export default function App() {
       { tab: "TRAINING", label: "Training", icon: GraduationCap },
       {
         tab: "RECRUITMENT",
-        label: "Jobs and applications",
+        label: "Jobs",
         icon: Briefcase,
-        count: applications.length,
+        count: studentMatchingJobs.length,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      {
+        tab: "APPLICATIONS",
+        label: "Applications",
+        icon: Send,
+        count: myStudentApplications.length,
         disabled: isQuizActive,
         title: quizLockTitle,
       },
@@ -6768,6 +6824,12 @@ export default function App() {
         icon: Briefcase,
         count: recruiterJobCount,
       },
+      {
+        tab: "CANDIDATES",
+        label: "Candidates",
+        icon: KanbanSquare,
+        count: recruiterScopedApplications.length,
+      },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
       { group: "Support" },
       { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
@@ -6775,6 +6837,7 @@ export default function App() {
     EXAMINER: [
       { group: "Evaluation" },
       { tab: "TRAINING", label: "Viva sessions", icon: ClipboardCheck },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
       { group: "Support" },
       { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
     ],
@@ -6795,6 +6858,12 @@ export default function App() {
     ADMIN: [
       { group: "Overview" },
       { tab: "GOVERNANCE", label: "Dashboard", icon: LayoutDashboard },
+      {
+        tab: "ACCOUNTS",
+        label: "Accounts",
+        icon: Users,
+        count: registrations.filter((r) => r.status === "PENDING").length,
+      },
       { group: "Placements" },
       { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
@@ -6806,11 +6875,68 @@ export default function App() {
         count: pendingEvidenceCount,
       },
       { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
-      { group: "Communication" },
+      { group: "Governance" },
+      { tab: "AUDIT", label: "Audit log", icon: ScrollText },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
-      { group: "Support" },
       { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
     ],
+  };
+
+  const adminGovernanceCtx = {
+    questionBank,
+    handleCreateQuestionDirect,
+    handleUpdateQuestionInBank,
+    handleDeleteQuestionFromBank,
+    handleDownloadQuestionBankCsv,
+    registrations,
+    evaluations,
+    applications,
+    offers,
+    handleRegistrationDecision,
+    handleAdminDownloadRosterCsv,
+    handleDownloadFullTrainingReportCsv,
+    trainingStages,
+    trainingStagesByRoll,
+    activitySubmissions,
+    oneOnOneSlots,
+    badges,
+    setDriveDocPreview,
+    auditLogs,
+    jobs,
+    adminDirectoryRoleFilter,
+    setAdminDirectoryRoleFilter,
+    adminDirectorySearch,
+    setAdminDirectorySearch,
+    adminNewFullName,
+    setAdminNewFullName,
+    adminNewEmail,
+    setAdminNewEmail,
+    adminNewPassword,
+    setAdminNewPassword,
+    adminNewRole,
+    setAdminNewRole,
+    adminNewOrgOrDept,
+    setAdminNewOrgOrDept,
+    adminNewStatus,
+    setAdminNewStatus,
+    adminCommandAlert,
+    setAdminCommandAlert,
+    editingRegId,
+    setEditingRegId,
+    editRegDraft,
+    setEditRegDraft,
+    editingJobId,
+    setEditingJobId,
+    editJobDraft,
+    setEditJobDraft,
+    handleAdminCreateUser,
+    handleAdminStartEditUser,
+    handleAdminSaveEditUser,
+    handleAdminDeleteUser,
+    handleAdminStartEditJob,
+    handleAdminSaveEditJob,
+    handleAdminDeleteJob,
+    setActiveTab,
   };
 
   const isStaffRole = user.role !== "STUDENT";
@@ -6841,9 +6967,9 @@ export default function App() {
     RECRUITMENT:
       user.role === "STUDENT"
         ? {
-            title: "Jobs and applications",
+            title: "Jobs",
             description:
-              "Drives that match your CGPA, programme and training level, and the applications you have sent.",
+              "Drives that match your domain and track. Each one shows whether you meet its CGPA, level and training requirements.",
           }
         : {
             title: "Job drives",
@@ -6852,6 +6978,16 @@ export default function App() {
     RECRUITER_COMPANY: {
       title: "Company profile",
       description: "What students see about your company and how you hire.",
+    },
+    APPLICATIONS: {
+      title: "Applications",
+      description:
+        "Every application you have sent, the resume you used, and where it stands with the recruiter.",
+    },
+    CANDIDATES: {
+      title: "Candidates",
+      description:
+        "Everyone who applied to your drives. Move candidates through the stages and open a profile to see their record.",
     },
     RECRUITER_DRIVES: {
       title: "Job drives",
@@ -6867,7 +7003,10 @@ export default function App() {
     },
     QUESTION_BANKS: {
       title: "Question banks",
-      description: "The questions used in the domain quizzes.",
+      description:
+        user.role === "EXAMINER"
+          ? "The questions students see in the domain quizzes. You can browse them but not change them."
+          : "The questions used in the domain quizzes.",
     },
     NOTIFICATIONS: {
       title: "Notifications",
@@ -6876,7 +7015,17 @@ export default function App() {
     GOVERNANCE: {
       title: "Dashboard",
       description:
-        "Accounts, approvals, drives and the audit log for the whole programme.",
+        "Placement numbers, directory exports and training progress across the programme.",
+    },
+    ACCOUNTS: {
+      title: "Accounts",
+      description:
+        "Approve recruiter and examiner registrations, create accounts and edit roles.",
+    },
+    AUDIT: {
+      title: "Audit log",
+      description:
+        "Every sign-in, approval, evaluation and eligibility decision. Entries cannot be edited or deleted.",
     },
     HELPDESK: {
       title: "Helpdesk",
@@ -6935,7 +7084,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading company profile...
+                Loading...
               </div>
             }
           >
@@ -6955,16 +7104,60 @@ export default function App() {
           </Suspense>
         )}
 
-        {(activeTab === "RECRUITMENT" || activeTab === "RECRUITER_DRIVES") && (
+        {activeTab === "RECRUITMENT" && user.role === "ADMIN" && (
+          <Suspense fallback={null}>
+            <AdminGovernancePortal
+              ctx={{ ...adminGovernanceCtx, adminSection: "DRIVES" }}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === "OVERVIEW" && user.role === "STUDENT" && (() => {
+          const prog = computeTrainingAndActivityProgress();
+          return (
+            <StudentOverview
+              name={user.name || fullName}
+              training={prog}
+              quizPassed={prog.domainTrackQuizPassed}
+              matchingJobs={studentMatchingJobs}
+              eligibleJobs={studentMatchingJobs.filter(
+                (j) => evaluateEligibilityForDrive(j).eligible,
+              )}
+              applications={myStudentApplications}
+              interviews={myStudentInterviews}
+              offers={myStudentOffers}
+              resumeCount={resumes.length}
+              hasGradeCard={Boolean(marksheet)}
+              onNavigate={setActiveTab}
+            />
+          );
+        })()}
+
+        {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
+          <div className="mb-6">
+            <CandidateBoard
+              applications={recruiterScopedApplications}
+              onMove={handleUpdateApplicationStatus}
+              onOpenCandidate={handleOpenRecruiterCandidateDossier}
+            />
+          </div>
+        )}
+
+        {(activeTab === "RECRUITMENT" ||
+          activeTab === "RECRUITER_DRIVES" ||
+          activeTab === "APPLICATIONS" ||
+          activeTab === "CANDIDATES") && (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading recruitment & drives...
+                Loading...
               </div>
             }
           >
             <RecruitmentPortal
               ctx={{
+                studentSection: activeTab === "APPLICATIONS" ? "APPLICATIONS" : "JOBS",
+                recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
                 activeBacklogs,
                 activeJdModalJob,
                 applications,
@@ -7005,7 +7198,13 @@ export default function App() {
                 opportunityTrackFilter,
                 programLevel,
                 recruiterShowAllDrives,
-                recruiterWorkspaceView,
+                recruiterWorkspaceView:
+                  activeTab === "CANDIDATES"
+                    ? "ATS_PIPELINE"
+                    : user.role === "RECRUITER" &&
+                        recruiterWorkspaceView === "ATS_PIPELINE"
+                      ? "MY_DRIVES"
+                      : recruiterWorkspaceView,
                 registrations,
                 resolveActiveStudentRoll,
                 resumes,
@@ -7048,7 +7247,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading student identity & dossier...
+                Loading...
               </div>
             }
           >
@@ -7122,11 +7321,25 @@ export default function App() {
           </Suspense>
         )}
 
-        {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
+        {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
+          <QuestionBankExplorerCard
+            questionBank={questionBank}
+            onUpdateQuestion={handleUpdateQuestionInBank}
+            onDeleteQuestion={handleDeleteQuestionFromBank}
+            onDownloadCsv={handleDownloadQuestionBankCsv}
+            title="Quiz question pools"
+            subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
+            showCreateButton={false}
+            readOnly
+          />
+        )}
+
+        {(activeTab === "TRAINING" ||
+          (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading training & vetting workspace...
+                Loading...
               </div>
             }
           >
@@ -7279,7 +7492,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading interviews & offers...
+                Loading...
               </div>
             }
           >
@@ -7323,81 +7536,35 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === "GOVERNANCE" && user.role === "ADMIN" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading executive command center...
-              </div>
-            }
-          >
-            <AdminGovernancePortal
-              ctx={{
-                questionBank,
-                handleCreateQuestionDirect,
-                handleUpdateQuestionInBank,
-                handleDeleteQuestionFromBank,
-                handleDownloadQuestionBankCsv,
-                registrations,
-                evaluations,
-                applications,
-                offers,
-                handleRegistrationDecision,
-                handleAdminDownloadRosterCsv,
-                handleDownloadFullTrainingReportCsv,
-                trainingStages,
-                trainingStagesByRoll,
-                activitySubmissions,
-                oneOnOneSlots,
-                badges,
-                setDriveDocPreview,
-                auditLogs,
-                jobs,
-                adminDirectoryRoleFilter,
-                setAdminDirectoryRoleFilter,
-                adminDirectorySearch,
-                setAdminDirectorySearch,
-                adminNewFullName,
-                setAdminNewFullName,
-                adminNewEmail,
-                setAdminNewEmail,
-                adminNewPassword,
-                setAdminNewPassword,
-                adminNewRole,
-                setAdminNewRole,
-                adminNewOrgOrDept,
-                setAdminNewOrgOrDept,
-                adminNewStatus,
-                setAdminNewStatus,
-                adminCommandAlert,
-                setAdminCommandAlert,
-                editingRegId,
-                setEditingRegId,
-                editRegDraft,
-                setEditRegDraft,
-                editingJobId,
-                setEditingJobId,
-                editJobDraft,
-                setEditJobDraft,
-                handleAdminCreateUser,
-                handleAdminStartEditUser,
-                handleAdminSaveEditUser,
-                handleAdminDeleteUser,
-                handleAdminStartEditJob,
-                handleAdminSaveEditJob,
-                handleAdminDeleteJob,
-                setActiveTab,
-              }}
-            />
-          </Suspense>
-        )}
+        {(activeTab === "GOVERNANCE" ||
+          activeTab === "ACCOUNTS" ||
+          activeTab === "AUDIT") &&
+          user.role === "ADMIN" && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">Loading...</div>
+              }
+            >
+              <AdminGovernancePortal
+                ctx={{
+                  ...adminGovernanceCtx,
+                  adminSection:
+                    activeTab === "ACCOUNTS"
+                      ? "ACCOUNTS"
+                      : activeTab === "AUDIT"
+                        ? "AUDIT"
+                        : "DASHBOARD",
+                }}
+              />
+            </Suspense>
+          )}
 
         {activeTab === "NOTIFICATIONS" &&
           (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
             <Suspense
               fallback={
                 <div className="p-8 text-center text-sm text-muted">
-                  Loading notification management...
+                  Loading...
                 </div>
               }
             >
@@ -7417,7 +7584,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading placement support helpdesk...
+                Loading...
               </div>
             }
           >
