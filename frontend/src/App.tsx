@@ -1133,7 +1133,7 @@ export default function App() {
   const isPersistedUuid = (val: string) =>
     val.includes("-") && val.length >= 32;
 
-  const handleAdminCreateUser = async (e: React.FormEvent) => {
+  const handleAdminCreateUser = async (e: React.FormEvent): Promise<boolean> => {
     e.preventDefault();
     if (
       !adminNewFullName.trim() ||
@@ -1144,9 +1144,9 @@ export default function App() {
     ) {
       setAdminCommandAlert({
         type: "ERR",
-        text: "Full Name, Email, and Department/Organization are required to create a stakeholder record.",
+        text: "Add a name, email and organisation.",
       });
-      return;
+      return false;
     }
     const cleanName = adminNewFullName.trim();
     const cleanEmail = adminNewEmail.trim().toLowerCase();
@@ -1176,9 +1176,9 @@ export default function App() {
             .catch(() => ({ detail: "Failed to persist stakeholder record." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL create failed.",
+            text: err.detail || "Could not create the account. Try again.",
           });
-          return;
+          return false;
         }
         const saved = await res.json();
         if (saved?.user_id) {
@@ -1214,8 +1214,9 @@ export default function App() {
     setAdminNewOrgOrDept("");
     setAdminCommandAlert({
       type: "OK",
-      text: `Created ${created.role} account ${created.fullName} (${finalId}).`,
+      text: `Account created for ${created.fullName}.`,
     });
+    return true;
   };
 
   const handleAdminStartEditUser = (reg: RegistrationRequestRecord) => {
@@ -1233,7 +1234,7 @@ export default function App() {
     if (!editRegDraft.fullName.trim() || !editRegDraft.email.trim()) {
       setAdminCommandAlert({
         type: "ERR",
-        text: "Name and Email cannot be empty.",
+        text: "Add a name and email.",
       });
       return;
     }
@@ -1266,7 +1267,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to update stakeholder record." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL update failed.",
+            text: err.detail || "Could not save the account. Try again.",
           });
           return;
         }
@@ -1387,7 +1388,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to update job drive." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL drive update failed.",
+            text: err.detail || "Could not save the drive. Try again.",
           });
           return;
         }
@@ -1419,7 +1420,7 @@ export default function App() {
       "SUCCESS",
     );
     setEditingJobId(null);
-    setAdminCommandAlert({ type: "OK", text: `Updated job drive ${jobId}.` });
+    setAdminCommandAlert({ type: "OK", text: "Drive updated." });
   };
 
   const handleAdminDeleteJob = async (job: JobDriveItem) => {
@@ -1438,7 +1439,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to delete job drive." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL drive delete failed.",
+            text: err.detail || "Could not remove the drive. Try again.",
           });
           return;
         }
@@ -1457,7 +1458,7 @@ export default function App() {
     );
     setAdminCommandAlert({
       type: "OK",
-      text: `Removed job drive ${job.jobCode} (${job.companyName}).`,
+      text: `Removed the ${job.companyName} drive.`,
     });
   };
 
@@ -1969,9 +1970,7 @@ export default function App() {
   } | null>(null);
 
   // Increment 2: Final Stage Examiner Interview Evaluation State
-  const [evalSkillsets, setEvalSkillsets] = useState(
-    "Python, SQL, FastAPI, Machine Learning",
-  );
+  const [evalSkillsets, setEvalSkillsets] = useState("");
   const [progRating, setProgRating] = useState<number>(4);
   const [dsRating, setDsRating] = useState<number>(4);
   const [commRating, setCommRating] = useState<number>(4);
@@ -2095,15 +2094,11 @@ export default function App() {
   const [newWorkMode, setNewWorkMode] = useState<
     "HYBRID" | "ONSITE" | "REMOTE"
   >("HYBRID");
-  const [newOpeningsCount, setNewOpeningsCount] = useState("4");
+  const [newOpeningsCount, setNewOpeningsCount] = useState("1");
   const [newApplicationDeadline, setNewApplicationDeadline] =
-    useState("2026-12-15");
-  const [newSelectionRounds, setNewSelectionRounds] = useState(
-    "Resume Shortlist → Online Coding/Aptitude Test → 2 Technical Rounds → HR",
-  );
-  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState(
-    "Python, SQL, Problem Solving",
-  );
+    useState("");
+  const [newSelectionRounds, setNewSelectionRounds] = useState("");
+  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState("");
   const [newMaxBacklogs, setNewMaxBacklogs] = useState("0");
   const [newJdText, setNewJdText] = useState("");
   const [newJdPdfName, setNewJdPdfName] = useState("");
@@ -2112,7 +2107,7 @@ export default function App() {
     null,
   );
   const [opportunityTrackFilter, setOpportunityTrackFilter] = useState<
-    "ALL" | "INTERNSHIP" | "FULL_TIME"
+    "ALL" | "OPEN" | "CLOSED"
   >("ALL");
   const [opportunityDomainFilter, setOpportunityDomainFilter] = useState<
     "ALL" | QuizDomainOption
@@ -2232,17 +2227,15 @@ export default function App() {
   } | null>(null);
 
   // Recruiter New Job Form
-  const [newJobCode, setNewJobCode] = useState("DRV-2026-SWIGGY");
-  const [newCompany, setNewCompany] = useState("Swiggy");
-  const [newJobTitle, setNewJobTitle] = useState(
-    "Data Science Intern — Logistics",
-  );
+  const [newJobCode, setNewJobCode] = useState("");
+  const [newCompany, setNewCompany] = useState("");
+  const [newJobTitle, setNewJobTitle] = useState("");
   const [newRoleType, setNewRoleType] =
     useState<JobRoleTypeOption>("INTERNSHIP");
   const [newJobDomain, setNewJobDomain] = useState<QuizDomainOption | "">("");
-  const [newLocation, setNewLocation] = useState("Bengaluru");
-  const [newCompensation, setNewCompensation] = useState("₹60,000 / month");
-  const [newMinCgpa, setNewMinCgpa] = useState("7.50");
+  const [newLocation, setNewLocation] = useState("");
+  const [newCompensation, setNewCompensation] = useState("");
+  const [newMinCgpa, setNewMinCgpa] = useState("7.0");
   const [newRequireReady, setNewRequireReady] = useState(false);
 
   // Immutable Audit Trail
@@ -4547,26 +4540,24 @@ export default function App() {
   const [ofrJoiningDate, setOfrJoiningDate] = useState<string>("2027-06-15");
   const [ofrExpiresAt, setOfrExpiresAt] = useState<string>("2026-12-10");
 
-  const handleScheduleInterview = (e: React.FormEvent) => {
+  const handleScheduleInterview = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
-    const targetApp =
-      applications.find((a) => a.id === ivAppId) || applications[0];
-    const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
-    const studentName = targetApp ? targetApp.studentName : fullName;
-    const companyName = targetApp
-      ? targetApp.companyName
-      : "Google Research India";
-    const jobTitle = targetApp ? targetApp.jobTitle : "AI/ML Research Fellow";
-    const appId = targetApp ? targetApp.id : `APP-${Date.now()}`;
+    if (!user) return false;
+    const targetApp = applications.find((a) => a.id === ivAppId);
+    if (!targetApp) {
+      setPlacementAlert({ type: "ERR", text: "Pick a candidate first." });
+      return false;
+    }
+    const { studentRoll, studentName, companyName, jobTitle } = targetApp;
+    const appId = targetApp.id;
 
     const proposedMs = new Date(ivDateTime).getTime();
     if (Number.isNaN(proposedMs)) {
       setPlacementAlert({
         type: "ERR",
-        text: "Select a valid interview date and time.",
+        text: "Pick a date and time for the interview.",
       });
-      return;
+      return false;
     }
 
     // BRULE-31: 45-minute student conflict check
@@ -4578,7 +4569,7 @@ export default function App() {
           45 * 60 * 1000,
     );
     if (conflict) {
-      const msg = `BRULE-31 Conflict: ${studentName} already has an active interview (${conflict.companyName} at ${conflict.scheduledAt.replace("T", " ")}) within 45 minutes.`;
+      const msg = `BRULE-31: ${studentName} already has an interview with ${conflict.companyName} within 45 minutes of that time.`;
       setPlacementAlert({ type: "ERR", text: msg });
       appendAudit(
         user.email,
@@ -4587,7 +4578,7 @@ export default function App() {
         msg,
         "BLOCKED",
       );
-      return;
+      return false;
     }
 
     const existingForApp = interviews.filter(
@@ -4604,12 +4595,12 @@ export default function App() {
       roundType: ivRoundType,
       mode: ivMode,
       scheduledAt: ivDateTime,
-      meetingLink: ivMeetingLink.trim() || "https://meet.google.com/iitm-panel",
-      panelistName: ivPanelist.trim() || "Industry Panelist",
+      meetingLink: ivMeetingLink.trim(),
+      panelistName: ivPanelist.trim(),
       status: "SCHEDULED",
     };
     setInterviews((prev) => [created, ...prev]);
-    if (targetApp && targetApp.status === "APPLIED") {
+    if (targetApp.status === "APPLIED") {
       setApplications((prev) =>
         prev.map((a) =>
           a.id === targetApp.id ? { ...a, status: "SHORTLISTED" } : a,
@@ -4618,7 +4609,7 @@ export default function App() {
     }
     setPlacementAlert({
       type: "OK",
-      text: `Scheduled Round ${created.roundNumber} (${created.roundType}) for ${studentName} with ${companyName}.`,
+      text: `Interview round ${created.roundNumber} scheduled for ${studentName}.`,
     });
     appendAudit(
       user.email,
@@ -4627,6 +4618,7 @@ export default function App() {
       `${created.id} — ${companyName} (${created.roundType}) for ${studentRoll}`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleUpdateInterviewStatus = (
@@ -4639,7 +4631,12 @@ export default function App() {
     );
     setPlacementAlert({
       type: "OK",
-      text: `Interview ${ivId} updated to ${nextStatus}.`,
+      text:
+        nextStatus === "PASSED"
+          ? "Marked as passed."
+          : nextStatus === "FAILED"
+            ? "Marked as not selected."
+            : "Interview confirmed.",
     });
     appendAudit(
       user.email,
@@ -4650,29 +4647,26 @@ export default function App() {
     );
   };
 
-  const handleIssueOfferLetter = (e: React.FormEvent) => {
+  const handleIssueOfferLetter = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
-    const targetApp =
-      applications.find((a) => a.id === ofrAppId) || applications[0];
-    const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
-    const studentName = targetApp ? targetApp.studentName : fullName;
-    const companyName = targetApp ? targetApp.companyName : "Fractal Analytics";
-    const roleTitle = targetApp
-      ? targetApp.jobTitle
-      : "Associate Data Scientist";
-    const roleType: JobRoleTypeOption = targetApp
-      ? targetApp.roleType
-      : "FULL_TIME";
-    const appId = targetApp ? targetApp.id : `APP-OFR-${Date.now()}`;
+    if (!user) return false;
+    const targetApp = applications.find((a) => a.id === ofrAppId);
+    if (!targetApp) {
+      setPlacementAlert({ type: "ERR", text: "Pick a candidate first." });
+      return false;
+    }
+    const { studentRoll, studentName, companyName } = targetApp;
+    const roleTitle = targetApp.jobTitle;
+    const roleType: JobRoleTypeOption = targetApp.roleType;
+    const appId = targetApp.id;
     const parsedCtc = parseFloat(ofrCtcLpa);
 
     if (Number.isNaN(parsedCtc) || parsedCtc <= 0) {
       setPlacementAlert({
         type: "ERR",
-        text: "Enter a valid positive CTC / Stipend annualized value in LPA.",
+        text: "Enter the yearly pay in lakhs, for example 9.5.",
       });
-      return;
+      return false;
     }
 
     const newOffer: OfferLetterRecord = {
@@ -4690,16 +4684,14 @@ export default function App() {
       status: "ISSUED",
     };
     setOffers((prev) => [newOffer, ...prev]);
-    if (targetApp) {
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === targetApp.id ? { ...a, status: "OFFERED" } : a,
-        ),
-      );
-    }
+    setApplications((prev) =>
+      prev.map((a) =>
+        a.id === targetApp.id ? { ...a, status: "OFFERED" } : a,
+      ),
+    );
     setPlacementAlert({
       type: "OK",
-      text: `Issued offer ${newOffer.offerCode} (${companyName}: ₹${parsedCtc.toFixed(2)} LPA) to ${studentName}.`,
+      text: `Offer sent to ${studentName}.`,
     });
     appendAudit(
       user.email,
@@ -4708,6 +4700,7 @@ export default function App() {
       `${newOffer.offerCode} (${companyName}, ₹${parsedCtc.toFixed(2)} LPA) -> ${studentRoll}`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleRespondToOffer = (
@@ -4991,7 +4984,7 @@ export default function App() {
     if (skills.length === 0) {
       setEvalBanner({
         type: "ERR",
-        text: "Specify at least one observed skillset.",
+        text: "Add at least one skill you saw in the viva.",
       });
       return;
     }
@@ -5006,7 +4999,7 @@ export default function App() {
     if (!isPlacementReady && tasks.length === 0) {
       setEvalBanner({
         type: "ERR",
-        text: "BRULE-18: When student is marked Not Ready, please mention the list of tasks the student should do.",
+        text: "BRULE-18: List what the student should work on before marking them not ready.",
       });
       return;
     }
@@ -5018,7 +5011,7 @@ export default function App() {
     if (!activeSlot) {
       setEvalBanner({
         type: "ERR",
-        text: "Select an assigned one-on-one session before submitting the evaluation.",
+        text: "Pick a session first.",
       });
       return;
     }
@@ -5031,7 +5024,7 @@ export default function App() {
     ) {
       setEvalBanner({
         type: "ERR",
-        text: "This session is not approved and assigned to your examiner account.",
+        text: "This session isn't assigned to you.",
       });
       return;
     }
@@ -5046,7 +5039,7 @@ export default function App() {
     if (cleanRoll.length < 2) {
       setEvalBanner({
         type: "ERR",
-        text: "The assigned session has an invalid student roll number.",
+        text: "This session has no valid roll number. Ask the coordinator to check it.",
       });
       return;
     }
@@ -5061,7 +5054,7 @@ export default function App() {
 
     setEvalBanner({
       type: "OK",
-      text: "Submitting evaluation to the server...",
+      text: "Saving...",
     });
 
     try {
@@ -6468,7 +6461,7 @@ export default function App() {
     ) {
       setJobAlert({
         type: "ERR",
-        text: "Only PDF files (.pdf) are supported for JD upload.",
+        text: "Attach a PDF file.",
       });
       e.target.value = "";
       return;
@@ -6476,7 +6469,7 @@ export default function App() {
     if (file.size > 2.5 * 1024 * 1024) {
       setJobAlert({
         type: "ERR",
-        text: "JD PDF must be 2.5 MB or smaller. Compress the PDF or paste the plain-text JD.",
+        text: "The PDF has to be 2.5 MB or smaller. Compress it or paste the description instead.",
       });
       e.target.value = "";
       return;
@@ -6493,39 +6486,39 @@ export default function App() {
     e.target.value = "";
   };
 
-  const handleCreateNewDrive = (e: React.FormEvent) => {
+  const handleCreateNewDrive = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
+    if (!user) return false;
     const code = newJobCode.trim().toUpperCase();
     if (!code || !newCompany.trim() || !newJobTitle.trim()) {
       setJobAlert({
         type: "ERR",
-        text: "Job Code, Company Name, and Title are required.",
+        text: "Add a drive code, company and role title.",
       });
-      return;
+      return false;
     }
     if (!newJobDomain) {
       setJobAlert({
         type: "ERR",
-        text: "Please select a Target Domain (Data Science or Software Development) before publishing.",
+        text: "Choose a domain for the drive.",
       });
-      return;
+      return false;
     }
     const minCg = parseFloat(newMinCgpa);
     if (isNaN(minCg) || minCg < 0 || minCg > 10) {
       setJobAlert({
         type: "ERR",
-        text: "Minimum CGPA must be between 0.00 and 10.00.",
+        text: "Minimum CGPA has to be between 0 and 10.",
       });
-      return;
+      return false;
     }
 
     if (!newJdText.trim() && !newJdPdfDataUrl) {
       setJobAlert({
         type: "ERR",
-        text: "Please either paste the Job Description (JD) text or upload a JD PDF before publishing.",
+        text: "Add a job description or attach a PDF.",
       });
-      return;
+      return false;
     }
 
     const parsedSkills = newRequiredSkillsInput
@@ -6570,13 +6563,17 @@ export default function App() {
 
     setJobs((prev) => [created, ...prev]);
     setNewJobDomain("");
-    setNewJobCode(`DRV-2026-${Math.floor(100 + Math.random() * 899)}`);
+    setNewJobCode("");
+    setNewJobTitle("");
+    setNewSelectionRounds("");
+    setNewRequiredSkillsInput("");
+    setNewApplicationDeadline("");
     setNewJdText("");
     setNewJdPdfName("");
     setNewJdPdfDataUrl("");
     setJobAlert({
       type: "OK",
-      text: `Published ${created.roleType === "INTERNSHIP" ? "Internship" : "Full-Time (FTE)"} Opportunity ${created.jobCode}: ${created.companyName}: ${created.title}. Live now on Student & Admin Opportunities tabs.`,
+      text: `${created.title} is live. Eligible students can apply now.`,
     });
     if (user.role === "RECRUITER") {
       setRecruiterWorkspaceView("MY_DRIVES");
@@ -6588,6 +6585,7 @@ export default function App() {
       `${created.jobCode} (${created.companyName} • Min CGPA ${created.minCgpa.toFixed(2)})`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleUpdateApplicationStatus = (
@@ -6955,6 +6953,7 @@ export default function App() {
   };
 
   const adminGovernanceCtx = {
+    helpdeskTickets,
     questionBank,
     handleCreateQuestionDirect,
     handleUpdateQuestionInBank,
@@ -7059,12 +7058,12 @@ export default function App() {
     CANDIDATES: {
       title: "Candidates",
       description:
-        "Everyone who applied to your drives. Move candidates through the stages and open a profile to see their record.",
+        "Everyone who applied to your drives. Open a card to see the student's record.",
     },
     RECRUITER_DRIVES: {
       title: "Job drives",
       description:
-        "Post drives, review applicants and move candidates through your pipeline.",
+        "Each drive is one role. Students who don't meet its rules can't apply.",
     },
     PLACEMENT: {
       title: "Interviews and offers",
@@ -7173,15 +7172,10 @@ export default function App() {
                 setRecruiterEditDraft,
                 setActiveTab,
                 appendAudit,
+                jobs,
+                applications,
+                offers,
               }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "RECRUITMENT" && user.role === "ADMIN" && (
-          <Suspense fallback={null}>
-            <AdminGovernancePortal
-              ctx={{ ...adminGovernanceCtx, adminSection: "DRIVES" }}
             />
           </Suspense>
         )}
@@ -7253,6 +7247,15 @@ export default function App() {
           >
             <RecruitmentPortal
               ctx={{
+                adminCommandAlert,
+                setAdminCommandAlert,
+                editingJobId,
+                setEditingJobId,
+                editJobDraft,
+                setEditJobDraft,
+                handleAdminStartEditJob,
+                handleAdminSaveEditJob,
+                handleAdminDeleteJob,
                 studentSection: "JOBS",
                 recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
                 activeBacklogs,

@@ -1,17 +1,23 @@
 import { toGoogleDriveEmbedUrl } from "../utils/validation";
 import { useState } from "react";
 import {
-  Activity,
-  Briefcase,
-  Plus,
-  ShieldCheck,
-  Upload,
+  Lock,
+  AlertTriangle,
+  Search,
+  UserPlus,
+  X,
+  BadgeCheck,
+  Building2,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  IndianRupee,
+  LifeBuoy,
+  Users,
   UserCheck,
 } from "lucide-react";
 import type {
   AuditEntry,
-  JobDriveItem,
-  QuizDomainOption,
   RegistrationApprovalStatus,
   RegistrationRequestRecord,
   Role,
@@ -60,18 +66,12 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     setEditingRegId,
     editRegDraft,
     setEditRegDraft,
-    editingJobId,
-    setEditingJobId,
-    editJobDraft,
-    setEditJobDraft,
     handleAdminCreateUser,
     handleAdminStartEditUser,
     handleAdminSaveEditUser,
     handleAdminDeleteUser,
-    handleAdminStartEditJob,
-    handleAdminSaveEditJob,
-    handleAdminDeleteJob,
     setActiveTab,
+    helpdeskTickets,
   } = ctx;
 
   const [inlinePreviewDoc, setInlinePreviewDoc] = useState<{
@@ -189,948 +189,760 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     },
   );
 
+  const [exportKey, setExportKey] = useState("roster-all");
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditFilter, setAuditFilter] = useState("ALL");
+  const [auditLimit, setAuditLimit] = useState(25);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const rollOf = (email: string) => String(email || "").split("@")[0].trim().toUpperCase();
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const trainingRows = (studentRegs as RegistrationRequestRecord[]).map((st) => {
+    const roll = rollOf(st.email);
+    const stages: any[] = (trainingStagesByRoll && trainingStagesByRoll[roll]) || trainingStages || [];
+    const sum = (list: any[], key: string) => list.reduce((acc, s) => acc + (s[key] || 0), 0);
+    const l1 = stages.filter((s) => s.level === 1);
+    const l2 = stages.filter((s) => s.level === 2);
+    const l1Obt = sum(l1, "obtainedMarks");
+    const l1Max = sum(l1, "maxMarks") || 120;
+    const l2Obt = sum(l2, "obtainedMarks");
+    const l2Max = sum(l2, "maxMarks") || 80;
+    const l3s1 = stages.find((s) => s.id === "L3-S1");
+    const l3s2 = stages.find((s) => s.id === "L3-S2");
+    const subs = (activitySubmissions || []).filter((sub: any) => rollOf(sub.studentEmail) === roll);
+    const ev = (evaluations || []).find((e: any) => String(e.studentRoll || "").trim().toUpperCase() === roll);
+    const slot = (oneOnOneSlots || []).find((sl: any) => rollOf(sl.studentEmail) === roll);
+    return {
+      id: st.id,
+      name: st.fullName,
+      roll,
+      l1Obt,
+      l1Max,
+      l1Passed: l1Obt >= Math.round(l1Max * 0.8),
+      l2Obt,
+      l2Max,
+      l2Passed: l2Obt >= Math.round(l2Max * 0.6),
+      l3Test: l3s1 ? `${l3s1.obtainedMarks} / ${l3s1.maxMarks}` : "not taken",
+      l3Mock: l3s2?.statusText ? String(l3s2.statusText).toLowerCase() : "not done",
+      points: subs
+        .filter((s: any) => s.reviewStatus === "APPROVED")
+        .reduce((acc: number, s: any) => acc + (s.pointsAwarded || 5), 0),
+      pendingCnt: subs.filter((s: any) => s.reviewStatus === "PENDING_COORDINATOR").length,
+      badgeCount: (badges || []).filter(
+        (b: any) => !b.studentRoll || String(b.studentRoll).trim().toUpperCase() === roll,
+      ).length,
+      verdict: ev ? (ev.isPlacementReady ? "READY" : "REMEDIAL") : null,
+      vivaDone: Boolean(ev),
+      slotDate: slot?.date as string | undefined,
+    };
+  });
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+
   const adminSection: string = ctx.adminSection || "DASHBOARD";
   const show = (section: string) => adminSection === section;
 
   return (
-    <div className="space-y-6">
+    <div className="stack">
       {adminCommandAlert && (
-        <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${
-            adminCommandAlert.type === "OK"
-              ? "bg-success-bg border-[#bfe0cd] text-success"
-              : "bg-danger-bg border-[#f2c4bf] text-danger"
-          }`}
-        >
-          <span>{adminCommandAlert.text}</span>
-          <button
-            type="button"
-            onClick={() => setAdminCommandAlert(null)}
-            className="text-muted hover:text-ink ml-4 font-bold"
-          >
-            ✕
+        <div className={`alert ${adminCommandAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+          <span className="grow">{adminCommandAlert.text.replace(/^BRULE-\d+:?\s*/, "")}</span>
+          <button type="button" className="link-btn" onClick={() => setAdminCommandAlert(null)}>
+            Dismiss
           </button>
         </div>
       )}
 
-      {/* 1. Executive Telemetry Overview */}
-      {show("DASHBOARD") && (
-      <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-ink flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-maroon-700" />
-              Placement overview
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Accounts, drives and training across the programme. Export any directory as a CSV file.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("TRAINING")}
-              className="px-3 py-1.5 rounded-xl bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold transition"
-            >
-              Open examiner and coordinator desk
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("RECRUITMENT")}
-              className="px-3 py-1.5 rounded-xl bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold transition"
-            >
-              Manage drives and shortlists
-            </button>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Students</div>
-            <div className="text-xl font-bold text-ink mt-0.5">
-              {studentRegs.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Recruiters</div>
-            <div className="text-xl font-bold text-success mt-0.5">
-              {recruiterRegs.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Examiners</div>
-            <div className="text-xl font-bold text-maroon-700 mt-0.5">
-              {examinerRegs.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Coordinators</div>
-            <div className="text-xl font-bold text-info mt-0.5">
-              {coordinatorRegs.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Open drives</div>
-            <div className="text-xl font-bold text-warning mt-0.5">
-              {jobs.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Applications</div>
-            <div className="text-xl font-bold text-ink mt-0.5">
-              {applications.length}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Viva cleared</div>
-            <div className="text-xl font-bold text-success mt-0.5">
-              {vivaReadyCount}
-            </div>
-          </div>
-          <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Offers rolled</div>
-            <div className="text-xl font-bold text-maroon-700 mt-0.5">
-              {offers.length}
-            </div>
-          </div>
-        </div>
+      {show("DASHBOARD") && (() => {
+        const pending = registrations.filter((r: RegistrationRequestRecord) => r.status === "PENDING");
+        const pendingRec = pending.filter((r: RegistrationRequestRecord) => r.role === "RECRUITER").length;
+        const pendingExam = pending.filter((r: RegistrationRequestRecord) => r.role === "EXAMINER").length;
+        const tickets = (helpdeskTickets || []) as Array<{ status: string; priority?: string }>;
+        const openTickets = tickets.filter((t) => t.status !== "RESOLVED" && t.status !== "CLOSED");
+        const urgentTickets = openTickets.filter((t) => t.priority === "HIGH" || t.priority === "URGENT").length;
+        const pendingActivities = (activitySubmissions || []).filter(
+          (s: { reviewStatus?: string }) => s.reviewStatus === "PENDING_COORDINATOR",
+        ).length;
+        const acceptedFt = (offers || []).filter(
+          (o: { status: string; roleType: string }) => o.status === "ACCEPTED" && o.roleType === "FULL_TIME",
+        );
+        const ctcs = acceptedFt.map((o: { ctcLpa: number }) => o.ctcLpa).sort((a: number, b: number) => a - b);
+        const median = ctcs.length ? ctcs[Math.floor((ctcs.length - 1) / 2)] : null;
+        const activeRecruiters = recruiterRegs.filter((r: RegistrationRequestRecord) => r.status === "APPROVED").length;
+        const funnel = [
+          ["Level 1 passed", trainingRows.filter((r) => r.l1Passed).length],
+          ["Level 2 passed", trainingRows.filter((r) => r.l2Passed).length],
+          ["Viva done", trainingRows.filter((r) => r.vivaDone).length],
+          ["Placement ready", vivaReadyCount],
+        ] as const;
+        const attention = [
+          pending.length > 0 && {
+            key: "acc",
+            icon: <UserCheck />,
+            tile: "icon-tile",
+            title: `${pending.length} account${pending.length === 1 ? "" : "s"} waiting for approval`,
+            sub: [pendingRec && `${pendingRec} recruiter${pendingRec === 1 ? "" : "s"}`, pendingExam && `${pendingExam} examiner${pendingExam === 1 ? "" : "s"}`]
+              .filter(Boolean)
+              .join(", "),
+            action: "Review",
+            tab: "ACCOUNTS",
+          },
+          pendingActivities > 0 && {
+            key: "act",
+            icon: <ClipboardCheck />,
+            tile: "icon-tile gold",
+            title: `${pendingActivities} activit${pendingActivities === 1 ? "y" : "ies"} to review`,
+            sub: "Submitted by students for points",
+            action: "Review",
+            tab: "TRAINING",
+          },
+          openTickets.length > 0 && {
+            key: "hd",
+            icon: <LifeBuoy />,
+            tile: "icon-tile blue",
+            title: `${openTickets.length} open helpdesk ticket${openTickets.length === 1 ? "" : "s"}`,
+            sub: urgentTickets ? `${urgentTickets} marked urgent` : "None marked urgent",
+            action: "Open",
+            tab: "HELPDESK",
+          },
+        ].filter(Boolean) as Array<{ key: string; icon: JSX.Element; tile: string; title: string; sub: string; action: string; tab: string }>;
 
-        {/* Role-Segmented Master CSV Data Export Bar */}
-        <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-semibold text-ink-2 flex items-center gap-2">
-            <Upload className="w-4 h-4 text-success" />
-            Export stakeholder directories (Excel-Ready CSV):
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => handleAdminDownloadRosterCsv("STUDENT")}
-              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-ink font-semibold transition"
-            >
-              Students ({studentRegs.length}) .csv
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAdminDownloadRosterCsv("RECRUITER")}
-              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-success font-semibold transition"
-            >
-              Recruiters ({recruiterRegs.length}) .csv
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAdminDownloadRosterCsv("EXAMINER")}
-              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-maroon-700 font-semibold transition"
-            >
-              Examiners ({examinerRegs.length}) .csv
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleAdminDownloadRosterCsv("PLACEMENT_COORDINATOR")
-              }
-              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-info font-semibold transition"
-            >
-              Coordinators ({coordinatorRegs.length}) .csv
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAdminDownloadRosterCsv("ALL")}
-              className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
-            >
-              Download Complete Master Roster ({registrations.length}) .csv
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadFullTrainingReportCsv}
-              className="px-3.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold transition shadow-sm"
-            >
-              Student Training &amp; Readiness (.csv)
-            </button>
-            {handleDownloadExaminerVivaReportCsv && (
+        const exports: Array<[string, string, () => void]> = [
+          ["roster-all", `Everyone (${registrations.length})`, () => handleAdminDownloadRosterCsv("ALL")],
+          ["roster-st", `Students (${studentRegs.length})`, () => handleAdminDownloadRosterCsv("STUDENT")],
+          ["roster-rec", `Recruiters (${recruiterRegs.length})`, () => handleAdminDownloadRosterCsv("RECRUITER")],
+          ["roster-ex", `Examiners (${examinerRegs.length})`, () => handleAdminDownloadRosterCsv("EXAMINER")],
+          ["roster-co", `Coordinators (${coordinatorRegs.length})`, () => handleAdminDownloadRosterCsv("PLACEMENT_COORDINATOR")],
+          ["training", "Training progress", handleDownloadFullTrainingReportCsv],
+        ];
+        if (handleDownloadExaminerVivaReportCsv) exports.push(["viva", "Viva results", handleDownloadExaminerVivaReportCsv]);
+        if (handleDownloadRecruiterDrivesReportCsv) exports.push(["drives", "Drives and applications", handleDownloadRecruiterDrivesReportCsv]);
+        if (handleDownloadMasterAllDataCsv) exports.push(["all", "All data", handleDownloadMasterAllDataCsv]);
+
+        return (
+          <>
+            <div className="row gap-sm justify-end -mt-2">
+              <select
+                className="select w-auto"
+                aria-label="Choose a report"
+                value={exportKey}
+                onChange={(e) => setExportKey(e.target.value)}
+              >
+                {exports.map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
-                onClick={handleDownloadExaminerVivaReportCsv}
-                className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition shadow-sm"
+                className="btn btn-secondary"
+                onClick={() => (exports.find(([k]) => k === exportKey) || exports[0])[2]()}
               >
-                Examiner 1-on-1 Vivas &amp; Workload (.csv)
+                <Download />
+                Export CSV
               </button>
-            )}
-            {handleDownloadRecruiterDrivesReportCsv && (
-              <button
-                type="button"
-                onClick={handleDownloadRecruiterDrivesReportCsv}
-                className="px-3.5 py-1.5 rounded-lg bg-info hover:bg-[#1d457f] text-white font-semibold transition shadow-sm"
-              >
-                Recruiters &amp; Drives (.csv)
-              </button>
-            )}
-            {handleDownloadMasterAllDataCsv && (
-              <button
-                type="button"
-                onClick={handleDownloadMasterAllDataCsv}
-                className="px-4 py-1.5 rounded-lg bg-gold-400 hover:bg-[#f2cc00] text-ink font-extrabold transition shadow-md"
-              >
-                ⬇ Download ALL Platform Data (Master Workbook .csv)
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-      )}
-
-      {/* 2. Create New Stakeholder Account (Admin CRUD - Create) */}
-      {show("ACCOUNTS") && (
-      <div className="bg-white border border-line rounded-2xl p-6">
-        <h3 className="text-sm font-bold text-ink mb-3 flex items-center gap-2">
-          <Plus className="w-4 h-4 text-maroon-700" />
-          Create an account
-        </h3>
-        <form
-          onSubmit={handleAdminCreateUser}
-          className="grid grid-cols-1 md:grid-cols-6 gap-3 text-xs"
-        >
-          <input
-            type="text"
-            placeholder="Full Name (e.g., Dr. Kavita Rao)"
-            value={adminNewFullName}
-            onChange={(e) => setAdminNewFullName(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
-          />
-          <input
-            type="email"
-            placeholder="Email (e.g., kavita@iitm.ac.in)"
-            value={adminNewEmail}
-            onChange={(e) => setAdminNewEmail(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
-          />
-          <input
-            type="password"
-            placeholder="Initial Password (min. 12 characters)"
-            value={adminNewPassword}
-            onChange={(e) => setAdminNewPassword(e.target.value)}
-            minLength={12}
-            maxLength={128}
-            required
-            autoComplete="new-password"
-            className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs"
-          />
-          <select
-            value={adminNewRole}
-            onChange={(e) =>
-              setAdminNewRole(e.target.value as Exclude<Role, "ADMIN">)
-            }
-            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
-          >
-            <option value="STUDENT">STUDENT</option>
-            <option value="RECRUITER">RECRUITER</option>
-            <option value="EXAMINER">EXAMINER</option>
-            <option value="PLACEMENT_COORDINATOR">PLACEMENT_COORDINATOR</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Department / Organization / Track"
-            value={adminNewOrgOrDept}
-            onChange={(e) => setAdminNewOrgOrDept(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
-          />
-          <select
-            value={adminNewStatus}
-            onChange={(e) =>
-              setAdminNewStatus(
-                e.target.value as "APPROVED" | "PENDING" | "REJECTED",
-              )
-            }
-            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
-          >
-            <option value="APPROVED">APPROVED (active)</option>
-            <option value="PENDING">PENDING</option>
-            <option value="REJECTED">REJECTED</option>
-          </select>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
-          >
-            + Create Account
-          </button>
-        </form>
-      </div>
-      )}
-
-      {/* 3. Master Stakeholder Directory & Approval Gate (Read, Update, Approve/Reject, Delete) */}
-      {show("ACCOUNTS") && (
-      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-maroon-700" />
-            <div>
-              <h2 className="font-semibold text-ink">
-                Accounts and approvals
-              </h2>
-              <p className="text-xs text-muted">
-                Review registrations, approve or reject them, edit roles and departments, or remove accounts.
-              </p>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {(
-              [
-                "ALL",
-                "STUDENT",
-                "RECRUITER",
-                "EXAMINER",
-                "PLACEMENT_COORDINATOR",
-              ] as const
-            ).map((rf) => (
-              <button
-                key={rf}
-                type="button"
-                onClick={() => setAdminDirectoryRoleFilter(rf)}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                  adminDirectoryRoleFilter === rf
-                    ? "bg-maroon-700 text-white"
-                    : "bg-surface-2 border border-line text-muted hover:text-ink"
-                }`}
-              >
-                {rf === "ALL" ? `ALL (${registrations.length})` : rf}
-              </button>
-            ))}
-            <input
-              type="text"
-              value={adminDirectorySearch}
-              onChange={(e) => setAdminDirectorySearch(e.target.value)}
-              placeholder="Filter name, email, org..."
-              className="px-3 py-1 rounded-lg bg-surface-2 border border-line text-ink w-48"
-            />
-          </div>
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                <th className="py-2.5 pr-3">Reg ID</th>
-                <th className="py-2.5 pr-3">Applicant</th>
-                <th className="py-2.5 pr-3">Role</th>
-                <th className="py-2.5 pr-3">Department / organization</th>
-                <th className="py-2.5 pr-3">Status</th>
-                <th className="py-2.5 text-right">Admin CRUD actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-xs">
-              {filteredDirectory.map((reg: RegistrationRequestRecord) => {
-                const isEditing = editingRegId === reg.id;
-                return (
-                  <tr key={reg.id} className="hover:bg-surface-2 align-top">
-                    <td className="py-3 pr-3 font-mono text-muted">
-                      {reg.id}
-                    </td>
-                    <td className="py-3 pr-3">
-                      {isEditing ? (
-                        <div className="space-y-1.5">
-                          <input
-                            type="text"
-                            value={editRegDraft.fullName}
-                            onChange={(e) =>
-                              setEditRegDraft({
-                                ...editRegDraft,
-                                fullName: e.target.value,
-                              })
-                            }
-                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                          />
-                          <input
-                            type="email"
-                            value={editRegDraft.email}
-                            onChange={(e) =>
-                              setEditRegDraft({
-                                ...editRegDraft,
-                                email: e.target.value,
-                              })
-                            }
-                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink-2"
-                          />
+            <div className="grid-4">
+              <div className="card stat">
+                <div className="stat-label">
+                  <Users />
+                  Registered students
+                </div>
+                <div className="stat-value">{studentRegs.length}</div>
+                <div className="stat-meta">{vivaReadyCount} placement ready</div>
+              </div>
+              <div className="card stat">
+                <div className="stat-label">
+                  <BadgeCheck />
+                  Placed, full-time
+                </div>
+                <div className="stat-value">{acceptedFt.length}</div>
+                <div className="stat-meta">
+                  {(applications || []).length} application{(applications || []).length === 1 ? "" : "s"} so far
+                </div>
+              </div>
+              <div className="card stat">
+                <div className="stat-label">
+                  <IndianRupee />
+                  Median CTC
+                </div>
+                <div className="stat-value">
+                  {median === null ? "–" : (
+                    <>
+                      ₹ {median} <small>LPA</small>
+                    </>
+                  )}
+                </div>
+                <div className="stat-meta">
+                  {ctcs.length ? `Highest ₹ ${ctcs[ctcs.length - 1]} LPA` : "No accepted offers yet"}
+                </div>
+              </div>
+              <div className="card stat">
+                <div className="stat-label">
+                  <Building2 />
+                  Recruiters active
+                </div>
+                <div className="stat-value">{activeRecruiters}</div>
+                <div className="stat-meta">
+                  {jobs.length} drive{jobs.length === 1 ? "" : "s"} posted
+                </div>
+              </div>
+            </div>
+
+            <div className="grid-main">
+              <section className="card">
+                <div className="card-head">
+                  <h2>Needs your attention</h2>
+                </div>
+                {attention.length === 0 ? (
+                  <div className="empty">
+                    <CheckCircle2 />
+                    <p className="text-[12.5px]">Nothing waiting on you.</p>
+                  </div>
+                ) : (
+                  <ul className="list">
+                    {attention.map((a) => (
+                      <li key={a.key} className="list-row">
+                        <span className={a.tile}>{a.icon}</span>
+                        <div className="grow">
+                          <div className="list-title">{a.title}</div>
+                          {a.sub && <div className="list-sub">{a.sub}</div>}
                         </div>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenUserDossier(reg)}
-                            title="Click to view complete profile dossier"
-                            className="text-left font-semibold text-maroon-700 hover:text-maroon-700 underline decoration-maroon-700 hover:decoration-maroon-700 underline-offset-2 transition cursor-pointer"
-                          >
-                            {reg.fullName}
-                          </button>
-                          <div className="text-[11px] text-muted">
-                            {reg.email}
-                          </div>
-                        </>
-                      )}
-                    </td>
-                    <td className="py-3 pr-3">
-                      {isEditing ? (
-                        <select
-                          value={editRegDraft.role}
-                          onChange={(e) =>
-                            setEditRegDraft({
-                              ...editRegDraft,
-                              role: e.target.value as Exclude<Role, "ADMIN">,
-                            })
-                          }
-                          className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                        >
-                          <option value="STUDENT">STUDENT</option>
-                          <option value="RECRUITER">RECRUITER</option>
-                          <option value="EXAMINER">EXAMINER</option>
-                          <option value="PLACEMENT_COORDINATOR">
-                            PLACEMENT_COORDINATOR
-                          </option>
-                        </select>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold text-[11px]">
-                          {reg.role}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-3 text-ink-2">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          value={editRegDraft.orgOrDept}
-                          onChange={(e) =>
-                            setEditRegDraft({
-                              ...editRegDraft,
-                              orgOrDept: e.target.value,
-                            })
-                          }
-                          className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                        />
-                      ) : (
-                        <div>
-                          <div>{reg.orgOrDept}</div>
-                          {reg.role === "STUDENT" &&
-                            reg.studentProfileDetails && (
-                              <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
-                                <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
-                                  {reg.studentProfileDetails.programLevel} (
-                                  {reg.studentProfileDetails.degreeType.replace(
-                                    "_",
-                                    " ",
-                                  )}
-                                  )
-                                </span>
-                                <span className="px-2 py-0.5 rounded bg-info-bg text-info border border-[#c9daf3] font-semibold">
-                                  Track:{" "}
-                                  {reg.studentProfileDetails.applyingTrack}
-                                </span>
-                                <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
-                                  Diplomas:{" "}
-                                  {reg.studentProfileDetails
-                                    .hasDiplomaDataScience
-                                    ? "DS ✓"
-                                    : "DS ✗"}{" "}
-                                  •{" "}
-                                  {reg.studentProfileDetails
-                                    .hasDiplomaProgramming
-                                    ? "Prog ✓"
-                                    : "Prog ✗"}
-                                </span>
-                                <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink">
-                                  CGPA:{" "}
-                                  {reg.studentProfileDetails.cgpa || "N/A"} •
-                                  Backlogs:{" "}
-                                  {reg.studentProfileDetails.activeBacklogs}
-                                </span>
-                              </div>
-                            )}
-                        </div>
-                      )}
-                      {!isEditing &&
-                        reg.role === "EXAMINER" &&
-                        reg.examinerProfileDetails && (
-                          <div className="mt-2 p-2.5 rounded-xl bg-maroon-50 border border-maroon-100 text-xs space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                              <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
-                                {reg.examinerProfileDetails.organization} •{" "}
-                                {reg.examinerProfileDetails.designation}
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab(a.tab)}>
+                          {a.action}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="card">
+                <div className="card-head">
+                  <h2>Training funnel</h2>
+                </div>
+                <div className="card-body bars">
+                  {funnel.map(([label, n]) => (
+                    <div key={label} className="bar-row">
+                      <span>{label}</span>
+                      <div className="progress gold">
+                        <span style={{ width: `${studentRegs.length ? Math.round((n / studentRegs.length) * 100) : 0}%` }} />
+                      </div>
+                      <span className="num right">{n}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </>
+        );
+      })()}
+
+      {show("ACCOUNTS") && (() => {
+        const ROLE_LABEL: Record<string, string> = {
+          STUDENT: "Student",
+          RECRUITER: "Recruiter",
+          EXAMINER: "Examiner",
+          PLACEMENT_COORDINATOR: "Coordinator",
+          ADMIN: "Admin",
+        };
+        const STATUS: Record<string, [string, string]> = {
+          APPROVED: ["Active", "badge badge-success"],
+          PENDING: ["Waiting for approval", "badge badge-warning"],
+          REJECTED: ["Rejected", "badge badge-danger"],
+          WITHDRAWN: ["Withdrawn", "badge"],
+        };
+        const initialsOf = (name: string) =>
+          name
+            .replace(/\(.*?\)/g, "")
+            .split(/\s+/)
+            .filter((w) => /^[A-Za-z]/.test(w) && !/^(dr|prof|mr|ms|mrs)\.?$/i.test(w))
+            .slice(0, 2)
+            .map((w) => w[0].toUpperCase())
+            .join("") || "?";
+        const domainNote = (r: RegistrationRequestRecord) => {
+          const domain = r.email.split("@")[1]?.toLowerCase() || "";
+          if (/iitm\.ac\.in$/.test(domain)) return { ok: true, text: "IITM domain" };
+          if (/^(gmail|yahoo|outlook|hotmail|icloud|proton(mail)?)\./.test(domain)) return { ok: false, text: "Personal email" };
+          return { ok: true, text: "Company domain" };
+        };
+        const pendingRegs = registrations.filter((r: RegistrationRequestRecord) => r.status === "PENDING");
+        const filters: Array<[string, string]> = [
+          ["ALL", "All"],
+          ["STUDENT", "Students"],
+          ["RECRUITER", "Recruiters"],
+          ["EXAMINER", "Examiners"],
+          ["PLACEMENT_COORDINATOR", "Coordinators"],
+        ];
+        return (
+          <>
+            <div className="row gap-sm justify-end -mt-2">
+              <button type="button" className="btn btn-secondary" onClick={() => handleAdminDownloadRosterCsv("ALL")}>
+                <Download />
+                Export
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setCreatingAccount(true)}>
+                <UserPlus />
+                Create account
+              </button>
+            </div>
+
+            {pendingRegs.length > 0 && (
+              <section className="card card-accent">
+                <div className="card-head">
+                  <div>
+                    <h2>Waiting for approval</h2>
+                    <p>Check the organisation and email domain before approving.</p>
+                  </div>
+                  <span className="badge badge-warning plain">{pendingRegs.length} pending</span>
+                </div>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Role</th>
+                        <th>Organisation</th>
+                        <th>Email domain</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingRegs.map((reg: RegistrationRequestRecord) => {
+                        const note = domainNote(reg);
+                        return (
+                          <tr key={reg.id}>
+                            <td>
+                              <button type="button" className="link-btn cell-main" onClick={() => handleOpenUserDossier(reg)}>
+                                {reg.fullName}
+                              </button>
+                              <div className="cell-sub">{reg.email}</div>
+                            </td>
+                            <td>
+                              <span className={`badge plain ${reg.role === "EXAMINER" ? "badge-info" : "badge-brand"}`}>
+                                {ROLE_LABEL[reg.role] ?? reg.role}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink">
-                                {reg.examinerProfileDetails.yearsExperience} yrs
-                                exp
+                            </td>
+                            <td>{reg.orgOrDept.split("•")[0].trim()}</td>
+                            <td>
+                              <span className={`row gap-sm text-[13px] ${note.ok ? "" : "text-danger"}`}>
+                                {note.ok ? <CheckCircle2 className="w-4 h-4 text-success" /> : <AlertTriangle className="w-4 h-4" />}
+                                {note.text}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
-                                {reg.examinerProfileDetails.evaluationDomain}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                              <a
-                                href={reg.examinerProfileDetails.linkedinUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
-                              >
-                                Verify LinkedIn
-                              </a>
-                              {reg.examinerProfileDetails.cvDriveUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDriveDocPreview({
-                                      title: `${reg.fullName} — Examiner CV / ID`,
-                                      subtitle: `${reg.examinerProfileDetails?.organization} • ${reg.examinerProfileDetails?.designation}`,
-                                      url: reg.examinerProfileDetails!
-                                        .cvDriveUrl!,
-                                    })
-                                  }
-                                  className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold"
-                                >
-                                  Inline preview CV / ID
+                            </td>
+                            <td>
+                              <div className="table-actions">
+                                <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRegistrationDecision(reg.id, "REJECTED")}>
+                                  Reject
                                 </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      {!isEditing &&
-                        reg.role === "RECRUITER" &&
-                        reg.recruiterProfileDetails && (
-                          <div className="mt-2 p-2.5 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                              <span className="px-2 py-0.5 rounded bg-success-bg text-success font-semibold">
-                                {reg.recruiterProfileDetails.companyName} •{" "}
-                                {reg.recruiterProfileDetails.designation}
-                              </span>
-                              <span className="px-2 py-0.5 rounded bg-info-bg text-info border border-[#c9daf3]">
-                                HQ:{" "}
-                                {
-                                  reg.recruiterProfileDetails
-                                    .headquartersLocation
-                                }{" "}
-                                •{" "}
-                                {reg.recruiterProfileDetails.compensationRange}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                              <a
-                                href={reg.recruiterProfileDetails.linkedinUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
-                              >
-                                Verify LinkedIn
-                              </a>
-                              <a
-                                href={
-                                  reg.recruiterProfileDetails.companyWebsite
-                                }
-                                target="_blank"
-                                rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
-                              >
-                                Company website
-                              </a>
-                            </div>
-                          </div>
-                        )}
-                    </td>
-                    <td className="py-3 pr-3">
-                      {isEditing ? (
-                        <select
-                          value={editRegDraft.status}
-                          onChange={(e) =>
-                            setEditRegDraft({
-                              ...editRegDraft,
-                              status: e.target
-                                .value as RegistrationApprovalStatus,
-                            })
-                          }
-                          className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                        >
-                          <option value="APPROVED">APPROVED</option>
-                          <option value="PENDING">PENDING</option>
-                          <option value="REJECTED">REJECTED</option>
-                        </select>
-                      ) : (
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            reg.status === "APPROVED"
-                              ? "bg-success-bg text-success border border-[#bfe0cd]"
-                              : reg.status === "PENDING"
-                                ? "bg-warning-bg text-warning border border-[#f1d9a8]"
-                                : "bg-danger-bg text-danger border border-[#f2c4bf]"
-                          }`}
-                        >
-                          {reg.status}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        {isEditing ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleAdminSaveEditUser(reg.id)}
-                              className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px]"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingRegId(null)}
-                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px]"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenUserDossier(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold text-[11px] transition"
-                            >
-                              Full profile
-                            </button>
-                            {reg.status !== "APPROVED" && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleRegistrationDecision(reg.id, "APPROVED")
-                                }
-                                className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px] transition"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {reg.status !== "REJECTED" && (
-                              <button
-                                type="button"
-                                disabled={reg.status === "APPROVED"}
-                                title={
-                                  reg.status === "APPROVED"
-                                    ? "Approved accounts cannot be rejected. Use Edit or Delete instead."
-                                    : "Reject registration request"
-                                }
-                                onClick={() =>
-                                  handleRegistrationDecision(reg.id, "REJECTED")
-                                }
-                                className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition ${
-                                  reg.status === "APPROVED"
-                                    ? "bg-[#efecea] text-faint border border-line-strong cursor-not-allowed opacity-60"
-                                    : "bg-gold-400 hover:bg-[#f2cc00] text-ink"
-                                }`}
-                              >
-                                Reject
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleAdminStartEditUser(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px] transition"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAdminDeleteUser(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-danger hover:bg-[#912018] text-ink font-semibold text-[11px] transition"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      )}
+                                <button type="button" className="btn btn-success btn-sm" onClick={() => handleRegistrationDecision(reg.id, "APPROVED")}>
+                                  Approve
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
-      {/* 4. Master Job Drives Oversight & CRUD */}
-      {show("DRIVES") && (
-      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-semibold text-ink flex items-center gap-2">
-              <Briefcase className="w-4 h-4 text-success" />
-              All job drives
-            </h3>
-            <p className="text-xs text-muted">
-              Change pay, minimum CGPA or target domain on any recruiter's drive, or remove it.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              document
-                .getElementById("post-drive")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-            className="btn btn-primary btn-sm"
-          >
-            Post a new drive
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                <th className="py-2 pr-3">Code</th>
-                <th className="py-2 pr-3">Company and role</th>
-                <th className="py-2 pr-3">Domain and track</th>
-                <th className="py-2 pr-3">Compensation</th>
-                <th className="py-2 pr-3">Min CGPA</th>
-                <th className="py-2 text-right">Drive CRUD</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-xs">
-              {jobs.map((job: JobDriveItem) => {
-                const isJobEditing = editingJobId === job.id;
-                return (
-                  <tr key={job.id} className="hover:bg-surface-2">
-                    <td className="py-2.5 pr-3 font-mono text-maroon-700">
-                      {job.jobCode}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      {isJobEditing ? (
-                        <div className="space-y-1">
-                          <input
-                            type="text"
-                            value={editJobDraft.companyName}
-                            onChange={(e) =>
-                              setEditJobDraft({
-                                ...editJobDraft,
-                                companyName: e.target.value,
-                              })
-                            }
-                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                          />
-                          <input
-                            type="text"
-                            value={editJobDraft.title}
-                            onChange={(e) =>
-                              setEditJobDraft({
-                                ...editJobDraft,
-                                title: e.target.value,
-                              })
-                            }
-                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink-2"
-                          />
-                        </div>
-                      ) : (
-                        <>
-                          <div className="font-semibold text-ink">
-                            {job.companyName}
-                          </div>
-                          <div className="text-[11px] text-muted">
-                            {job.title}
-                          </div>
-                        </>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      {isJobEditing ? (
-                        <div className="space-y-1">
-                          <select
-                            value={editJobDraft.domain}
-                            onChange={(e) =>
-                              setEditJobDraft({
-                                ...editJobDraft,
-                                domain: e.target.value as QuizDomainOption,
-                              })
-                            }
-                            className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                          >
-                            <option value="DATA_SCIENCE">DATA_SCIENCE</option>
-                            <option value="SOFTWARE_DEVELOPMENT">
-                              SOFTWARE_DEVELOPMENT
-                            </option>
-                          </select>
-                          <select
-                            value={editJobDraft.roleType}
-                            onChange={(e) =>
-                              setEditJobDraft({
-                                ...editJobDraft,
-                                roleType: e.target.value as
-                                  | "INTERNSHIP"
-                                  | "FULL_TIME",
-                              })
-                            }
-                            className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                          >
-                            <option value="INTERNSHIP">INTERNSHIP</option>
-                            <option value="FULL_TIME">FULL_TIME</option>
-                          </select>
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink text-[11px]">
-                            {job.domain}
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 text-[11px]">
-                            {job.roleType}
-                          </span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3 text-success font-semibold">
-                      {isJobEditing ? (
-                        <input
-                          type="text"
-                          value={editJobDraft.compensation}
-                          onChange={(e) =>
-                            setEditJobDraft({
-                              ...editJobDraft,
-                              compensation: e.target.value,
-                            })
-                          }
-                          className="w-32 px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                        />
-                      ) : (
-                        job.compensation
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3 text-ink">
-                      {isJobEditing ? (
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={editJobDraft.minCgpa}
-                          onChange={(e) =>
-                            setEditJobDraft({
-                              ...editJobDraft,
-                              minCgpa: e.target.value,
-                            })
-                          }
-                          className="w-20 px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
-                        />
-                      ) : (
-                        job.minCgpa.toFixed(2)
-                      )}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {isJobEditing ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleAdminSaveEditJob(job.id)}
-                              className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px]"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingJobId(null)}
-                              className="px-2.5 py-1 rounded-lg bg-[#efecea] text-ink font-semibold text-[11px]"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleAdminStartEditJob(job)}
-                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px]"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAdminDeleteJob(job)}
-                              className="px-2.5 py-1 rounded-lg bg-danger hover:bg-[#912018] text-ink font-semibold text-[11px]"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      )}
-
-      {/* 5. Immutable Governance & Audit Ledger */}
-      {show("AUDIT") && (
-      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-ink flex items-center gap-2">
-              <Activity className="w-5 h-5 text-maroon-700" />
-              Audit log
-            </h2>
-            <p className="text-xs text-muted">
-              A permanent record of registrations, assessments, viva evaluations and eligibility decisions. Entries cannot be edited or deleted.
-            </p>
-          </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
-            {auditLogs.length} Events
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                <th className="py-2 pr-3">ID / time</th>
-                <th className="py-2 pr-3">Actor and role</th>
-                <th className="py-2 pr-3">Action and details</th>
-                <th className="py-2 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-xs">
-              {auditLogs.map((log: AuditEntry) => (
-                <tr key={log.id} className="hover:bg-surface-2">
-                  <td className="py-2.5 pr-3 font-mono text-muted">
-                    <div>{log.id}</div>
-                    <div className="text-[11px] text-faint">
-                      {log.timestamp}
-                    </div>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    <div className="font-semibold text-ink">
-                      {log.actor}
-                    </div>
-                    <div className="text-[11px] text-maroon-700">
-                      {log.role}
-                    </div>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    <div className="font-semibold text-ink">
-                      {log.action}
-                    </div>
-                    <div className="text-[11px] text-muted">
-                      {log.resource}
-                    </div>
-                  </td>
-                  <td className="py-2.5 text-right">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        log.status === "BLOCKED"
-                          ? "bg-danger-bg text-danger border border-[#f2c4bf]"
-                          : "bg-success-bg text-success border border-[#bfe0cd]"
-                      }`}
+            <section className="card">
+              <div className="toolbar">
+                <div className="input-icon">
+                  <Search />
+                  <input
+                    className="input"
+                    placeholder="Search name, email or organisation"
+                    aria-label="Search accounts"
+                    value={adminDirectorySearch}
+                    onChange={(e) => setAdminDirectorySearch(e.target.value)}
+                  />
+                </div>
+                <div className="row gap-sm">
+                  {filters.map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={adminDirectoryRoleFilter === key}
+                      className={`chip${adminDirectoryRoleFilter === key ? " on" : ""}`}
+                      onClick={() => setAdminDirectoryRoleFilter(key)}
                     >
-                      {log.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      )}
+                      {label}
+                      {key === "ALL" && <span className="num">{registrations.length}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filteredDirectory.length === 0 ? (
+                <div className="empty">
+                  <p className="text-[12.5px]">No accounts match.</p>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Role</th>
+                        <th>Organisation or programme</th>
+                        <th>Status</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDirectory.map((reg: RegistrationRequestRecord) => {
+                        const [label, cls] = STATUS[reg.status] ?? [reg.status, "badge"];
+                        return (
+                          <tr key={reg.id}>
+                            <td>
+                              <div className="row">
+                                <span className="avatar avatar-sm">{initialsOf(reg.fullName)}</span>
+                                <div className="min-w-0">
+                                  <button type="button" className="link-btn cell-main" onClick={() => handleOpenUserDossier(reg)}>
+                                    {reg.fullName}
+                                  </button>
+                                  <div className="cell-sub">{reg.email}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td>{ROLE_LABEL[reg.role] ?? reg.role}</td>
+                            <td>{reg.orgOrDept.split("•").slice(0, 2).join(" · ")}</td>
+                            <td>
+                              <span className={cls}>{label}</span>
+                            </td>
+                            <td>
+                              <div className="table-actions">
+                                {confirmRemoveId === reg.id ? (
+                                  <>
+                                    <span className="text-[12.5px] muted">Delete this account?</span>
+                                    <button
+                                      type="button"
+                                      className="btn btn-danger btn-sm"
+                                      onClick={() => {
+                                        setConfirmRemoveId(null);
+                                        handleAdminDeleteUser(reg);
+                                      }}
+                                    >
+                                      Delete
+                                    </button>
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmRemoveId(null)}>
+                                      Keep
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleAdminStartEditUser(reg)}>
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-ghost btn-sm text-danger"
+                                      onClick={() => setConfirmRemoveId(reg.id)}
+                                    >
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {(creatingAccount || editingRegId) && (
+              <div
+                className="modal-backdrop open"
+                role="presentation"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) {
+                    setCreatingAccount(false);
+                    setEditingRegId(null);
+                  }
+                }}
+              >
+                {editingRegId ? (
+                  <form
+                    className="modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="acc-edit-title"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAdminSaveEditUser(editingRegId);
+                    }}
+                  >
+                    <div className="modal-head">
+                      <div>
+                        <h2 id="acc-edit-title">Edit account</h2>
+                        <p>Changing the role or status signs the person out everywhere.</p>
+                      </div>
+                      <button type="button" className="icon-btn" aria-label="Close" onClick={() => setEditingRegId(null)}>
+                        <X />
+                      </button>
+                    </div>
+                    <div className="modal-body">
+                      <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor="ea-name">Full name</label>
+                          <input id="ea-name" className="input" required value={editRegDraft.fullName} onChange={(e) => setEditRegDraft({ ...editRegDraft, fullName: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ea-email">Email</label>
+                          <input id="ea-email" className="input" type="email" required value={editRegDraft.email} onChange={(e) => setEditRegDraft({ ...editRegDraft, email: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ea-role">Role</label>
+                          <select id="ea-role" className="select" value={editRegDraft.role} onChange={(e) => setEditRegDraft({ ...editRegDraft, role: e.target.value as Role })}>
+                            {Object.entries(ROLE_LABEL)
+                              .filter(([k]) => k !== "ADMIN")
+                              .map(([k, l]) => (
+                                <option key={k} value={k}>
+                                  {l}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ea-status">Status</label>
+                          <select
+                            id="ea-status"
+                            className="select"
+                            value={editRegDraft.status}
+                            onChange={(e) => setEditRegDraft({ ...editRegDraft, status: e.target.value as RegistrationApprovalStatus })}
+                          >
+                            <option value="APPROVED">Active</option>
+                            <option value="PENDING">Waiting for approval</option>
+                            <option value="REJECTED">Rejected</option>
+                          </select>
+                        </div>
+                        <div className="field full">
+                          <label htmlFor="ea-org">Organisation or department</label>
+                          <input id="ea-org" className="input" value={editRegDraft.orgOrDept} onChange={(e) => setEditRegDraft({ ...editRegDraft, orgOrDept: e.target.value })} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="modal-foot">
+                      <button type="button" className="btn btn-secondary" onClick={() => setEditingRegId(null)}>
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary">
+                        Save changes
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form
+                    className="modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="acc-new-title"
+                    onSubmit={async (e) => {
+                      if (await handleAdminCreateUser(e)) setCreatingAccount(false);
+                    }}
+                  >
+                    <div className="modal-head">
+                      <div>
+                        <h2 id="acc-new-title">Create an account</h2>
+                        <p>The person signs in with this email and password.</p>
+                      </div>
+                      <button type="button" className="icon-btn" aria-label="Close" onClick={() => setCreatingAccount(false)}>
+                        <X />
+                      </button>
+                    </div>
+                    <div className="modal-body">
+                      <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor="na-name">Full name</label>
+                          <input id="na-name" className="input" required value={adminNewFullName} onChange={(e) => setAdminNewFullName(e.target.value)} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="na-email">Email</label>
+                          <input id="na-email" className="input" type="email" required value={adminNewEmail} onChange={(e) => setAdminNewEmail(e.target.value)} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="na-pw">Password</label>
+                          <input id="na-pw" className="input" type="password" required minLength={12} autoComplete="new-password" value={adminNewPassword} onChange={(e) => setAdminNewPassword(e.target.value)} />
+                          <span className="hint">At least 12 characters.</span>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="na-role">Role</label>
+                          <select id="na-role" className="select" value={adminNewRole} onChange={(e) => setAdminNewRole(e.target.value as Role)}>
+                            {Object.entries(ROLE_LABEL)
+                              .filter(([k]) => k !== "ADMIN")
+                              .map(([k, l]) => (
+                                <option key={k} value={k}>
+                                  {l}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="na-org">Organisation or department</label>
+                          <input id="na-org" className="input" value={adminNewOrgOrDept} onChange={(e) => setAdminNewOrgOrDept(e.target.value)} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="na-status">Status</label>
+                          <select
+                            id="na-status"
+                            className="select"
+                            value={adminNewStatus}
+                            onChange={(e) => setAdminNewStatus(e.target.value as RegistrationApprovalStatus)}
+                          >
+                            <option value="APPROVED">Active</option>
+                            <option value="PENDING">Waiting for approval</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="modal-foot">
+                      <button type="button" className="btn btn-secondary" onClick={() => setCreatingAccount(false)}>
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary">
+                        Create account
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+          </>
+        );
+      })()}
+
+      {show("AUDIT") && (() => {
+        const ROLE_LABEL: Record<string, string> = {
+          STUDENT: "Student",
+          RECRUITER: "Recruiter",
+          EXAMINER: "Examiner",
+          PLACEMENT_COORDINATOR: "Coordinator",
+          ADMIN: "Admin",
+          SYSTEM: "System",
+        };
+        const humanAction = (a: string) => {
+          if (/LOGIN$/.test(a)) return "Signed in";
+          if (/LOGOUT$/.test(a)) return "Signed out";
+          const t = a.replace(/_/g, " ").toLowerCase().trim();
+          return t.charAt(0).toUpperCase() + t.slice(1);
+        };
+        const nameById = new Map<string, string>(
+          (registrations as RegistrationRequestRecord[]).map((r) => [r.id.toLowerCase(), r.fullName]),
+        );
+        const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+        const who = (actor: string, role: string) => {
+          if (!UUID.test(actor)) return actor;
+          UUID.lastIndex = 0;
+          return nameById.get(actor.toLowerCase()) ?? (role === "ADMIN" ? "Placement office" : "Unknown user");
+        };
+        const detail = (text: string) =>
+          text
+            .replace(/^BRULE-\d+:?\s*/, "")
+            .replace(/^User\s*•\s*/, "")
+            .replace(UUID, (id) => nameById.get(id.toLowerCase()) ?? "another account");
+        const actionTone = (a: string, status: string) =>
+          /LOGIN|LOGOUT|SIGN/.test(a) && status !== "BLOCKED"
+            ? "badge plain"
+            : status === "BLOCKED" || /REJECT|DELETE|BLOCK|FAIL|REVOK/.test(a)
+            ? "badge badge-danger plain"
+            : /APPROV|ACCEPT|PASS|READY/.test(a)
+              ? "badge badge-success plain"
+              : /OFFER/.test(a)
+                ? "badge badge-gold plain"
+                : /CREATE|REGISTER|SCHEDUL|PUBLISH/.test(a)
+                  ? "badge badge-info plain"
+                  : "badge badge-brand plain";
+        const q = auditSearch.trim().toLowerCase();
+        const rows = (auditLogs as AuditEntry[]).filter((log) => {
+          if (auditFilter === "BLOCKED" && log.status !== "BLOCKED") return false;
+          if (auditFilter === "NO_SIGNIN" && /LOGIN|LOGOUT/.test(log.action)) return false;
+          if (!["ALL", "BLOCKED", "NO_SIGNIN"].includes(auditFilter) && log.role !== auditFilter) return false;
+          if (!q) return true;
+          return `${who(log.actor, log.role)} ${log.action} ${detail(log.resource)}`.toLowerCase().includes(q);
+        });
+        return (
+          <section className="card">
+            <div className="toolbar">
+              <div className="input-icon">
+                <Search />
+                <input
+                  className="input"
+                  placeholder="Search actor, action or detail"
+                  aria-label="Search the audit log"
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                />
+              </div>
+              <select className="select w-auto" aria-label="Filter entries" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)}>
+                <option value="ALL">Everyone</option>
+                <option value="ADMIN">Admins</option>
+                <option value="PLACEMENT_COORDINATOR">Coordinators</option>
+                <option value="EXAMINER">Examiners</option>
+                <option value="RECRUITER">Recruiters</option>
+                <option value="STUDENT">Students</option>
+                <option value="NO_SIGNIN">Hide sign-ins</option>
+                <option value="BLOCKED">Blocked actions only</option>
+              </select>
+              <span className="badge badge-success plain ml-auto">
+                <Lock className="w-3 h-3" />
+                Write-once
+              </span>
+            </div>
+            {rows.length === 0 ? (
+              <div className="empty">
+                <p className="text-[12.5px]">{auditLogs.length === 0 ? "Nothing recorded yet." : "No entries match."}</p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Actor</th>
+                      <th>Action</th>
+                      <th>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, auditLimit).map((log) => (
+                      <tr key={log.id}>
+                        <td className="num nowrap">{log.timestamp}</td>
+                        <td>
+                          <div className="cell-main">{who(log.actor, log.role)}</div>
+                          <div className="cell-sub">{ROLE_LABEL[log.role] ?? log.role}</div>
+                        </td>
+                        <td>
+                          <span className={actionTone(log.action, log.status)}>{humanAction(log.action)}</span>
+                          {log.status === "BLOCKED" && <div className="cell-sub">Blocked</div>}
+                        </td>
+                        <td className="text-[13px]">{/LOGIN$|LOGOUT$/.test(log.action) ? "" : detail(log.resource)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="card-foot row-between">
+              <span className="text-[13px] muted">
+                Showing {Math.min(auditLimit, rows.length)} of {rows.length} entries
+              </span>
+              {rows.length > auditLimit && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAuditLimit((n) => n + 25)}>
+                  Show more
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Student Complete Dossier Modal (Scorecard, Profile, Skills & Resumes) */}
       {studentDossierModal && (
@@ -2271,205 +2083,73 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 
       {/* Consolidated Student Training & Readiness Matrix (L1-L3 + IIC Points + Badges + Viva) */}
       {show("DASHBOARD") && (
-      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-ink">
-              Training progress by student
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Each student's progress through Level 1 soft skills (80%), Level 2 focus finder (60%), Level 3 hire tracking, activity points and the viva.
-            </p>
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>Training progress</h2>
+              <p>Level 1 needs 80%, Level 2 needs 60%. The viva decides placement readiness.</p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleDownloadFullTrainingReportCsv}
-            className="px-3.5 py-2 rounded-xl bg-success hover:bg-[#17643f] text-white text-xs font-semibold shadow-sm"
-          >
-            Export Full Training Matrix (.csv)
-          </button>
-        </div>
-
-        {(() => {
-          const studentRows = (registrations || []).filter(
-            (r: any) => r.role === "STUDENT",
-          );
-          if (studentRows.length === 0) {
-            return (
-              <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-muted">
-                No registered student records found.
-              </div>
-            );
-          }
-          return (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-surface-2 text-muted border-b border-line">
+          {trainingRows.length === 0 ? (
+            <div className="empty">
+              <p className="text-[12.5px]">No students have registered yet.</p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="py-2.5 px-3">Student and roll</th>
-                    <th className="py-2.5 px-3">Level 1 (80% cutoff)</th>
-                    <th className="py-2.5 px-3">Level 2 (60% cutoff)</th>
-                    <th className="py-2.5 px-3">Level 3 (test / AI mock)</th>
-                    <th className="py-2.5 px-3">IIC activity pts</th>
-                    <th className="py-2.5 px-3">Quiz badges</th>
-                    <th className="py-2.5 px-3">One-on-one viva verdict</th>
+                    <th>Student</th>
+                    <th>Level 1</th>
+                    <th>Level 2</th>
+                    <th>Level 3</th>
+                    <th className="right">Activity points</th>
+                    <th className="right">Badges</th>
+                    <th>Viva</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line bg-surface-2">
-                  {studentRows.map((st: any) => {
-                    const roll = String(st.email || "")
-                      .split("@")[0]
-                      .trim()
-                      .toUpperCase();
-                    const stages =
-                      (trainingStagesByRoll && trainingStagesByRoll[roll]) ||
-                      trainingStages ||
-                      [];
-                    const l1 = stages.filter((s: any) => s.level === 1);
-                    const l2 = stages.filter((s: any) => s.level === 2);
-                    const l1Obt = l1.reduce(
-                      (acc: number, s: any) => acc + (s.obtainedMarks || 0),
-                      0,
-                    );
-                    const l1Max =
-                      l1.reduce(
-                        (acc: number, s: any) => acc + (s.maxMarks || 0),
-                        0,
-                      ) || 120;
-                    const l2Obt = l2.reduce(
-                      (acc: number, s: any) => acc + (s.obtainedMarks || 0),
-                      0,
-                    );
-                    const l2Max =
-                      l2.reduce(
-                        (acc: number, s: any) => acc + (s.maxMarks || 0),
-                        0,
-                      ) || 80;
-                    const l3s1 = stages.find((s: any) => s.id === "L3-S1");
-                    const l3s2 = stages.find((s: any) => s.id === "L3-S2");
-                    const subs = (activitySubmissions || []).filter(
-                      (sub: any) =>
-                        String(sub.studentEmail || "")
-                          .split("@")[0]
-                          .trim()
-                          .toUpperCase() === roll,
-                    );
-                    const approvedPts = subs
-                      .filter((s: any) => s.reviewStatus === "APPROVED")
-                      .reduce(
-                        (acc: number, s: any) => acc + (s.pointsAwarded || 5),
-                        0,
-                      );
-                    const pendingCnt = subs.filter(
-                      (s: any) => s.reviewStatus === "PENDING_COORDINATOR",
-                    ).length;
-                    const stBadges = (badges || []).filter(
-                      (b: any) =>
-                        !b.studentRoll ||
-                        String(b.studentRoll).trim().toUpperCase() === roll,
-                    );
-                    const ev = (evaluations || []).find(
-                      (e: any) =>
-                        String(e.studentRoll || "")
-                          .trim()
-                          .toUpperCase() === roll,
-                    );
-                    const slot = (oneOnOneSlots || []).find(
-                      (sl: any) =>
-                        String(sl.studentEmail || "")
-                          .split("@")[0]
-                          .trim()
-                          .toUpperCase() === roll,
-                    );
-
-                    return (
-                      <tr key={st.id} className="hover:bg-white">
-                        <td className="py-2.5 px-3">
-                          <div className="font-semibold text-ink">
-                            {st.fullName}
-                          </div>
-                          <div className="font-mono text-[11px] text-maroon-700">
-                            {roll}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`font-semibold ${l1Obt >= Math.round(l1Max * 0.8) ? "text-success" : "text-warning"}`}
-                          >
-                            {l1Obt}/{l1Max}
-                          </span>
-                          <span className="block text-[10px] text-muted">
-                            {l1Obt >= Math.round(l1Max * 0.8)
-                              ? "PASSED"
-                              : "In Progress"}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`font-semibold ${l2Obt >= Math.round(l2Max * 0.6) ? "text-success" : "text-warning"}`}
-                          >
-                            {l2Obt}/{l2Max}
-                          </span>
-                          <span className="block text-[10px] text-muted">
-                            {l2Obt >= Math.round(l2Max * 0.6)
-                              ? "PASSED"
-                              : "In Progress"}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-[11px] text-ink">
-                          <div>
-                            Test:{" "}
-                            {l3s1
-                              ? `${l3s1.obtainedMarks}/${l3s1.maxMarks}`
-                              : "0/25"}
-                          </div>
-                          <div className="text-muted">
-                            Mock: {l3s2?.statusText || "Pending"}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span className="font-semibold text-success">
-                            {approvedPts} pts
-                          </span>
-                          {pendingCnt > 0 && (
-                            <span className="block text-[10px] text-warning">
-                              {pendingCnt} pending review
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-[11px] text-ink">
-                          {stBadges.length} badge(s)
-                        </td>
-                        <td className="py-2.5 px-3">
-                          {ev ? (
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                ev.isPlacementReady
-                                  ? "bg-success-bg text-success"
-                                  : "bg-warning-bg text-warning"
-                              }`}
-                            >
-                              {ev.isPlacementReady
-                                ? "PLACEMENT READY"
-                                : "REMEDIAL"}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-muted">
-                              {slot
-                                ? `Scheduled (${slot.date})`
-                                : "Pending Viva"}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                <tbody>
+                  {trainingRows.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <div className="cell-main">{r.name}</div>
+                        <div className="cell-sub mono">{r.roll}</div>
+                      </td>
+                      <td className="num">
+                        {r.l1Obt} / {r.l1Max}
+                        <div className="cell-sub">{r.l1Passed ? "Passed" : "In progress"}</div>
+                      </td>
+                      <td className="num">
+                        {r.l2Obt} / {r.l2Max}
+                        <div className="cell-sub">{r.l2Passed ? "Passed" : "In progress"}</div>
+                      </td>
+                      <td>
+                        Test {r.l3Test}
+                        <div className="cell-sub">Mock interview: {r.l3Mock}</div>
+                      </td>
+                      <td className="num right">
+                        {r.points}
+                        {r.pendingCnt > 0 && <div className="cell-sub">{r.pendingCnt} to review</div>}
+                      </td>
+                      <td className="num right">{r.badgeCount}</td>
+                      <td>
+                        {r.verdict === "READY" ? (
+                          <span className="badge badge-success">Placement ready</span>
+                        ) : r.verdict === "REMEDIAL" ? (
+                          <span className="badge badge-warning">Needs another viva</span>
+                        ) : r.slotDate ? (
+                          <span className="text-[13px]">Booked for {r.slotDate}</span>
+                        ) : (
+                          <span className="muted text-[13px]">Not booked</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-          );
-        })()}
-      </div>
+          )}
+        </section>
       )}
     </div>
   );

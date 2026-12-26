@@ -1,42 +1,34 @@
+import { useState } from "react";
 import {
   AlertTriangle,
   Briefcase,
-  Building2,
-  CheckCircle2,
   FileText,
-  Send,
-  XCircle,
+  CheckCircle2,
+  Search,
+  Plus,
+  X,
+  Download,
 } from "lucide-react";
-import { normalizeStudentRoll } from "../utils/validation";
 import type {
   AppStatusOption,
-  InterviewScheduleRecord,
   JobApplicationRecord,
   JobDriveItem,
   JobRoleTypeOption,
-  OfferLetterRecord,
   QuizDomainOption,
   RegistrationRequestRecord,
-  ResumeItem,
 } from "../types/portal";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function RecruitmentPortal({ ctx }: { ctx: any }) {
+  const [adminPosting, setAdminPosting] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const {
-    activeBacklogs,
     activeJdModalJob,
     applications,
-    cgpaInput,
-    evaluateEligibilityForDrive,
-    fullName,
-    getActiveStudentBadges,
-    getActiveStudentEvaluation,
-    handleApplyToDrive,
     handleCreateNewDrive,
     handleJdPdfUpload,
     handleOpenRecruiterCandidateDossier,
     handleUpdateApplicationStatus,
-    interviews,
     jobAlert,
     jobs,
     newApplicationDeadline,
@@ -56,17 +48,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
     newRoleType,
     newSelectionRounds,
     newWorkMode,
-    offers,
-    opportunityDomainFilter,
     opportunitySearchQuery,
     opportunityTrackFilter,
-    programLevel,
     recruiterShowAllDrives,
     recruiterWorkspaceView,
     registrations,
-    resolveActiveStudentRoll,
-    resumes,
-    selectedResumeIdForApply,
     setActiveJdModalJob,
     setActiveTab,
     setJobAlert,
@@ -88,115 +74,25 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
     setNewRoleType,
     setNewSelectionRounds,
     setNewWorkMode,
-    setOpportunityDomainFilter,
     setOpportunitySearchQuery,
     setOpportunityTrackFilter,
     setRecruiterWorkspaceView,
-    setSelectedResumeIdForApply,
-    studentApplyingTrack,
-    studentTargetDomain,
     user,
   } = ctx;
 
-  const studentSection: string = ctx.studentSection || "JOBS";
 
   return (
-    <div className="space-y-8">
-      {/* Live Student Eligibility Context Strip (Student View Only) */}
-      {user.role === "STUDENT" && studentSection === "JOBS" && (
-        <div className="bg-white border border-line rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <div>
-              <span className="text-faint block">Candidate</span>
-              <span className="font-semibold text-ink">
-                {fullName} ({user.name})
-              </span>
-            </div>
-            <div className="h-7 w-px bg-[#efecea]" />
-            <div>
-              <span className="text-faint block">CGPA / backlogs</span>
-              <span className="font-semibold text-ink">
-                {parseFloat(cgpaInput || "0").toFixed(2)} / {activeBacklogs}{" "}
-                Backlogs
-              </span>
-            </div>
-            <div className="h-7 w-px bg-[#efecea]" />
-            <div>
-              <span className="text-faint block">Program level</span>
-              <span className="font-semibold text-maroon-700">
-                {programLevel}
-              </span>
-            </div>
-            <div className="h-7 w-px bg-[#efecea]" />
-            <div>
-              <span className="text-faint block">Examiner readiness</span>
-              <span
-                className={`font-semibold ${
-                  getActiveStudentEvaluation()?.isPlacementReady
-                    ? "text-success"
-                    : "text-warning"
-                }`}
-              >
-                {getActiveStudentEvaluation()?.isPlacementReady
-                  ? "READY (Verified)"
-                  : "Pending Viva Sign-off"}
-              </span>
-            </div>
-            <div className="h-7 w-px bg-[#efecea]" />
-            <div>
-              <span className="text-faint block">Verified quiz badges</span>
-              <span className="font-semibold text-success">
-                {getActiveStudentBadges().length} Earned
-              </span>
-            </div>
-          </div>
-
-          {user.role === "STUDENT" && resumes.length > 0 && (
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted">Apply with resume:</span>
-              <select
-                value={selectedResumeIdForApply}
-                onChange={(e) => setSelectedResumeIdForApply(e.target.value)}
-                className="px-3 py-1.5 rounded-lg bg-surface-2 border border-line text-ink"
-              >
-                {resumes.map((r: ResumeItem) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title} ({r.targetRole})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-      )}
-
+    <div className="stack">
       {jobAlert && (
-        <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
-            jobAlert.type === "OK"
-              ? "bg-success-bg border-[#bfe0cd] text-success"
-              : "bg-danger-bg border-[#f2c4bf] text-danger"
-          }`}
-        >
-          <div className="flex items-start gap-2">
-            {jobAlert.type === "OK" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            )}
-            <span>{jobAlert.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setJobAlert(null)}
-            className="px-2 py-0.5 rounded bg-white hover:bg-[#efecea] text-ink-2 text-[11px] shrink-0"
-          >
+        <div className={`alert ${jobAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+          {jobAlert.type === "OK" ? <CheckCircle2 /> : <AlertTriangle />}
+          <span className="grow">{jobAlert.text}</span>
+          <button type="button" className="link-btn" onClick={() => setJobAlert(null)}>
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Clean Recruiter Workspace Navigation Bar (Prevents Cluttered Stacked Screens) */}
       {user.role === "RECRUITER" &&
         ctx.recruiterSection !== "CANDIDATES" &&
         (() => {
@@ -246,301 +142,206 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           );
         })()}
 
-      {/* Recruiter / Admin Job Drive Publisher */}
-      {(user.role === "ADMIN" ||
-        (user.role === "RECRUITER" &&
-          recruiterWorkspaceView === "POST_DRIVE")) && (
-        <div id="post-drive" className="bg-white border border-maroon-100 rounded-2xl p-6 scroll-mt-20">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-maroon-700" />
-              <h2 className="font-semibold text-ink">
-                Post a new drive
-              </h2>
+      {/* Post a new drive (recruiter tab, or admin on demand) */}
+      {((user.role === "ADMIN" && adminPosting) ||
+        (user.role === "RECRUITER" && recruiterWorkspaceView === "POST_DRIVE")) && (
+        <form
+          id="post-drive"
+          className="card scroll-mt-20"
+          onSubmit={(e) => {
+            const ok = handleCreateNewDrive(e);
+            if (ok && user.role === "ADMIN") setAdminPosting(false);
+          }}
+        >
+          <div className="card-head">
+            <div>
+              <h2>Post a new drive</h2>
+              <p>One drive per role. Students who don't meet the rules below can't apply.</p>
             </div>
             {user.role === "RECRUITER" && (
               <button
                 type="button"
+                className="btn btn-secondary btn-sm"
                 onClick={() => {
                   const matched = registrations.find(
                     (r: RegistrationRequestRecord) =>
-                      r.email.toLowerCase() === user.email.toLowerCase() &&
-                      r.role === "RECRUITER",
+                      r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER",
                   );
-                  if (matched?.recruiterProfileDetails) {
-                    setNewCompany(matched.recruiterProfileDetails.companyName);
-                    setNewLocation(
-                      `${matched.recruiterProfileDetails.hiringLocations} (${matched.recruiterProfileDetails.workMode})`,
-                    );
-                    setNewCompensation(
-                      matched.recruiterProfileDetails.compensationRange,
-                    );
+                  const d = matched?.recruiterProfileDetails;
+                  if (d) {
+                    if (d.companyName) setNewCompany(d.companyName);
+                    if (d.hiringLocations) setNewLocation(d.hiringLocations);
+                    if (d.compensationRange) setNewCompensation(d.compensationRange);
                   } else if (matched?.orgOrDept) {
                     setNewCompany(matched.orgOrDept.split("(")[0].trim());
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-[11px] font-semibold text-maroon-700"
               >
-                Auto-fill my company and locations
+                Fill from company profile
+              </button>
+            )}
+            {user.role === "ADMIN" && (
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setAdminPosting(false)}>
+                <X />
               </button>
             )}
           </div>
-          <form
-            onSubmit={handleCreateNewDrive}
-            className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
-          >
+          <div className="card-body stack">
             <div>
-              <label className="block text-muted mb-1">Drive code</label>
-              <input
-                type="text"
-                value={newJobCode}
-                onChange={(e) => setNewJobCode(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">Company name</label>
-              <input
-                type="text"
-                value={newCompany}
-                onChange={(e) => setNewCompany(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-muted mb-1">Role title</label>
-              <input
-                type="text"
-                value={newJobTitle}
-                onChange={(e) => setNewJobTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">Role type</label>
-              <select
-                value={newRoleType}
-                onChange={(e) =>
-                  setNewRoleType(e.target.value as JobRoleTypeOption)
-                }
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              >
-                <option value="INTERNSHIP">Internship</option>
-                <option value="FULL_TIME">Full-Time</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Target Domain <span className="text-danger">*</span>
-              </label>
-              <select
-                required
-                value={newJobDomain}
-                onChange={(e) =>
-                  setNewJobDomain(e.target.value as QuizDomainOption | "")
-                }
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              >
-                <option value="">Select domain (required)...</option>
-                <option value="DATA_SCIENCE">Data Science</option>
-                <option value="SOFTWARE_DEVELOPMENT">
-                  Software Development
-                </option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Compensation / stipend
-              </label>
-              <input
-                type="text"
-                value={newCompensation}
-                onChange={(e) => setNewCompensation(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Min CGPA cutoff
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                max="10"
-                value={newMinCgpa}
-                onChange={(e) => setNewMinCgpa(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">Work mode</label>
-              <select
-                value={newWorkMode}
-                onChange={(e) =>
-                  setNewWorkMode(
-                    e.target.value as "HYBRID" | "ONSITE" | "REMOTE",
-                  )
-                }
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              >
-                <option value="HYBRID">Hybrid</option>
-                <option value="ONSITE">On-Site</option>
-                <option value="REMOTE">Remote</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-muted mb-1">Location(s)</label>
-              <input
-                type="text"
-                value={newLocation}
-                onChange={(e) => setNewLocation(e.target.value)}
-                placeholder="Bengaluru / Chennai / Remote"
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                No. of openings
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={newOpeningsCount}
-                onChange={(e) => setNewOpeningsCount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Application deadline
-              </label>
-              <input
-                type="date"
-                value={newApplicationDeadline}
-                onChange={(e) => setNewApplicationDeadline(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Max active backlogs
-              </label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                value={newMaxBacklogs}
-                onChange={(e) => setNewMaxBacklogs(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-muted mb-1">
-                Required Skillsets (comma-separated)
-              </label>
-              <input
-                type="text"
-                value={newRequiredSkillsInput}
-                onChange={(e) => setNewRequiredSkillsInput(e.target.value)}
-                placeholder="Python, SQL, Machine Learning, React"
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-muted mb-1">
-                Selection rounds
-              </label>
-              <input
-                type="text"
-                value={newSelectionRounds}
-                onChange={(e) => setNewSelectionRounds(e.target.value)}
-                placeholder="OA → Tech Round → HR"
-                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-              />
-            </div>
-
-            {/* Dual-Mode Job Description: Plain Text OR PDF Upload */}
-            <div className="sm:col-span-4 grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-line">
-              <div className="lg:col-span-8">
-                <label className="block text-ink-2 font-semibold mb-1">
-                  Job description (JD): Paste plain text
-                </label>
-                <textarea
-                  rows={4}
-                  value={newJdText}
-                  onChange={(e) => setNewJdText(e.target.value)}
-                  placeholder="Paste complete role responsibilities, required qualifications, stipend/CTC breakdown, and bond/duration details..."
-                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink leading-relaxed"
-                />
-              </div>
-              <div className="lg:col-span-4 flex flex-col justify-between p-3.5 rounded-xl bg-surface-2 border border-line">
-                <div className="space-y-1.5">
-                  <span className="block text-ink-2 font-semibold">
-                    Or upload official JD PDF
-                  </span>
-                  <p className="text-[11px] text-muted">
-                    Attach a PDF brochure/JD (max 2.5 MB). Students and admins
-                    can view and download it directly inside opportunities.
-                  </p>
+              <div className="section-title">The role</div>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="nd-title">Role title</label>
+                  <input id="nd-title" className="input" required value={newJobTitle} onChange={(e) => setNewJobTitle(e.target.value)} placeholder="Data analyst" />
                 </div>
-                <div className="space-y-2 pt-3">
-                  <label className="w-full py-2 px-3 rounded-lg bg-white hover:bg-[#efecea] border border-maroon-100 text-maroon-700 font-semibold text-center cursor-pointer block">
-                    {newJdPdfName ? "Replace JD PDF" : "Upload JD PDF (.pdf)"}
-                    <input
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      onChange={handleJdPdfUpload}
-                      className="hidden"
-                    />
-                  </label>
-                  {newJdPdfName && (
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-success-bg border border-[#bfe0cd] text-[11px] text-success">
-                      <span className="truncate">{newJdPdfName}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewJdPdfName("");
-                          setNewJdPdfDataUrl("");
-                        }}
-                        className="text-danger hover:text-danger font-semibold shrink-0"
-                      >
-                        Remove
+                <div className="field">
+                  <label htmlFor="nd-company">Company</label>
+                  <input id="nd-company" className="input" required value={newCompany} onChange={(e) => setNewCompany(e.target.value)} />
+                </div>
+                <div className="field">
+                  <span className="label">Type</span>
+                  <div className="segmented self-start">
+                    {(
+                      [
+                        ["INTERNSHIP", "Internship"],
+                        ["FULL_TIME", "Full-time"],
+                      ] as const
+                    ).map(([v, l]) => (
+                      <button key={v} type="button" className={newRoleType === v ? "on" : ""} onClick={() => setNewRoleType(v as JobRoleTypeOption)}>
+                        {l}
                       </button>
-                    </div>
-                  )}
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-domain">Domain</label>
+                  <select
+                    id="nd-domain"
+                    className="select"
+                    required
+                    value={newJobDomain}
+                    onChange={(e) => setNewJobDomain(e.target.value as QuizDomainOption | "")}
+                  >
+                    <option value="">Choose a domain</option>
+                    <option value="DATA_SCIENCE">Data science</option>
+                    <option value="SOFTWARE_DEVELOPMENT">Software development</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-pay">Pay</label>
+                  <input id="nd-pay" className="input" value={newCompensation} onChange={(e) => setNewCompensation(e.target.value)} placeholder="₹ 9.5 LPA or ₹ 40,000 / month" />
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-openings">Openings</label>
+                  <input id="nd-openings" className="input num" type="number" min="1" value={newOpeningsCount} onChange={(e) => setNewOpeningsCount(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-loc">Location</label>
+                  <input id="nd-loc" className="input" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} placeholder="Chennai" />
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-mode">Work mode</label>
+                  <select id="nd-mode" className="select" value={newWorkMode} onChange={(e) => setNewWorkMode(e.target.value as "HYBRID" | "ONSITE" | "REMOTE")}>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="ONSITE">On-site</option>
+                    <option value="REMOTE">Remote</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-code">Drive code</label>
+                  <input id="nd-code" className="input mono" required value={newJobCode} onChange={(e) => setNewJobCode(e.target.value)} placeholder="RICOH-DA-2027-01" />
+                  <span className="hint">Your own reference. Must be unique.</span>
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-deadline">Apply by</label>
+                  <input id="nd-deadline" className="input" type="date" required value={newApplicationDeadline} onChange={(e) => setNewApplicationDeadline(e.target.value)} />
                 </div>
               </div>
             </div>
 
-            <div className="sm:col-span-3 flex items-center gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="req-examiner-ready"
-                checked={newRequireReady}
-                onChange={(e) => setNewRequireReady(e.target.checked)}
-                className="accent-maroon-700 w-4 h-4"
-              />
-              <label htmlFor="req-examiner-ready" className="text-ink-2">
-                Require examiner ready sign-off (recommended for IITM BS
-                Placement Drives)
-              </label>
+            <div>
+              <div className="section-title">Who can apply</div>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="nd-cgpa">Minimum CGPA</label>
+                  <input id="nd-cgpa" className="input num" type="number" step="0.1" min="0" max="10" value={newMinCgpa} onChange={(e) => setNewMinCgpa(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-backlogs">Most active backlogs allowed</label>
+                  <input id="nd-backlogs" className="input num" type="number" min="0" value={newMaxBacklogs} onChange={(e) => setNewMaxBacklogs(e.target.value)} />
+                </div>
+                <div className="field full">
+                  <label className="check">
+                    <input type="checkbox" checked={newRequireReady} onChange={(e) => setNewRequireReady(e.target.checked)} />
+                    Only students who have passed the placement office viva
+                  </label>
+                </div>
+              </div>
             </div>
-            <div className="pt-2">
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
-              >
-                Publish opportunity and JD
-              </button>
+
+            <div>
+              <div className="section-title">Job description</div>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="nd-skills">Skills</label>
+                  <input id="nd-skills" className="input" value={newRequiredSkillsInput} onChange={(e) => setNewRequiredSkillsInput(e.target.value)} placeholder="Python, SQL, statistics" />
+                  <span className="hint">Separate with commas.</span>
+                </div>
+                <div className="field">
+                  <label htmlFor="nd-rounds">Selection rounds</label>
+                  <input id="nd-rounds" className="input" value={newSelectionRounds} onChange={(e) => setNewSelectionRounds(e.target.value)} placeholder="Online test, technical interview, HR" />
+                </div>
+                <div className="field full">
+                  <label htmlFor="nd-jd">Description</label>
+                  <textarea id="nd-jd" className="input textarea" rows={5} value={newJdText} onChange={(e) => setNewJdText(e.target.value)} placeholder="What the role involves, who you're looking for, and anything about pay or duration." />
+                  <span className="hint">Paste the description, attach a PDF, or both.</span>
+                </div>
+                <div className="field full">
+                  <div className="row gap-sm">
+                    <label className="btn btn-secondary btn-sm cursor-pointer">
+                      <FileText />
+                      {newJdPdfName ? "Replace PDF" : "Attach PDF"}
+                      <input type="file" accept="application/pdf,.pdf" onChange={handleJdPdfUpload} className="hidden" />
+                    </label>
+                    {newJdPdfName ? (
+                      <>
+                        <span className="text-[13px] truncate">{newJdPdfName}</span>
+                        <button
+                          type="button"
+                          className="link-btn text-danger"
+                          onClick={() => {
+                            setNewJdPdfName("");
+                            setNewJdPdfDataUrl("");
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </>
+                    ) : (
+                      <span className="hint">PDF up to 2.5 MB</span>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
-          </form>
-        </div>
+          </div>
+          <div className="card-foot justify-end">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => (user.role === "ADMIN" ? setAdminPosting(false) : setRecruiterWorkspaceView("MY_DRIVES"))}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Publish drive
+            </button>
+          </div>
+        </form>
       )}
 
-      {/* Opportunities Segregated by Internship & Full-Time Employment (FTE) */}
+      {/* Drives table (recruiter: own company; admin: every drive) */}
       {(user.role !== "RECRUITER" || recruiterWorkspaceView === "MY_DRIVES") &&
-        !(user.role === "STUDENT" && studentSection !== "JOBS") &&
         (() => {
           const matchedReg =
             user.role === "RECRUITER"
@@ -556,857 +357,383 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             newCompany ||
             ""
           ).trim();
-
-          const baseJobs =
-            user.role === "STUDENT"
+          const baseJobs: JobDriveItem[] =
+            user.role === "RECRUITER" && !recruiterShowAllDrives
               ? jobs.filter(
                   (j: JobDriveItem) =>
-                    j.domain === studentTargetDomain &&
-                    (studentApplyingTrack === "FULL_TIME" ||
-                      j.roleType === "INTERNSHIP"),
+                    j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+                    (myCompanyName &&
+                      j.companyName.toLowerCase().includes(myCompanyName.toLowerCase())),
                 )
-              : user.role === "RECRUITER" && !recruiterShowAllDrives
-                ? jobs.filter(
-                    (j: JobDriveItem) =>
-                      j.postedByEmail?.toLowerCase() ===
-                        user.email.toLowerCase() ||
-                      (myCompanyName &&
-                        j.companyName
-                          .toLowerCase()
-                          .includes(myCompanyName.toLowerCase())),
-                  )
-                : jobs;
-
-          const effectiveTrackFilter =
-            user.role === "STUDENT"
-              ? studentApplyingTrack === "FULL_TIME"
-                ? "ALL"
-                : "INTERNSHIP"
-              : opportunityTrackFilter;
-          const effectiveDomainFilter =
-            user.role === "STUDENT"
-              ? studentTargetDomain
-              : opportunityDomainFilter;
-
-          const q = opportunitySearchQuery.trim().toLowerCase();
-          const matchingJobs = baseJobs.filter((job: JobDriveItem) => {
-            if (
-              effectiveTrackFilter !== "ALL" &&
-              job.roleType !== effectiveTrackFilter
-            )
-              return false;
-            if (
-              effectiveDomainFilter !== "ALL" &&
-              job.domain !== effectiveDomainFilter
-            )
-              return false;
-            if (!q) return true;
-            return (
-              job.title.toLowerCase().includes(q) ||
-              job.companyName.toLowerCase().includes(q) ||
-              job.jobCode.toLowerCase().includes(q) ||
-              job.location.toLowerCase().includes(q) ||
-              (job.jdText || "").toLowerCase().includes(q) ||
-              job.requiredSkillTags.some((t: string) =>
-                t.toLowerCase().includes(q),
-              )
-            );
-          });
-          const internshipJobs = matchingJobs.filter(
-            (j: JobDriveItem) => j.roleType === "INTERNSHIP",
-          );
-          const fteJobs = matchingJobs.filter(
-            (j: JobDriveItem) => j.roleType === "FULL_TIME",
-          );
-
-          const renderOpportunityCard = (job: JobDriveItem) => {
-            const elig = evaluateEligibilityForDrive(job);
-            const activeRollForCard = normalizeStudentRoll(
-              resolveActiveStudentRoll() || user.email,
-            );
-            const existingApp = applications.find(
-              (a: JobApplicationRecord) =>
-                a.jobId === job.id &&
-                normalizeStudentRoll(a.studentRoll) === activeRollForCard,
-            );
-
-            return (
-              <div
-                key={job.id}
-                className="bg-white border border-line rounded-2xl p-6 flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-maroon-700">
-                          {job.jobCode}
-                        </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
-                          {job.roleType === "INTERNSHIP"
-                            ? "INTERNSHIP"
-                            : "FULL-TIME"}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-bold text-ink mt-1">
-                        {job.companyName} · {job.title}
-                      </h3>
-                    </div>
-                    <span className="text-xs font-bold text-success bg-success-bg border border-[#bfe0cd] px-2.5 py-1 rounded-lg shrink-0">
-                      {job.compensation}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-muted">{job.description}</p>
-
-                  <div className="flex flex-wrap gap-2 text-[11px]">
-                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
-                      Domain:{" "}
-                      {job.domain === "DATA_SCIENCE"
-                        ? "Data Science"
-                        : "Software Dev"}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
-                      Min CGPA: {job.minCgpa.toFixed(2)}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
-                      {job.location}
-                      {job.workMode ? ` (${job.workMode})` : ""}
-                    </span>
-                    {job.openingsCount && (
-                      <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-info">
-                        {job.openingsCount} Openings
-                      </span>
-                    )}
-                    {job.applicationDeadline && (
-                      <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-warning">
-                        Deadline: {job.applicationDeadline}
-                      </span>
-                    )}
-                    {job.requireExaminerReady && (
-                      <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700">
-                        Examiner viva ready required
-                      </span>
-                    )}
-                  </div>
-
-                  {job.requiredSkillTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      {job.requiredSkillTags.map((tag, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveJdModalJob(job)}
-                      className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong border border-line-strong text-xs font-semibold text-maroon-700 flex items-center gap-1.5"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      View Full JD{" "}
-                      {job.jdPdfName ? "(PDF + Details)" : "(Text + Details)"}
-                    </button>
-                    {job.jdPdfDataUrl && (
-                      <a
-                        href={job.jdPdfDataUrl}
-                        download={job.jdPdfName || `${job.jobCode}_JD.pdf`}
-                        className="px-2.5 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-[11px] font-semibold text-success"
-                      >
-                        Download JD PDF
-                      </a>
-                    )}
-                  </div>
-
-                  {user.role === "STUDENT" ? (
-                    /* Real-Time Rule Evaluation Box (Student View Only) */
-                    <div
-                      className={`p-3 rounded-xl border text-xs ${
-                        elig.eligible
-                          ? "bg-success-bg border-[#bfe0cd] text-success"
-                          : "bg-danger-bg border-[#f2c4bf] text-danger"
-                      }`}
-                    >
-                      {elig.eligible ? (
-                        <div className="flex items-center gap-2 font-semibold">
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
-                          <span>
-                            You meet every requirement for this drive
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 font-semibold">
-                            <XCircle className="w-4 h-4 shrink-0" />
-                            <span>You cannot apply yet:</span>
-                          </div>
-                          <ul className="list-disc list-inside text-[11px] space-y-0.5 text-danger">
-                            {elig.reasons.map((r: string, i: number) => (
-                              <li key={i}>{r.replace(/^BRULE-\d+:\s*/, "")}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* Employer / Admin Drive Pipeline Summary */
-                    <div className="p-3 rounded-xl bg-surface-2 border border-line text-xs flex items-center justify-between gap-2">
-                      <span className="text-muted">
-                        Drive Status:{" "}
-                        <strong className="text-success">
-                          Active and open to verified IITM BS talent
-                        </strong>
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
-                        {
-                          applications.filter(
-                            (a: JobApplicationRecord) => a.jobId === job.id,
-                          ).length
-                        }{" "}
-                        Applicants
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {user.role === "STUDENT" && (
-                  <div className="pt-2">
-                    {existingApp ? (
-                      <div className="w-full py-2.5 px-4 rounded-xl bg-surface-2 border border-maroon-100 text-maroon-700 text-xs font-semibold flex items-center justify-between">
-                        <span>Applied ({existingApp.id})</span>
-                        <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700">
-                          {existingApp.status}
-                        </span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!elig.eligible}
-                        onClick={() => elig.eligible && handleApplyToDrive(job)}
-                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
-                          elig.eligible
-                            ? "bg-maroon-700 hover:bg-maroon-800 text-white cursor-pointer"
-                            : "bg-[#efecea] border border-line-strong text-faint cursor-not-allowed"
-                        }`}
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        {elig.eligible
-                          ? "Apply with selected resume"
-                          : "Locked until an examiner marks you placement ready"}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
+              : jobs;
+          const isClosed = (job: JobDriveItem) => {
+            if (!job.applicationDeadline) return false;
+            const d = new Date(job.applicationDeadline);
+            if (Number.isNaN(d.getTime())) return false;
+            d.setHours(23, 59, 59, 999);
+            return d.getTime() < Date.now();
           };
+          const q = opportunitySearchQuery.trim().toLowerCase();
+          const rows = baseJobs.filter((job) => {
+            if (opportunityTrackFilter === "OPEN" && isClosed(job)) return false;
+            if (opportunityTrackFilter === "CLOSED" && !isClosed(job)) return false;
+            if (!q) return true;
+            return `${job.title} ${job.companyName} ${job.jobCode} ${job.location}`.toLowerCase().includes(q);
+          });
+          const levelLabel: Record<string, string> = {
+            FOUNDATION: "Foundation",
+            DIPLOMA: "Diploma",
+            BSC: "BSc",
+            BS: "BS",
+          };
+          const modeLabel: Record<string, string> = { HYBRID: "hybrid", ONSITE: "on-site", REMOTE: "remote" };
+          const fmtDate = (v?: string) => {
+            if (!v) return "Open";
+            const d = new Date(v);
+            return Number.isNaN(d.getTime())
+              ? v
+              : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+          };
+          const applicantCount = (job: JobDriveItem) =>
+            applications.filter((a: JobApplicationRecord) => a.jobId === job.id).length;
 
+          const isAdmin = user.role === "ADMIN";
+          const domainLabel: Record<string, string> = {
+            DATA_SCIENCE: "Data science",
+            SOFTWARE_DEVELOPMENT: "Software development",
+          };
           return (
-            <div className="space-y-6">
-              {/* Segregated Track Filter Header (Internships vs Full-Time FTE) */}
-              <div className="bg-white border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                {user.role === "STUDENT" ? (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="px-3 py-1.5 rounded-xl bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
-                      Registered Cohort:{" "}
-                      {studentTargetDomain === "DATA_SCIENCE"
-                        ? "Data Science"
-                        : "Software Development"}{" "}
-                      •{" "}
-                      {studentApplyingTrack === "BOTH"
-                        ? "Combined Internship + Full-Time Plan"
-                        : studentApplyingTrack === "INTERNSHIP"
-                          ? "Internship Plan"
-                          : "Full-Time Placement Plan"}
-                    </span>
-                    <span className="text-muted">
-                      Showing {baseJobs.length} matching{" "}
-                      {studentApplyingTrack === "INTERNSHIP"
-                        ? "Internship"
-                        : "Full-Time Registration • Internship + Full-Time Applications"}{" "}
-                      drive(s)
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setOpportunityTrackFilter("ALL")}
-                      className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
-                        opportunityTrackFilter === "ALL"
-                          ? "bg-maroon-700 text-white"
-                          : "bg-surface-2 border border-line text-ink-2 hover:text-ink"
-                      }`}
-                    >
-                      All Opportunities ({baseJobs.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOpportunityTrackFilter("INTERNSHIP")}
-                      className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
-                        opportunityTrackFilter === "INTERNSHIP"
-                          ? "bg-info text-white"
-                          : "bg-surface-2 border border-line text-info hover:bg-[#efecea]"
-                      }`}
-                    >
-                      Internships (
-                      {
-                        baseJobs.filter(
-                          (j: JobDriveItem) => j.roleType === "INTERNSHIP",
-                        ).length
-                      }
-                      )
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOpportunityTrackFilter("FULL_TIME")}
-                      className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
-                        opportunityTrackFilter === "FULL_TIME"
-                          ? "bg-success text-white"
-                          : "bg-surface-2 border border-line text-success hover:bg-[#efecea]"
-                      }`}
-                    >
-                      Full-Time Employment / FTE (
-                      {
-                        baseJobs.filter(
-                          (j: JobDriveItem) => j.roleType === "FULL_TIME",
-                        ).length
-                      }
-                      )
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {user.role !== "STUDENT" && (
-                    <select
-                      value={opportunityDomainFilter}
-                      onChange={(e) =>
-                        setOpportunityDomainFilter(
-                          e.target.value as "ALL" | QuizDomainOption,
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink"
-                    >
-                      <option value="ALL">All domains</option>
-                      <option value="DATA_SCIENCE">Data Science</option>
-                      <option value="SOFTWARE_DEVELOPMENT">
-                        Software Development
-                      </option>
-                    </select>
-                  )}
+            <>
+            {isAdmin && ctx.adminCommandAlert && (
+              <div
+                className={`alert ${ctx.adminCommandAlert.type === "OK" ? "alert-success" : "alert-danger"}`}
+                role="status"
+              >
+                <span className="grow">{ctx.adminCommandAlert.text}</span>
+                <button type="button" className="link-btn" onClick={() => ctx.setAdminCommandAlert(null)}>
+                  Dismiss
+                </button>
+              </div>
+            )}
+            <section className="card">
+              <div className="toolbar">
+                <div className="input-icon">
+                  <Search />
                   <input
-                    type="text"
+                    className="input"
+                    placeholder="Search drives"
+                    aria-label="Search drives"
                     value={opportunitySearchQuery}
                     onChange={(e) => setOpportunitySearchQuery(e.target.value)}
-                    placeholder="Search company, role, skill..."
-                    className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink w-52"
                   />
                 </div>
+                <div className="row gap-sm">
+                  {(
+                    [
+                      ["ALL", "All"],
+                      ["OPEN", "Open"],
+                      ["CLOSED", "Closed"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={opportunityTrackFilter === key}
+                      className={`chip${opportunityTrackFilter === key ? " on" : ""}`}
+                      onClick={() => setOpportunityTrackFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {(user.role === "RECRUITER" || isAdmin) && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm ml-auto"
+                    onClick={() =>
+                      isAdmin ? setAdminPosting(true) : setRecruiterWorkspaceView("POST_DRIVE")
+                    }
+                  >
+                    <Plus />
+                    New drive
+                  </button>
+                )}
               </div>
-
-              {/* Section A: Internship Opportunities */}
-              {(effectiveTrackFilter === "ALL" ||
-                effectiveTrackFilter === "INTERNSHIP") && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-info uppercase tracking-wider flex items-center gap-2">
-                      <Briefcase className="w-4 h-4" />
-                      Internships ({internshipJobs.length})
-                    </h3>
-                    <span className="text-[11px] text-muted">
-                      6-Month and summer industry internships
-                    </span>
-                  </div>
-                  {internshipJobs.length === 0 ? (
-                    <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
-                      No internship opportunities match the current filter.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {internshipJobs.map(renderOpportunityCard)}
-                    </div>
-                  )}
+              {rows.length === 0 ? (
+                <div className="empty">
+                  <Briefcase />
+                  <h3>{baseJobs.length === 0 ? "No drives yet" : "No drives match"}</h3>
+                  <p className="text-[12.5px]">
+                    {baseJobs.length === 0
+                      ? user.role === "RECRUITER"
+                        ? "Post a drive and eligible students can start applying."
+                        : "Drives posted by recruiters will show up here."
+                      : "Try a different search or filter."}
+                  </p>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Drive</th>
+                        <th>Type</th>
+                        <th>Eligibility</th>
+                        <th className="right">Applicants</th>
+                        <th>Deadline</th>
+                        <th>Status</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((job) => (
+                        <tr key={job.id}>
+                          <td>
+                            <div className="cell-main">{job.title.replace(/\s+—\s+/g, " · ")}</div>
+                            <div className="cell-sub">
+                              {user.role !== "RECRUITER" ? `${job.companyName} · ` : ""}
+                              {job.location}
+                              {job.workMode ? `, ${modeLabel[job.workMode]}` : ""}
+                            </div>
+                          </td>
+                          <td>
+                            {job.roleType === "FULL_TIME" ? "Full-time" : "Internship"}
+                            <div className="cell-sub">
+                              {job.compensation}
+                              {job.openingsCount ? ` · ${job.openingsCount} openings` : ""}
+                            </div>
+                          </td>
+                          <td>
+                            CGPA {job.minCgpa.toFixed(1)}+
+                            {job.maxBacklogs === 0 ? ", no backlogs" : `, up to ${job.maxBacklogs} backlogs`}
+                            <div className="cell-sub">
+                              {job.allowedLevels.map((l) => levelLabel[l] ?? l).join(", ")}
+                              {job.requireExaminerReady ? " · viva required" : ""}
+                            </div>
+                          </td>
+                          <td className="right num strong">{applicantCount(job)}</td>
+                          <td className="num">{fmtDate(job.applicationDeadline)}</td>
+                          <td>
+                            <span className={isClosed(job) ? "badge" : "badge badge-success"}>
+                              {isClosed(job) ? "Closed" : "Open"}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="table-actions">
+                              {user.role === "RECRUITER" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => setActiveTab("CANDIDATES")}
+                                >
+                                  Candidates
+                                </button>
+                              )}
+                              {confirmDeleteId === job.id ? (
+                                <>
+                                  <span className="text-[12.5px] muted">Remove?</span>
+                                  <button
+                                    type="button"
+                                    className="btn btn-danger btn-sm"
+                                    onClick={() => {
+                                      setConfirmDeleteId(null);
+                                      ctx.handleAdminDeleteJob(job);
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDeleteId(null)}>
+                                    Keep
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => setActiveJdModalJob(job)}
+                                  >
+                                    Details
+                                  </button>
+                                  {isAdmin && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        className="btn btn-ghost btn-sm"
+                                        onClick={() => ctx.handleAdminStartEditJob(job)}
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn btn-ghost btn-sm text-danger"
+                                        onClick={() => setConfirmDeleteId(job.id)}
+                                      >
+                                        Remove
+                                      </button>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
-              {/* Section B: Full-Time Employment (FTE) Opportunities */}
-              {(effectiveTrackFilter === "ALL" ||
-                effectiveTrackFilter === "FULL_TIME") && (
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-success uppercase tracking-wider flex items-center gap-2">
-                      <Building2 className="w-4 h-4" />
-                      Full-time roles ({fteJobs.length}
-                      )
-                    </h3>
-                    <span className="text-[11px] text-muted">
-                      Graduate Full-Time Roles (BSc / BS)
-                    </span>
-                  </div>
-                  {fteJobs.length === 0 ? (
-                    <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
-                      No Full-Time employment (FTE) opportunities match the
-                      current filter.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {fteJobs.map(renderOpportunityCard)}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Full Job Description (Plain Text + Embedded PDF Viewer) Modal */}
               {activeJdModalJob && (
-                <div className="fixed inset-0 z-50 bg-surface-2  flex items-center justify-center p-4">
-                  <div className="bg-white border border-maroon-100 rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-4 shadow-lg">
-                    <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
+                <div
+                  className="modal-backdrop open"
+                  role="presentation"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setActiveJdModalJob(null);
+                  }}
+                >
+                  <div className="modal max-w-3xl" role="dialog" aria-modal="true" aria-labelledby="jd-title">
+                    <div className="modal-head">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-maroon-700">
-                            {activeJdModalJob.jobCode}
-                          </span>
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                              activeJdModalJob.roleType === "INTERNSHIP"
-                                ? "bg-info-bg text-info"
-                                : "bg-success-bg text-success"
-                            }`}
-                          >
-                            {activeJdModalJob.roleType === "INTERNSHIP"
-                              ? "INTERNSHIP"
-                              : "FULL-TIME (FTE)"}
-                          </span>
-                        </div>
-                        <h3 className="text-lg font-bold text-ink mt-1">
-                          {activeJdModalJob.companyName} ·{" "}
-                          {activeJdModalJob.title}
-                        </h3>
-                        <p className="text-xs text-muted mt-0.5">
-                          {activeJdModalJob.location}{" "}
-                          {activeJdModalJob.workMode
-                            ? `• ${activeJdModalJob.workMode}`
-                            : ""}{" "}
-                          • {activeJdModalJob.compensation}
+                        <h2 id="jd-title">{activeJdModalJob.title.replace(/\s+—\s+/g, " · ")}</h2>
+                        <p>
+                          {activeJdModalJob.companyName} · {activeJdModalJob.location} ·{" "}
+                          {activeJdModalJob.compensation}
                         </p>
                       </div>
                       <button
                         type="button"
+                        className="icon-btn"
+                        aria-label="Close"
                         onClick={() => setActiveJdModalJob(null)}
-                        className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong text-xs font-semibold text-ink"
                       >
-                        Close ✕
+                        <X />
                       </button>
                     </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Min CGPA
-                        </span>
-                        <span className="font-bold text-ink">
-                          {activeJdModalJob.minCgpa.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Openings
-                        </span>
-                        <span className="font-bold text-info">
-                          {activeJdModalJob.openingsCount || "Multiple"}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Deadline
-                        </span>
-                        <span className="font-bold text-warning">
-                          {activeJdModalJob.applicationDeadline || "Rolling"}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Allowed levels
-                        </span>
-                        <span className="font-bold text-ink">
-                          {activeJdModalJob.allowedLevels.join(", ")}
-                        </span>
-                      </div>
+                    <div className="modal-body stack">
+                      <dl className="kv" style={{ gridTemplateColumns: "130px 1fr" }}>
+                        <dt>Drive code</dt>
+                        <dd className="mono">{activeJdModalJob.jobCode}</dd>
+                        <dt>Type</dt>
+                        <dd>{activeJdModalJob.roleType === "FULL_TIME" ? "Full-time" : "Internship"}</dd>
+                        <dt>Openings</dt>
+                        <dd>{activeJdModalJob.openingsCount || "Not stated"}</dd>
+                        <dt>Deadline</dt>
+                        <dd>{fmtDate(activeJdModalJob.applicationDeadline)}</dd>
+                        <dt>Minimum CGPA</dt>
+                        <dd>{activeJdModalJob.minCgpa.toFixed(2)}</dd>
+                        <dt>Levels</dt>
+                        <dd>{activeJdModalJob.allowedLevels.map((l: string) => levelLabel[l] ?? l).join(", ")}</dd>
+                        {activeJdModalJob.selectionRounds && (
+                          <>
+                            <dt>Selection rounds</dt>
+                            <dd>{activeJdModalJob.selectionRounds}</dd>
+                          </>
+                        )}
+                      </dl>
+                      <p className="text-[13px]">{activeJdModalJob.description}</p>
+                      {activeJdModalJob.jdText && (
+                        <div>
+                          <div className="section-title">Job description</div>
+                          <p className="text-[13px] whitespace-pre-wrap">{activeJdModalJob.jdText}</p>
+                        </div>
+                      )}
+                      {activeJdModalJob.jdPdfDataUrl && (
+                        <a
+                          className="btn btn-secondary btn-sm self-start"
+                          href={activeJdModalJob.jdPdfDataUrl}
+                          download={activeJdModalJob.jdPdfName || `${activeJdModalJob.jobCode}_JD.pdf`}
+                        >
+                          <Download />
+                          Download the PDF
+                        </a>
+                      )}
                     </div>
-
-                    {activeJdModalJob.selectionRounds && (
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line text-xs">
-                        <span className="text-muted font-semibold">
-                          Selection Process:{" "}
-                        </span>
-                        <span className="text-ink">
-                          {activeJdModalJob.selectionRounds}
-                        </span>
-                      </div>
-                    )}
-
-                    {activeJdModalJob.jdText && (
-                      <div className="space-y-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-maroon-700 block">
-                          Detailed job description
-                        </span>
-                        <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink whitespace-pre-wrap leading-relaxed">
-                          {activeJdModalJob.jdText}
-                        </div>
-                      </div>
-                    )}
-
-                    {activeJdModalJob.jdPdfDataUrl && (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-success">
-                            Attached JD Document (
-                            {activeJdModalJob.jdPdfName || "JD.pdf"})
-                          </span>
-                          <a
-                            href={activeJdModalJob.jdPdfDataUrl}
-                            download={
-                              activeJdModalJob.jdPdfName ||
-                              `${activeJdModalJob.jobCode}_JD.pdf`
-                            }
-                            className="px-3 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold"
-                          >
-                            Download PDF
-                          </a>
-                        </div>
-                        <iframe
-                          src={activeJdModalJob.jdPdfDataUrl}
-                          title="Job Description PDF Preview"
-                          className="w-full h-96 rounded-xl border border-line bg-white"
-                        />
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
-            </div>
+
+              {isAdmin && ctx.editingJobId && (
+                <div
+                  className="modal-backdrop open"
+                  role="presentation"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) ctx.setEditingJobId(null);
+                  }}
+                >
+                  <form
+                    className="modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="edit-drive-title"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      ctx.handleAdminSaveEditJob(ctx.editingJobId);
+                    }}
+                  >
+                    <div className="modal-head">
+                      <div>
+                        <h2 id="edit-drive-title">Edit drive</h2>
+                        <p>Changes apply to the recruiter's drive straight away.</p>
+                      </div>
+                      <button type="button" className="icon-btn" aria-label="Close" onClick={() => ctx.setEditingJobId(null)}>
+                        <X />
+                      </button>
+                    </div>
+                    <div className="modal-body">
+                      <div className="form-grid">
+                        <div className="field">
+                          <label htmlFor="ed-co">Company</label>
+                          <input id="ed-co" className="input" required value={ctx.editJobDraft.companyName} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, companyName: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ed-title">Role</label>
+                          <input id="ed-title" className="input" required value={ctx.editJobDraft.title} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, title: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ed-domain">Domain</label>
+                          <select id="ed-domain" className="select" value={ctx.editJobDraft.domain} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, domain: e.target.value })}>
+                            {Object.entries(domainLabel).map(([v, l]) => (
+                              <option key={v} value={v}>
+                                {l}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ed-type">Type</label>
+                          <select id="ed-type" className="select" value={ctx.editJobDraft.roleType} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, roleType: e.target.value })}>
+                            <option value="INTERNSHIP">Internship</option>
+                            <option value="FULL_TIME">Full-time</option>
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ed-pay">Pay</label>
+                          <input id="ed-pay" className="input" value={ctx.editJobDraft.compensation} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, compensation: e.target.value })} />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="ed-cgpa">Minimum CGPA</label>
+                          <input id="ed-cgpa" className="input num" type="number" step="0.1" min="0" max="10" value={ctx.editJobDraft.minCgpa} onChange={(e) => ctx.setEditJobDraft({ ...ctx.editJobDraft, minCgpa: e.target.value })} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="modal-foot">
+                      <button type="button" className="btn btn-secondary" onClick={() => ctx.setEditingJobId(null)}>
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary">
+                        Save changes
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </section>
+            </>
           );
         })()}
 
-      {/* Student "My Applications" Live Tracker OR Recruiter/Admin ATS Pipeline */}
-      {user.role === "STUDENT"
-        ? studentSection !== "APPLICATIONS"
-          ? null
-          : (() => {
-            const activeStudentRollForApps = normalizeStudentRoll(
-              resolveActiveStudentRoll() || user.email,
-            );
-            const myApps = applications.filter(
-              (a: JobApplicationRecord) =>
-                normalizeStudentRoll(a.studentRoll) ===
-                  activeStudentRollForApps ||
-                a.studentRoll.toLowerCase() === user.name.toLowerCase(),
-            );
-            const shortlistedCount = myApps.filter(
-              (a: JobApplicationRecord) => a.status === "SHORTLISTED",
-            ).length;
-            const interviewCount = myApps.filter(
-              (a: JobApplicationRecord) =>
-                a.status === "INTERVIEW_SCHEDULED" ||
-                interviews.some(
-                  (iv: InterviewScheduleRecord) => iv.applicationId === a.id,
-                ),
-            ).length;
-            const offeredCount = myApps.filter(
-              (a: JobApplicationRecord) =>
-                a.status === "OFFERED" ||
-                offers.some((o: OfferLetterRecord) => o.applicationId === a.id),
-            ).length;
-
-            const stageRank = (
-              status: AppStatusOption,
-              hasInterview: boolean,
-              hasOffer: boolean,
-            ) => {
-              if (hasOffer || status === "OFFERED") return 4;
-              if (hasInterview || status === "INTERVIEW_SCHEDULED") return 3;
-              if (status === "SHORTLISTED") return 2;
-              if (status === "APPLIED") return 1;
-              return 0;
-            };
-
-            return (
-              <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-semibold text-ink flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-maroon-700" />
-                      My applications (
-                      {myApps.length})
-                    </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      Every application you have sent, the resume you used, and where it stands with the recruiter.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="px-3 py-1 rounded-xl bg-surface-2 border border-line text-ink font-semibold">
-                      Applied: {myApps.length}
-                    </span>
-                    <span className="px-3 py-1 rounded-xl bg-info-bg border border-[#c9daf3] text-info font-semibold">
-                      Shortlisted: {shortlistedCount}
-                    </span>
-                    <span className="px-3 py-1 rounded-xl bg-warning-bg border border-[#f1d9a8] text-warning font-semibold">
-                      Interviews: {interviewCount}
-                    </span>
-                    <span className="px-3 py-1 rounded-xl bg-success-bg border border-[#bfe0cd] text-success font-semibold">
-                      Offers: {offeredCount}
-                    </span>
-                  </div>
-                </div>
-
-                {myApps.length === 0 ? (
-                  <div className="p-5 rounded-xl bg-surface-2 border border-line text-xs text-muted">
-                    You have not applied to any Internship or Full-Time (FTE)
-                    opportunities yet. Select your preferred resume at the top
-                    and click{" "}
-                    <strong className="text-ink">1-Click apply</strong> on
-                    any eligible opportunity above.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {myApps.map((app: JobApplicationRecord) => {
-                      const matchedJob = jobs.find(
-                        (j: JobDriveItem) => j.id === app.jobId,
-                      );
-                      const appInterviews = interviews.filter(
-                        (iv: InterviewScheduleRecord) =>
-                          iv.applicationId === app.id,
-                      );
-                      const appOffer = offers.find(
-                        (o: OfferLetterRecord) => o.applicationId === app.id,
-                      );
-                      const currentRank = stageRank(
-                        app.status,
-                        appInterviews.length > 0,
-                        Boolean(appOffer),
-                      );
-                      const isRejected = app.status === "REJECTED";
-                      const isWithdrawn = app.status === "WITHDRAWN";
-
-                      const steps = [
-                        { num: 1, label: "Applied" },
-                        { num: 2, label: "Shortlisted" },
-                        { num: 3, label: "Interview" },
-                        { num: 4, label: "Offer" },
-                      ];
-
-                      return (
-                        <div
-                          key={app.id}
-                          className="p-4 rounded-2xl bg-surface-2 border border-line hover:border-maroon-100 transition space-y-3.5"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-mono text-maroon-700">
-                                  {app.id} • {app.jobCode}
-                                </span>
-                                <span
-                                  className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                                    app.roleType === "INTERNSHIP"
-                                      ? "bg-info-bg text-info"
-                                      : "bg-success-bg text-success"
-                                  }`}
-                                >
-                                  {app.roleType === "INTERNSHIP"
-                                    ? "INTERNSHIP"
-                                    : "FULL-TIME (FTE)"}
-                                </span>
-                              </div>
-                              <h3 className="text-sm font-bold text-ink mt-1">
-                                {app.companyName} · {app.jobTitle}
-                              </h3>
-                            </div>
-
-                            <span
-                              className={`text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0 ${
-                                app.status === "OFFERED" || appOffer
-                                  ? "bg-success-bg text-success border border-[#bfe0cd]"
-                                  : app.status === "INTERVIEW_SCHEDULED" ||
-                                      appInterviews.length > 0
-                                    ? "bg-warning-bg text-warning border border-[#f1d9a8]"
-                                    : app.status === "SHORTLISTED"
-                                      ? "bg-info-bg text-info border border-[#c9daf3]"
-                                      : isRejected
-                                        ? "bg-danger-bg text-danger border border-[#f2c4bf]"
-                                        : isWithdrawn
-                                          ? "bg-[#efecea] text-muted border border-line-strong"
-                                          : "bg-maroon-50 text-maroon-700 border border-maroon-100"
-                              }`}
-                            >
-                              {appOffer
-                                ? "OFFER EXTENDED"
-                                : app.status.replace("_", " ")}
-                            </span>
-                          </div>
-
-                          {/* Resume Used & Submission Metadata */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-line text-[11px]">
-                            <div className="flex items-center gap-1.5 text-ink-2">
-                              <FileText className="w-3.5 h-3.5 text-maroon-700 shrink-0" />
-                              <span>Resume used:</span>
-                              <strong className="text-maroon-700">
-                                {app.resumeTitle}
-                              </strong>
-                            </div>
-                            <span className="text-muted">
-                              Submitted: {app.appliedAt}
-                            </span>
-                          </div>
-
-                          {/* 4-Stage Visual Pipeline Stepper */}
-                          {isRejected || isWithdrawn ? (
-                            <div
-                              className={`p-2.5 rounded-xl border text-xs font-medium ${
-                                isRejected
-                                  ? "bg-danger-bg border-[#f2c4bf] text-danger"
-                                  : "bg-white border-line-strong text-muted"
-                              }`}
-                            >
-                              {isRejected
-                                ? "Application closed by recruiter after evaluation."
-                                : "Application withdrawn by candidate."}
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-                              {steps.map((st) => {
-                                const reached = currentRank >= st.num;
-                                return (
-                                  <div
-                                    key={st.num}
-                                    className={`p-2 rounded-lg border text-center transition ${
-                                      reached
-                                        ? "bg-maroon-50 border-maroon-100 text-maroon-700"
-                                        : "bg-white border-line text-faint"
-                                    }`}
-                                  >
-                                    <span className="block text-[10px] font-bold">
-                                      {reached ? "✓" : `0${st.num}`}
-                                    </span>
-                                    <span className="text-[11px] font-semibold">
-                                      {st.label}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {/* Live Scheduled Interview Round Details (Synced from Recruiter/Admin Scheduler) */}
-                          {appInterviews.length > 0 && (
-                            <div className="p-3 rounded-xl bg-warning-bg border border-[#f1d9a8] space-y-1.5 text-xs">
-                              <div className="font-semibold text-warning flex items-center justify-between">
-                                <span>
-                                  Scheduled Interview Round (
-                                  {appInterviews.length})
-                                </span>
-                                <span className="text-[10px] uppercase">
-                                  {appInterviews[0].status}
-                                </span>
-                              </div>
-                              {appInterviews.map(
-                                (iv: InterviewScheduleRecord) => (
-                                  <div
-                                    key={iv.id}
-                                    className="text-[11px] text-ink flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#f1d9a8]"
-                                  >
-                                    <span>
-                                      <strong>Round {iv.roundNumber}</strong> (
-                                      {iv.roundType.replace("_", " ")}) •{" "}
-                                      {iv.scheduledAt} • Panel:{" "}
-                                      {iv.panelistName}
-                                    </span>
-                                    {iv.meetingLink && (
-                                      <a
-                                        href={iv.meetingLink}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="px-2 py-0.5 rounded bg-warning-bg text-warning font-semibold hover:bg-warning-bg"
-                                      >
-                                        Join link
-                                      </a>
-                                    )}
-                                  </div>
-                                ),
-                              )}
-                            </div>
-                          )}
-
-                          {/* Live Offer Letter Callout */}
-                          {appOffer && (
-                            <div className="p-3 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <span className="font-bold text-success block">
-                                  Offer Issued ({appOffer.offerCode}) — ₹
-                                  {appOffer.ctcLpa} LPA
-                                </span>
-                                <span className="text-[11px] text-ink-2">
-                                  Joining: {appOffer.joiningDate} • Expires:{" "}
-                                  {appOffer.expiresAt}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("PLACEMENT")}
-                                className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-[11px] font-semibold"
-                              >
-                                Review offer
-                              </button>
-                            </div>
-                          )}
-
-                          {/* Card Footer Actions */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line text-[11px]">
-                            {matchedJob ? (
-                              <button
-                                type="button"
-                                onClick={() => setActiveJdModalJob(matchedJob)}
-                                className="text-maroon-700 hover:text-maroon-700 font-semibold"
-                              >
-                                View Job Description (JD)
-                              </button>
-                            ) : (
-                              <span className="text-faint">
-                                Drive ID: {app.jobId}
-                              </span>
-                            )}
-                            {app.status === "APPLIED" && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleUpdateApplicationStatus(
-                                    app.id,
-                                    "WITHDRAWN",
-                                  )
-                                }
-                                className="text-danger hover:text-danger font-semibold"
-                              >
-                                Withdraw application
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })()
-        : user.role === "RECRUITER" && recruiterWorkspaceView !== "ATS_PIPELINE"
+      {user.role === "RECRUITER"
           ? null
           : (() => {
               const matchedReg =
@@ -1444,120 +771,79 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   : applications;
 
               return (
-                <div className="bg-white border border-line rounded-2xl p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <section className="card">
+                  <div className="card-head">
                     <div>
-                      <h2 className="font-semibold text-ink">
-                        {user.role === "RECRUITER" && !recruiterShowAllDrives
-                          ? `Candidates for my drives (${visibleApplications.length})`
-                          : `All applications (${visibleApplications.length})`}
+                      <h2>
+                        Applications <span className="count">{visibleApplications.length}</span>
                       </h2>
-                      <p className="text-xs text-muted">
-                        Shortlist candidates, schedule interviews and send offers. When a student accepts a full-time offer they are marked placed and their other applications close.
-                      </p>
+                      <p>Every application across all drives. Open a candidate to see their profile.</p>
                     </div>
                   </div>
-
                   {visibleApplications.length === 0 ? (
-                    <p className="text-xs text-muted bg-surface-2 border border-line rounded-xl p-4">
-                      {user.role === "RECRUITER" && !recruiterShowAllDrives
-                        ? "No candidates have applied to your company's posted drives yet. Toggle 'Show All Portal Drives' above to inspect cross-portal demo applications."
-                        : "No applications submitted yet. Apply to an eligible drive above to populate the ATS pipeline."}
-                    </p>
+                    <div className="empty">
+                      <p className="text-[12.5px]">No applications yet.</p>
+                    </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
+                    <div className="table-wrap">
+                      <table className="table">
                         <thead>
-                          <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th className="py-2.5 pr-3">App ID</th>
-                            <th className="py-2.5 px-3">Drive & company</th>
-                            <th className="py-2.5 px-3">Candidate & resume</th>
-                            <th className="py-2.5 px-3">Stage</th>
-                            <th className="py-2.5 pl-3">Recruiter action</th>
+                          <tr>
+                            <th>Candidate</th>
+                            <th>Drive</th>
+                            <th>Resume</th>
+                            <th>Stage</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-line">
-                          {visibleApplications.map(
-                            (app: JobApplicationRecord) => (
-                              <tr key={app.id}>
-                                <td className="py-3 pr-3 font-mono text-ink-2">
-                                  {app.id}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span className="font-semibold text-ink block">
-                                    {app.companyName}
-                                  </span>
-                                  <span className="text-muted">
-                                    {app.jobTitle}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenRecruiterCandidateDossier(
-                                        app.studentRoll,
-                                        app.studentName,
-                                      )
-                                    }
-                                    className="text-left group"
-                                  >
-                                    <span className="text-maroon-700 group-hover:text-maroon-700 underline decoration-maroon-700 font-semibold block">
-                                      {app.studentName} ({app.studentRoll}) •
-                                      CGPA {app.studentCgpa}
-                                    </span>
-                                    <span className="text-muted text-[11px] block">
-                                      Applied Resume:{" "}
-                                      <span className="text-ink">
-                                        {app.resumeTitle}
-                                      </span>
-                                    </span>
-                                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700 text-[10px] font-semibold">
-                                      View scorecard, Drive links and inline
-                                      resume
-                                    </span>
-                                  </button>
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span className="px-2 py-0.5 rounded-full bg-maroon-50 text-maroon-700 font-semibold">
-                                    {app.status}
-                                  </span>
-                                </td>
-                                <td className="py-3 pl-3">
-                                  <select
-                                    value={app.status}
-                                    onChange={(e) =>
-                                      handleUpdateApplicationStatus(
-                                        app.id,
-                                        e.target.value as AppStatusOption,
-                                      )
-                                    }
-                                    className="px-2.5 py-1.5 rounded-lg bg-surface-2 border border-line text-ink"
-                                  >
-                                    <option value="APPLIED">APPLIED</option>
-                                    <option value="SHORTLISTED">
-                                      SHORTLISTED
-                                    </option>
-                                    <option value="INTERVIEW_SCHEDULED">
-                                      INTERVIEW_SCHEDULED
-                                    </option>
-                                    <option value="OFFERED" disabled>
-                                      OFFERED
-                                    </option>
-                                    <option value="OFFER_ACCEPTED" disabled>
-                                      OFFER_ACCEPTED
-                                    </option>
-                                    <option value="REJECTED">REJECTED</option>
-                                  </select>
-                                </td>
-                              </tr>
-                            ),
-                          )}
+                        <tbody>
+                          {visibleApplications.map((app: JobApplicationRecord) => (
+                            <tr key={app.id}>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="link-btn cell-main"
+                                  onClick={() => handleOpenRecruiterCandidateDossier(app.studentRoll, app.studentName)}
+                                >
+                                  {app.studentName}
+                                </button>
+                                <div className="cell-sub mono">
+                                  {app.studentRoll} · CGPA {app.studentCgpa}
+                                </div>
+                              </td>
+                              <td>
+                                {app.jobTitle}
+                                <div className="cell-sub">{app.companyName}</div>
+                              </td>
+                              <td>{app.resumeTitle}</td>
+                              <td>
+                                <select
+                                  className="select h-8 w-auto"
+                                  aria-label={`Stage for ${app.studentName}`}
+                                  value={app.status}
+                                  onChange={(e) => handleUpdateApplicationStatus(app.id, e.target.value as AppStatusOption)}
+                                >
+                                  <option value="APPLIED">Applied</option>
+                                  <option value="SHORTLISTED">Shortlisted</option>
+                                  <option value="INTERVIEW_SCHEDULED">Interview</option>
+                                  <option value="OFFERED" disabled>
+                                    Offered
+                                  </option>
+                                  <option value="OFFER_ACCEPTED" disabled>
+                                    Accepted
+                                  </option>
+                                  <option value="REJECTED">Rejected</option>
+                                  <option value="WITHDRAWN" disabled>
+                                    Withdrawn
+                                  </option>
+                                </select>
+                              </td>
+                            </tr>
+                          ))}
                         </tbody>
                       </table>
                     </div>
                   )}
-                </div>
+                </section>
               );
             })()}
     </div>

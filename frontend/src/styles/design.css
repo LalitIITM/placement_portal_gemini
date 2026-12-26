@@ -738,6 +738,7 @@ button.nav-link:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .avatar-lg { width: 64px; height: 64px; font-size: 20px; }
 .avatar-sm { width: 26px; height: 26px; font-size: 10.5px; }
+.avatar-sm { width: 26px; height: 26px; font-size: 10.5px; }
 .logo-tile {
   display: grid;
   place-items: center;

@@ -27,6 +27,7 @@ import {
   Layers,
   Timer,
 } from "lucide-react";
+import ExaminerViva from "./ExaminerViva";
 import type { QuizDomainOption, QuizTrackOption } from "../types/portal";
 import { ACTIVITY_CATALOG } from "../App";
 
@@ -1449,145 +1450,89 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             );
           })()}
 
-        {isCoordOrAdmin && !ctx.questionBanksOnly && coordTab === "EVIDENCE" && (
-          <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-maroon-700" />
-                  Activity evidence to review
-                </h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Check the certificates and screenshots students upload. Points stay valid for one year. A student needs 25 points for internships or 50 for placements before booking a viva.
-                </p>
+        {isCoordOrAdmin && !ctx.questionBanksOnly && coordTab === "EVIDENCE" && (() => {
+          const pendingSubs = activitySubmissions.filter((s: any) => s.reviewStatus === "PENDING_COORDINATOR");
+          const STATUS: Record<string, [string, string]> = {
+            APPROVED: ["Approved", "badge badge-success"],
+            PENDING_COORDINATOR: ["To review", "badge badge-warning"],
+            REJECTED: ["Rejected", "badge badge-danger"],
+          };
+          return (
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Activity evidence to review</h2>
+                  <p>Students need 25 points for internships or 50 for placements before booking a viva. Points last a year.</p>
+                </div>
+                {pendingSubs.length > 0 && <span className="badge badge-warning plain">{pendingSubs.length} to review</span>}
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-warning-bg text-warning border border-[#f1d9a8]">
-                {
-                  activitySubmissions.filter(
-                    (s: any) => s.reviewStatus === "PENDING_COORDINATOR",
-                  ).length
-                }{" "}
-                Pending verification
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                    <th className="py-2.5 pr-3">ID</th>
-                    <th className="py-2.5 px-3">Student</th>
-                    <th className="py-2.5 px-3">Activity & points</th>
-                    <th className="py-2.5 px-3">Uploaded PDF / JPG evidence</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 pl-3">Coordinator action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {activitySubmissions.map((sub: any) => {
-                    const act = ACTIVITY_CATALOG.find(
-                      (a) => a.id === sub.activityId,
-                    );
-                    return (
-                      <tr key={sub.id}>
-                        <td className="py-3 pr-3 font-mono text-ink-2">
-                          {sub.id}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="font-semibold text-ink block">
-                            {sub.studentName}
-                          </span>
-                          <span className="text-[11px] text-muted">
-                            {sub.studentEmail}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="font-semibold text-ink block">
-                            {act?.title || sub.activityId}
-                          </span>
-                          <span className="text-success font-bold">
-                            +{act?.points || 0} Points (
-                            {act?.table.replace("_", " ")})
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 space-y-1">
-                          <span className="text-ink font-medium block">
-                            {sub.evidenceFileName}
-                          </span>
-                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                            {sub.proofUrl && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewSubmission(sub)}
-                                  className="px-2 py-0.5 rounded bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold"
-                                >
-                                  Inline preview
-                                </button>
-                                <a
-                                  href={sub.proofUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-muted hover:text-ink underline"
-                                >
-                                  Open in Drive
-                                </a>
-                              </>
-                            )}
-                            <span className="text-faint">
-                              • {sub.completedDate}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-semibold ${
-                              sub.reviewStatus === "APPROVED"
-                                ? "bg-success-bg text-success"
-                                : sub.reviewStatus === "PENDING_COORDINATOR"
-                                  ? "bg-warning-bg text-warning"
-                                  : "bg-danger-bg text-danger"
-                            }`}
-                          >
-                            {sub.reviewStatus}
-                          </span>
-                        </td>
-                        <td className="py-3 pl-3">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCoordinatorReviewActivity(
-                                  sub.id,
-                                  "APPROVED",
-                                )
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold"
-                            >
-                              Approve (+{act?.points || 0})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCoordinatorReviewActivity(
-                                  sub.id,
-                                  "REJECTED",
-                                )
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-danger-bg hover:bg-danger-bg text-danger border border-[#f2c4bf] font-semibold"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </td>
+              {activitySubmissions.length === 0 ? (
+                <div className="empty">
+                  <UserCheck />
+                  <h3>Nothing to review</h3>
+                  <p className="text-[12.5px]">Certificates and screenshots students upload show up here.</p>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Student</th>
+                        <th>Activity</th>
+                        <th>Evidence</th>
+                        <th>Status</th>
+                        <th />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                    </thead>
+                    <tbody>
+                      {activitySubmissions.map((sub: any) => {
+                        const act = ACTIVITY_CATALOG.find((a) => a.id === sub.activityId);
+                        const [label, cls] = STATUS[sub.reviewStatus] ?? [sub.reviewStatus, "badge"];
+                        return (
+                          <tr key={sub.id}>
+                            <td>
+                              <div className="cell-main">{sub.studentName}</div>
+                              <div className="cell-sub">{sub.studentEmail}</div>
+                            </td>
+                            <td>
+                              {act?.title || sub.activityId}
+                              <div className="cell-sub">{act?.points || 0} points</div>
+                            </td>
+                            <td>
+                              {sub.proofUrl ? (
+                                <button type="button" className="link-btn" onClick={() => setPreviewSubmission(sub)}>
+                                  {sub.evidenceFileName || "View evidence"}
+                                </button>
+                              ) : (
+                                <span>{sub.evidenceFileName}</span>
+                              )}
+                              <div className="cell-sub">Completed {sub.completedDate}</div>
+                            </td>
+                            <td>
+                              <span className={cls}>{label}</span>
+                            </td>
+                            <td>
+                              {sub.reviewStatus === "PENDING_COORDINATOR" && (
+                                <div className="table-actions">
+                                  <button type="button" className="btn btn-danger btn-sm" onClick={() => handleCoordinatorReviewActivity(sub.id, "REJECTED")}>
+                                    Reject
+                                  </button>
+                                  <button type="button" className="btn btn-success btn-sm" onClick={() => handleCoordinatorReviewActivity(sub.id, "APPROVED")}>
+                                    Approve
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {isCoordOrAdmin &&
           !ctx.questionBanksOnly &&
@@ -3744,8 +3689,51 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
 
+        {user.role === "EXAMINER" && (
+          <ExaminerViva
+            slots={effectiveOneOnOneSlots.filter((sl: any) => {
+              const inst = String(sl.instructor || "").toLowerCase();
+              const instEmail = String(sl.instructorEmail || "").toLowerCase();
+              const uName = String(user.name || "").toLowerCase();
+              const uEmail = String(user.email || "").toLowerCase();
+              const uPrefix = uEmail.split("@")[0];
+              return (
+                (instEmail && instEmail === uEmail) ||
+                (uName && inst && (inst.includes(uName) || uName.includes(inst))) ||
+                (uPrefix && inst.includes(uPrefix))
+              );
+            })}
+            evaluations={evaluations}
+            registrations={registrations}
+            selectedSlotId={selectedSlotIdForEval}
+            onSelectSlot={(slot) => {
+              setSelectedSlotIdForEval(slot.id);
+              if (slot.studentEmail) setCoordTargetRoll(slot.studentEmail.split("@")[0].trim().toUpperCase());
+              setExaminerNotes("");
+            }}
+            skillsets={evalSkillsets}
+            setSkillsets={setEvalSkillsets}
+            progRating={progRating}
+            setProgRating={setProgRating}
+            dsRating={dsRating}
+            setDsRating={setDsRating}
+            commRating={commRating}
+            setCommRating={setCommRating}
+            isReady={isPlacementReady}
+            setIsReady={setIsPlacementReady}
+            exceptional={performingExceptionallyGood}
+            setExceptional={setPerformingExceptionallyGood}
+            remedial={remedialTasksText}
+            setRemedial={setRemedialTasksText}
+            notes={examinerNotes}
+            setNotes={setExaminerNotes}
+            banner={evalBanner}
+            onSubmit={handleSaveExaminerEvaluation}
+          />
+        )}
+
         {/* Final Stage: Examiner Interview Evaluation */}
-        <div className={user.role === "STUDENT" && (studentTab !== "VIVA" || isQuizActive) ? "hidden" : "bg-white border border-line rounded-2xl p-6"}>
+        <div className={user.role === "EXAMINER" || (user.role === "STUDENT" && (studentTab !== "VIVA" || isQuizActive)) ? "hidden" : "bg-white border border-line rounded-2xl p-6"}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2.5">
               <ClipboardCheck className="w-5 h-5 text-maroon-700" />
