@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { ChevronRight, LogOut, ShieldCheck, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, LogOut, Search, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { ActiveTab, Role } from "../../types/portal";
 
 export type NavEntry =
@@ -33,6 +33,14 @@ function initialsOf(name: string, email: string) {
   return letters.toUpperCase();
 }
 
+export type SearchItem = {
+  id: string;
+  label: string;
+  sub?: string;
+  group: string;
+  onSelect: () => void;
+};
+
 type AppShellProps = {
   role: Role;
   userName: string;
@@ -45,6 +53,9 @@ type AppShellProps = {
   topbarExtras?: ReactNode;
   /** Small status chips shown after the breadcrumb (sync state, placed lock). */
   status?: ReactNode;
+  /** Records the top bar search can jump to, on top of the pages in the nav. */
+  searchItems?: SearchItem[];
+  searchPlaceholder?: string;
   children: ReactNode;
 };
 
@@ -58,6 +69,8 @@ export default function AppShell({
   onSignOut,
   topbarExtras,
   status,
+  searchItems = [],
+  searchPlaceholder = "Search",
   children,
 }: AppShellProps) {
   const current = nav.find(
@@ -65,6 +78,56 @@ export default function AppShell({
       "tab" in item && item.tab === activeTab,
   );
   const roleLabel = ROLE_LABELS[role];
+
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const pages: SearchItem[] = nav
+      .filter((item): item is Extract<NavEntry, { tab: ActiveTab }> => "tab" in item && !item.disabled)
+      .map((item) => ({
+        id: `page-${item.tab}`,
+        label: item.label,
+        group: "Pages",
+        onSelect: () => onNavigate(item.tab),
+      }));
+    const terms = q.split(/\s+/);
+    return [...pages, ...searchItems]
+      .filter((item) => {
+        const hay = `${item.label} ${item.sub ?? ""}`.toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      })
+      .slice(0, 12);
+  }, [query, nav, searchItems, onNavigate]);
+
+  const choose = (item: SearchItem) => {
+    item.onSelect();
+    setQuery("");
+    setOpen(false);
+    searchRef.current?.blur();
+  };
 
   return (
     <div className="app">
@@ -88,7 +151,7 @@ export default function AppShell({
               <button
                 key={item.tab}
                 type="button"
-                className={`nav-link w-full text-left${item.tab === activeTab ? " active" : ""}`}
+                className={`nav-link text-left${item.tab === activeTab ? " active" : ""}`}
                 aria-current={item.tab === activeTab ? "page" : undefined}
                 disabled={item.disabled}
                 title={item.title}
@@ -130,12 +193,86 @@ export default function AppShell({
             <strong>{current?.label ?? ""}</strong>
           </div>
           {status ? <div className="row gap-sm">{status}</div> : null}
-          <div className="ml-auto row">
+          <div className="topbar-search-wrap">
+            <label className="topbar-search">
+              <Search />
+              <input
+                ref={searchRef}
+                type="search"
+                placeholder={searchPlaceholder}
+                aria-label="Search"
+                role="combobox"
+                aria-expanded={open && results.length > 0}
+                aria-controls="topbar-search-results"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setHighlight(0);
+                  setOpen(true);
+                }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setQuery("");
+                    setOpen(false);
+                    e.currentTarget.blur();
+                  } else if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setHighlight((h) => Math.min(h + 1, results.length - 1));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setHighlight((h) => Math.max(h - 1, 0));
+                  } else if (e.key === "Enter" && results[highlight]) {
+                    e.preventDefault();
+                    choose(results[highlight]);
+                  }
+                }}
+              />
+              <kbd>/</kbd>
+            </label>
+            {open && query.trim() !== "" && (
+              <div className="search-results" id="topbar-search-results" role="listbox">
+                {results.length === 0 ? (
+                  <div className="search-empty">Nothing matches "{query.trim()}".</div>
+                ) : (
+                  results.map((item, i) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={i === highlight}
+                      className={`search-result${i === highlight ? " active" : ""}`}
+                      onMouseEnter={() => setHighlight(i)}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => choose(item)}
+                    >
+                      <span className="min-w-0">
+                        <span className="search-result-label">{item.label}</span>
+                        {item.sub ? <span className="search-result-sub">{item.sub}</span> : null}
+                      </span>
+                      <span className="search-result-group">{item.group}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+          <div className="row">
             {topbarExtras}
             <span className="role-pill">
               <ShieldCheck className="w-3.5 h-3.5" />
               {roleLabel}
             </span>
+            <button
+              type="button"
+              className="icon-btn topbar-signout"
+              onClick={onSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut />
+            </button>
           </div>
         </header>
 

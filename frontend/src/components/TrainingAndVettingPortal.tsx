@@ -21,9 +21,16 @@ import {
   Star,
   Upload,
   UserCheck,
+  ArrowLeft,
+  ArrowRight,
+  Flag,
+  Layers,
+  Timer,
 } from "lucide-react";
 import type { QuizDomainOption, QuizTrackOption } from "../types/portal";
 import { ACTIVITY_CATALOG } from "../App";
+
+const plainTitle = (value: string) => value.replace(/\s+—\s+/g, " · ");
 
 export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const [inlineDocPreview, setInlineDocPreview] = useState<{
@@ -38,6 +45,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   } | null>(null);
   const [coordinatorStudentSearch, setCoordinatorStudentSearch] = useState("");
   const [coordTab, setCoordTab] = useState<string>("EVIDENCE");
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [studentTab, setStudentTab] = useState<"LEVELS" | "POINTS" | "QUIZ" | "VIVA">("LEVELS");
+  const [quizFlags, setQuizFlags] = useState<Record<string, boolean>>({});
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [coordinatorExaminerSearch, setCoordinatorExaminerSearch] =
     useState("");
   const [coordinatorExaminerProfile, setCoordinatorExaminerProfile] = useState<
@@ -2177,7 +2188,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           </span>
                         </div>
                         <div className="text-xs font-semibold mt-1.5">
-                          {b.title}
+                          {plainTitle(b.title)}
                         </div>
                       </button>
                     );
@@ -2465,6 +2476,33 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     <>
       <div className="space-y-8">
         {isCoordOrAdmin && coordTabsBar}
+        {user.role === "STUDENT" && !isQuizActive && (
+          <div className="tabs" role="tablist">
+            {([
+              ["LEVELS", "Levels", Layers],
+              ["POINTS", "Activity points", Award],
+              ["QUIZ", "Assessments", Timer],
+              ["VIVA", "Examiner viva", ClipboardCheck],
+            ] as const).map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={studentTab === key}
+                className={`tab${studentTab === key ? " active" : ""}`}
+                onClick={() => setStudentTab(key)}
+              >
+                <Icon />
+                {label}
+                {key === "POINTS" && (
+                  <span className="count">
+                    {computeTrainingAndActivityProgress().earnedPointsForTrack}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {!ctx.questionBanksOnly && isCoordOrAdmin && (
           <section className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2556,6 +2594,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </section>
         )}
         {user.role === "STUDENT" &&
+          studentTab === "VIVA" &&
+          !isQuizActive &&
           (() => {
             const mySlots = effectiveOneOnOneSlots.filter(
               (s: any) =>
@@ -2872,6 +2912,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           })()}
 
         {user.role === "STUDENT" &&
+          !isQuizActive &&
+          (studentTab === "LEVELS" || studentTab === "POINTS") &&
           (() => {
             const prog = computeTrainingAndActivityProgress();
             const relevantActivities = ACTIVITY_CATALOG.filter((a) => {
@@ -2888,266 +2930,124 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
             return (
               <div className="space-y-6">
-                {/* Master Readiness & Eligibility Header */}
-                <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                        <Award className="w-5 h-5 text-maroon-700" />
-                        Training progress
-                      </h2>
-                      <p className="text-xs text-muted mt-0.5">
-                        Domain:{" "}
-                        <span className="text-maroon-700 font-semibold">
-                          {studentTargetDomain === "DATA_SCIENCE"
-                            ? "Data Science"
-                            : "Software Development"}
-                        </span>{" "}
-                        • Opted Plan:{" "}
-                        <span className="text-maroon-700 font-semibold">
-                          {studentApplyingTrack === "BOTH"
-                            ? "Combined Internship (25 Pts) + Full-Time (50 Pts) Plan"
-                            : studentApplyingTrack === "INTERNSHIP"
-                              ? "Internship Plan (Min 25 Activity Pts)"
-                              : "Full-Time Placement Plan (Min 50 Activity Pts)"}
-                        </span>
-                      </p>
-                    </div>
-                    <span
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${
-                        prog.overallPlacementReady
-                          ? "bg-success-bg text-success border-[#bfe0cd]"
-                          : prog.eligibleForOneOnOne
-                            ? "bg-maroon-50 text-maroon-700 border-maroon-100"
-                            : "bg-warning-bg text-warning border-[#f1d9a8]"
-                      }`}
-                    >
-                      {prog.overallPlacementReady
-                        ? "Placement ready: jobs unlocked"
-                        : prog.eligibleForOneOnOne
-                          ? "ELIGIBLE FOR 1-ON-1 EXAMINER SESSION"
-                          : `TRAINING & ACTIVITY POINTS IN PROGRESS (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} PTS)`}
-                    </span>
-                  </div>
-
-                  {/* 4-Pillar Gate Overview */}
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                      <span className="text-muted block">
-                        Level 1 • Soft Skills (80% Cutoff)
-                      </span>
-                      <span
-                        className={`font-bold mt-1 block ${prog.l1Passed ? "text-success" : "text-warning"}`}
-                      >
-                        {prog.l1Obt}/{prog.l1Max} ({prog.l1Pct.toFixed(1)}%) —{" "}
-                        {prog.l1Passed ? "PASSED" : "BELOW CUTOFF"}
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                      <span className="text-muted block">
-                        Level 2 • Focus Finder (60% Cutoff)
-                      </span>
-                      <span
-                        className={`font-bold mt-1 block ${prog.l2Passed ? "text-success" : "text-warning"}`}
-                      >
-                        {prog.l2Obt}/{prog.l2Max} ({prog.l2Pct.toFixed(1)}%) —{" "}
-                        {prog.l2Passed ? "PASSED" : "BELOW CUTOFF"}
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                      <span className="text-muted block">
-                        Parallel IIC activity points
-                      </span>
-                      <span
-                        className={`font-bold mt-1 block ${prog.meetsTableMinimums ? "text-success" : "text-warning"}`}
-                      >
-                        {prog.earnedPointsForTrack} / {prog.requiredTotalPoints}{" "}
-                        Pts (
-                        {prog.meetsTableMinimums
-                          ? "QUALIFIED"
-                          : "ACTION REQUIRED"}
-                        )
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                      <span className="text-muted block">
-                        Level 3 • one-on-one examiner session
-                      </span>
-                      <span
-                        className={`font-bold mt-1 block ${prog.oneOnOneCleared ? "text-success" : prog.eligibleForOneOnOne ? "text-maroon-700" : "text-muted"}`}
-                      >
-                        {prog.oneOnOneCleared
-                          ? "Readiness: Yes (Cleared)"
-                          : prog.eligibleForOneOnOne
-                            ? "Unlocked: ready for the viva"
-                            : `Locked (Need ${prog.requiredTotalPoints} Pts)`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3-Level Training Stage-by-Stage Breakdown */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                  {([1, 2, 3] as const).map((lvl) => {
-                    const stages = trainingStages.filter(
-                      (s: any) => s.level === lvl,
-                    );
-                    const levelMeta =
+                {studentTab === "LEVELS" && (() => {
+                  const levelDefs = ([1, 2, 3] as const).map((lvl) => {
+                    const stages = trainingStages.filter((st: any) => st.level === lvl);
+                    const meta =
                       lvl === 1
-                        ? {
-                            name: "Level 1: Soft Skills Training",
-                            cutoff: "Overall 80% • Stage 70%",
-                            passed: prog.l1Passed,
-                          }
+                        ? { name: "Level 1 · Soft skills", cutoff: "Overall 80%, each stage 70%", passed: prog.l1Passed, pct: prog.l1Pct }
                         : lvl === 2
-                          ? {
-                              name: "Level 2: Focus Finder",
-                              cutoff: "Overall 60% • Stage 70%",
-                              passed: prog.l2Passed,
-                            }
-                          : {
-                              name: "Level 3: Hire Tracking",
-                              cutoff: "Overall 60% • Stage 60% + Activity Pts",
-                              passed: prog.overallPlacementReady,
-                            };
+                          ? { name: "Level 2 · Focus finder", cutoff: "Overall 60%, each stage 70%", passed: prog.l2Passed, pct: prog.l2Pct }
+                          : { name: "Level 3 · Hire tracking", cutoff: "Each stage 60%, plus activity points", passed: prog.overallPlacementReady, pct: prog.oneOnOneCleared ? 100 : prog.l3PreSessionPassed ? 66 : 0 };
+                    const open = lvl === 1 || (lvl === 2 ? prog.l1Passed : prog.l1Passed && prog.l2Passed);
+                    const state = meta.passed ? "done" : open ? "current" : "locked";
+                    return { lvl, stages, meta, state };
+                  });
+                  const stageOk = (st: any) =>
+                    st.evaluationType === "MARKS"
+                      ? st.obtainedMarks >= st.minRequired
+                      : st.evaluationType === "AI_MOCK"
+                        ? st.statusText === "Hire"
+                        : prog.oneOnOneCleared;
+                  return (
+                    <>
+                      <div className="levels">
+                        {levelDefs.map(({ lvl, meta, state }) => (
+                          <div key={lvl} className={`level ${state}`}>
+                            <div className="level-top">
+                              <span className="strong">{meta.name}</span>
+                              <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-brand" : "badge"}>
+                                {state === "done" ? "Passed" : state === "current" ? "In progress" : "Locked"}
+                              </span>
+                            </div>
+                            <div className="row-between text-[12.5px] muted">
+                              <span>{Math.round(meta.pct)}%</span>
+                              <span>{meta.cutoff}</span>
+                            </div>
+                            <div className={`progress progress-sm mt-2${state === "done" ? " success" : ""}`}>
+                              <span style={{ width: `${Math.min(100, Math.max(0, meta.pct))}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
 
-                    return (
-                      <div
-                        key={lvl}
-                        className="bg-white border border-line rounded-2xl p-5 flex flex-col justify-between space-y-4"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
+                      {levelDefs.map(({ lvl, stages, meta, state }) => (
+                        <section key={lvl} className="card">
+                          <div className="card-head">
                             <div>
-                              <h3 className="text-sm font-bold text-ink">
-                                {levelMeta.name}
-                              </h3>
-                              <p className="text-[11px] text-muted">
-                                {levelMeta.cutoff}
+                              <h2>{meta.name}</h2>
+                              <p>
+                                {state === "locked"
+                                  ? `Opens when you pass Level ${lvl - 1}.`
+                                  : `${meta.cutoff}. Two tries per stage.`}
                               </p>
                             </div>
-                            <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
-                                levelMeta.passed
-                                  ? "bg-success-bg text-success border-[#bfe0cd]"
-                                  : "bg-warning-bg text-warning border-[#f1d9a8]"
-                              }`}
-                            >
-                              {levelMeta.passed ? "CLEARED" : "IN PROGRESS"}
+                            <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-brand" : "badge"}>
+                              {state === "done" ? `${Math.round(meta.pct)}% overall` : state === "current" ? "In progress" : "Locked"}
                             </span>
                           </div>
-
-                          <div className="space-y-2">
+                          <ul className="stage-list" style={state === "locked" ? { opacity: 0.65 } : undefined}>
                             {stages.map((st: any) => {
-                              const stageOk =
-                                st.evaluationType === "MARKS"
-                                  ? st.obtainedMarks >= st.minRequired
-                                  : st.evaluationType === "AI_MOCK"
-                                    ? st.statusText === "Hire"
-                                    : prog.oneOnOneCleared;
-
+                              const ok = stageOk(st);
+                              const triesLeft = st.maxAttempts - st.attemptsUsed;
                               return (
-                                <div
-                                  key={st.id}
-                                  className="p-3 rounded-xl bg-surface-2 border border-line text-xs"
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-semibold text-ink">
-                                      {st.stageNum}. {st.title}
-                                    </span>
-                                    {st.evaluationType === "MARKS" ? (
-                                      <span
-                                        className={`font-mono font-bold ${stageOk ? "text-success" : "text-danger"}`}
-                                      >
-                                        {st.obtainedMarks}/{st.maxMarks} (Min{" "}
-                                        {st.minRequired})
-                                      </span>
-                                    ) : st.evaluationType === "AI_MOCK" ? (
-                                      <span className="px-2 py-0.5 rounded bg-success-bg text-success font-semibold">
-                                        {st.statusText}
-                                      </span>
-                                    ) : (
-                                      <span
-                                        className={`px-2 py-0.5 rounded font-semibold ${
-                                          prog.oneOnOneCleared
-                                            ? "bg-success-bg text-success"
-                                            : prog.eligibleForOneOnOne
-                                              ? "bg-maroon-50 text-maroon-700"
-                                              : "bg-[#efecea] text-muted"
-                                        }`}
-                                      >
-                                        {prog.oneOnOneCleared
-                                          ? "Readiness: Yes"
-                                          : prog.eligibleForOneOnOne
-                                            ? "Eligible for 1-on-1"
-                                            : `Locked (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} Pts)`}
-                                      </span>
-                                    )}
+                                <li key={st.id} className="stage">
+                                  <span className={`stage-dot${ok ? " ok" : state === "current" ? " now" : ""}`}>
+                                    {ok ? <CheckCircle2 className="w-[13px] h-[13px]" /> : st.stageNum}
+                                  </span>
+                                  <div>
+                                    <div className="strong">{st.title}</div>
+                                    <div className="text-[12.5px] muted">{st.description}</div>
                                   </div>
-                                  <p className="text-[11px] text-muted mt-1">
-                                    {st.description}
-                                  </p>
-                                  {st.evaluationType !== "ONE_ON_ONE" && (
-                                    <div className="mt-2 pt-2 border-t border-line flex items-center justify-between text-[11px]">
-                                      <span className="text-muted">
-                                        Attempts:{" "}
-                                        <strong
-                                          className={
-                                            st.attemptsUsed >= st.maxAttempts
-                                              ? "text-warning"
-                                              : "text-ink"
-                                          }
-                                        >
-                                          {st.attemptsUsed} / {st.maxAttempts}
-                                        </strong>
-                                      </span>
-                                      {st.attemptsUsed < st.maxAttempts ? (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleAttemptTrainingStage(st.id)
-                                          }
-                                          className="px-2 py-0.5 rounded bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold"
-                                        >
-                                          Attempt (
-                                          {st.maxAttempts - st.attemptsUsed}{" "}
-                                          left)
-                                        </button>
-                                      ) : (
-                                        <span className="text-faint font-semibold">
-                                          Max 2 attempts used
-                                        </span>
-                                      )}
-                                    </div>
+                                  <div className="num text-[12.5px]">
+                                    {st.evaluationType === "MARKS"
+                                      ? ok
+                                        ? `${st.obtainedMarks} / ${st.maxMarks} marks`
+                                        : `Needs ${st.minRequired} / ${st.maxMarks}`
+                                      : st.evaluationType === "AI_MOCK"
+                                        ? st.statusText || "Hire verdict"
+                                        : prog.oneOnOneCleared
+                                          ? "Placement ready"
+                                          : `${prog.earnedPointsForTrack} / ${prog.requiredTotalPoints} points`}
+                                  </div>
+                                  <div className="text-[12.5px] muted">
+                                    {st.evaluationType === "ONE_ON_ONE"
+                                      ? "Viva"
+                                      : `${st.attemptsUsed} of ${st.maxAttempts} tries`}
+                                  </div>
+                                  {st.evaluationType === "ONE_ON_ONE" ? (
+                                    prog.oneOnOneCleared ? (
+                                      <span className="badge badge-success">Passed</span>
+                                    ) : prog.eligibleForOneOnOne ? (
+                                      <button type="button" className="btn btn-primary btn-sm" onClick={handleSimulateOneOnOneSignoff}>
+                                        Book viva
+                                      </button>
+                                    ) : (
+                                      <span className="badge">Locked</span>
+                                    )
+                                  ) : ok ? (
+                                    <span className="badge badge-success">Passed</span>
+                                  ) : state === "locked" ? (
+                                    <span className="badge">Locked</span>
+                                  ) : triesLeft > 0 ? (
+                                    <button type="button" className="btn btn-primary btn-sm" onClick={() => handleAttemptTrainingStage(st.id)}>
+                                      {st.attemptsUsed === 0 ? "Start" : "Try again"}
+                                    </button>
+                                  ) : (
+                                    <span className="badge badge-danger">No tries left</span>
                                   )}
-                                </div>
+                                </li>
                               );
                             })}
-                          </div>
-                        </div>
-
-                        {lvl === 3 && !prog.oneOnOneCleared && (
-                          <button
-                            type="button"
-                            onClick={handleSimulateOneOnOneSignoff}
-                            disabled={!prog.eligibleForOneOnOne}
-                            className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition ${
-                              prog.eligibleForOneOnOne
-                                ? "bg-maroon-700 hover:bg-maroon-800 text-white"
-                                : "bg-[#efecea] text-faint cursor-not-allowed"
-                            }`}
-                          >
-                            {prog.eligibleForOneOnOne
-                              ? "Complete 1-on-1 Examiner Session (Sign Off Readiness)"
-                              : `Earn ${prog.requiredTotalPoints - prog.earnedPointsForTrack} More Activity Pts to Unlock 1-on-1`}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                          </ul>
+                        </section>
+                      ))}
+                    </>
+                  );
+                })()}
 
                 {/* Parallel IIC Activity Points Portal (1-Year Validity) */}
+                {studentTab === "POINTS" && (
                 <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -3228,7 +3128,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           {relevantActivities.map((act) => (
                             <option key={act.id} value={act.id}>
                               [{act.table.replace("_", " ")} • +{act.points}{" "}
-                              pts] {act.title}
+                              pts] {plainTitle(act.title)}
                             </option>
                           ))}
                         </select>
@@ -3305,7 +3205,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               </td>
                               <td className="py-2.5 px-3">
                                 <span className="font-semibold text-ink block">
-                                  {act.title}
+                                  {plainTitle(act.title)}
                                 </span>
                                 <span className="text-[11px] text-muted">
                                   {act.description}
@@ -3372,13 +3272,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </table>
                   </div>
                 </div>
+                )}
               </div>
             );
           })()}
-        {user.role === "STUDENT" && (
+        {user.role === "STUDENT" && (studentTab === "QUIZ" || isQuizActive) && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Domain & Track Selector + Question Bank Builder + Verified Badges */}
-            <div className="lg:col-span-5 space-y-6">
+            <div className={isQuizActive ? "hidden" : "lg:col-span-5 space-y-6"}>
               <div className="bg-white border border-line rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
@@ -3439,7 +3340,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           )}
                         </div>
                         <p className="text-sm font-semibold text-ink mt-1">
-                          {t.title}
+                          {plainTitle(t.title)}
                         </p>
                         <p className="text-xs text-muted mt-1">
                           Bank Pool:{" "}
@@ -3495,7 +3396,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             </div>
 
             {/* Active Track Modules & Random 15-Question Assessment Runner */}
-            <div className="lg:col-span-7 space-y-6">
+            <div className={isQuizActive ? "lg:col-span-12 space-y-6" : "lg:col-span-7 space-y-6"}>
               <div className="bg-white border border-line rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -3503,7 +3404,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       {activeTrack.code}
                     </span>
                     <h2 className="text-lg font-bold text-ink">
-                      {activeTrack.title}
+                      {plainTitle(activeTrack.title)}
                     </h2>
                   </div>
                   <span className="text-xs px-2.5 py-1 rounded-full bg-surface-2 border border-line text-ink-2">
@@ -3540,7 +3441,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     : "text-ink"
                                 }`}
                               >
-                                {m.title}
+                                {plainTitle(m.title)}
                               </span>
                               <span className="text-[11px] text-faint">
                                 {m.durationMinutes} min
@@ -3564,18 +3465,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     {activeTrack.passThresholdPct}%
                   </h3>
                   <div className="flex items-center gap-2">
-                    {isQuizActive && (
-                      <span
-                        className={`text-xs font-mono font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
-                          secondsLeft <= 120
-                            ? "bg-danger-bg text-danger border-[#f2c4bf] animate-pulse"
-                            : "bg-maroon-50 text-maroon-700 border-maroon-100"
-                        }`}
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        {formatTimer(secondsLeft)}
-                      </span>
-                    )}
                     <span
                       className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
                         activeTrack.attemptsUsed >= activeTrack.maxAttempts
@@ -3593,16 +3482,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <EyeOff className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold text-warning">
-                      Randomized 15-question draw • 30:00 timer • zero
-                      Tab-Switch tolerance:
+                      15 questions, 30 minutes.
                     </span>{" "}
-                    {Math.min(15, activePoolSize)} questions are randomly drawn
-                    from the{" "}
-                    <span className="text-ink font-semibold">
-                      {activePoolSize}-question
-                    </span>{" "}
-                    bank and auto-evaluated on submission. Switching tabs
-                    immediately fails the attempt.
+                    Questions are drawn at random from a pool of{" "}
+                    {activePoolSize} and marked as soon as you submit.
+                    Switching tabs during the quiz fails the attempt.
                   </div>
                 </div>
 
@@ -3628,66 +3512,232 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 {!isQuizActive ? (
                   <button
                     type="button"
-                    onClick={handleStartRandomQuiz}
+                    onClick={() => {
+                      setQuizIdx(0);
+                      setQuizFlags({});
+                      setConfirmSubmit(false);
+                      handleStartRandomQuiz();
+                    }}
                     disabled={
                       activeTrack.attemptsUsed >= activeTrack.maxAttempts
                     }
-                    className="w-full py-3 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-800 disabled:bg-[#efecea] disabled:text-faint text-white font-semibold text-xs transition flex items-center justify-center gap-2"
+                    className="btn btn-primary btn-lg btn-block"
                   >
-                    <Shuffle className="w-4 h-4" />
+                    <Shuffle />
                     {activeTrack.attemptsUsed >= activeTrack.maxAttempts
-                      ? `Maximum Attempts Exhausted (${activeTrack.attemptsUsed}/${activeTrack.maxAttempts})`
-                      : `Draw 15 Random Questions & Start 30:00 Quiz (Attempt ${
-                          activeTrack.attemptsUsed + 1
-                        } of ${activeTrack.maxAttempts})`}
+                      ? `No tries left (${activeTrack.attemptsUsed} of ${activeTrack.maxAttempts} used)`
+                      : `Start the quiz (try ${activeTrack.attemptsUsed + 1} of ${activeTrack.maxAttempts})`}
                   </button>
                 ) : (
-                  <form onSubmit={handleSubmitQuiz} className="space-y-4">
-                    {drawnQuestions.map((q: any, qIdx: number) => (
-                      <div
-                        key={q.id}
-                        className="p-4 rounded-xl bg-surface-2 border border-line space-y-2"
+                  (() => {
+                    const total = drawnQuestions.length;
+                    const idx = Math.min(quizIdx, Math.max(0, total - 1));
+                    const q: any = drawnQuestions[idx];
+                    const answeredCount = drawnQuestions.filter(
+                      (dq: any) => quizAnswers[dq.id] !== undefined,
+                    ).length;
+                    const flaggedCount = drawnQuestions.filter(
+                      (dq: any) => quizFlags[dq.id],
+                    ).length;
+                    if (!q) return null;
+                    return (
+                      <form
+                        onSubmit={(e) => {
+                          setConfirmSubmit(false);
+                          handleSubmitQuiz(e);
+                        }}
+                        className="quiz-layout"
                       >
-                        <p className="text-xs font-semibold text-ink">
-                          Q{qIdx + 1} of {drawnQuestions.length}. {q.prompt}
-                        </p>
-                        <div className="space-y-1.5 pt-1">
-                          {q.options.map((opt: any, optIdx: number) => (
-                            <label
-                              key={optIdx}
-                              className={`flex items-center gap-2.5 p-2 rounded-lg text-xs cursor-pointer border transition ${
-                                quizAnswers[q.id] === optIdx
-                                  ? "bg-maroon-50 border-maroon-100 text-ink"
-                                  : "border-transparent text-muted hover:bg-white"
-                              }`}
+                        <section className="card">
+                          <div className="card-head">
+                            <span className="upper">
+                              Question {idx + 1} of {total}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              aria-pressed={Boolean(quizFlags[q.id])}
+                              onClick={() =>
+                                setQuizFlags((prev) => ({
+                                  ...prev,
+                                  [q.id]: !prev[q.id],
+                                }))
+                              }
                             >
-                              <input
-                                type="radio"
-                                name={`session-${q.id}`}
-                                checked={quizAnswers[q.id] === optIdx}
-                                onChange={() =>
-                                  setQuizAnswers((prev: any) => ({
-                                    ...prev,
-                                    [q.id]: optIdx,
-                                  }))
-                                }
-                                className="accent-maroon-700"
-                              />
-                              <span>{opt}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
+                              <Flag />
+                              {quizFlags[q.id] ? "Flagged" : "Flag for review"}
+                            </button>
+                          </div>
+                          <div className="card-body">
+                            <p className="quiz-prompt">{q.prompt}</p>
+                            <div className="stack-sm mt-6" role="radiogroup">
+                              {q.options.map((opt: any, optIdx: number) => (
+                                <button
+                                  key={optIdx}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={quizAnswers[q.id] === optIdx}
+                                  className={`option text-left${
+                                    quizAnswers[q.id] === optIdx ? " picked" : ""
+                                  }`}
+                                  onClick={() =>
+                                    setQuizAnswers((prev: any) => ({
+                                      ...prev,
+                                      [q.id]: optIdx,
+                                    }))
+                                  }
+                                >
+                                  <span className="option-key">
+                                    {String.fromCharCode(65 + optIdx)}
+                                  </span>
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="card-foot justify-between">
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              disabled={idx === 0}
+                              onClick={() => setQuizIdx(idx - 1)}
+                            >
+                              <ArrowLeft />
+                              Previous
+                            </button>
+                            {idx < total - 1 ? (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => setQuizIdx(idx + 1)}
+                              >
+                                Next
+                                <ArrowRight />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={() => setConfirmSubmit(true)}
+                              >
+                                Review and submit
+                              </button>
+                            )}
+                          </div>
+                        </section>
 
-                    <button
-                      type="submit"
-                      className="w-full py-2.5 px-4 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-xs transition"
-                    >
-                      Submit & Auto-Evaluate All {drawnQuestions.length}{" "}
-                      Questions ({formatTimer(secondsLeft)} remaining)
-                    </button>
-                  </form>
+                        <aside className="stack">
+                          <section className="card">
+                            <div className="card-head">
+                              <h3>Questions</h3>
+                              <span className="text-[12.5px] muted num">
+                                {answeredCount} answered
+                              </span>
+                            </div>
+                            <div className="card-body">
+                              <div className="qnav">
+                                {drawnQuestions.map((dq: any, i: number) => {
+                                  const cls =
+                                    i === idx
+                                      ? "current"
+                                      : quizFlags[dq.id]
+                                        ? "flagged"
+                                        : quizAnswers[dq.id] !== undefined
+                                          ? "answered"
+                                          : "";
+                                  return (
+                                    <button
+                                      key={dq.id}
+                                      type="button"
+                                      className={cls}
+                                      aria-label={`Question ${i + 1}`}
+                                      aria-current={i === idx ? "step" : undefined}
+                                      onClick={() => setQuizIdx(i)}
+                                    >
+                                      {i + 1}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <div className="legend mt-4 flex-wrap">
+                                <span>
+                                  <i style={{ background: "var(--maroon-700)" }} />
+                                  Answered
+                                </span>
+                                <span>
+                                  <i
+                                    style={{
+                                      background: "var(--gold-100)",
+                                      border: "1px solid #ecd08a",
+                                    }}
+                                  />
+                                  Flagged
+                                </span>
+                                <span>
+                                  <i
+                                    style={{
+                                      background: "#fff",
+                                      border: "1px solid var(--border-strong)",
+                                    }}
+                                  />
+                                  Not answered
+                                </span>
+                              </div>
+                            </div>
+                          </section>
+
+                          <div
+                            className={`quiz-timer${secondsLeft <= 120 ? " low" : ""}`}
+                            role="timer"
+                            aria-live="off"
+                          >
+                            <Clock />
+                            {formatTimer(secondsLeft)} left
+                          </div>
+
+                          {confirmSubmit ? (
+                            <div className="card card-body stack-sm">
+                              <h3>Submit the quiz?</h3>
+                              <p className="text-[12.5px] muted">
+                                You have answered {answeredCount} of {total}
+                                {flaggedCount > 0 ? ` and flagged ${flaggedCount}` : ""}.
+                                Unanswered questions count as wrong, and
+                                submitting uses one of your tries.
+                              </p>
+                              <div className="row gap-2">
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => setConfirmSubmit(false)}
+                                >
+                                  Keep working
+                                </button>
+                                <button type="submit" className="btn btn-primary btn-sm">
+                                  Submit
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-block"
+                              onClick={() => setConfirmSubmit(true)}
+                            >
+                              Submit quiz
+                            </button>
+                          )}
+
+                          <div className="alert alert-warning">
+                            <EyeOff />
+                            <div>
+                              Leaving this tab or window ends the attempt and
+                              counts as a failed try.
+                            </div>
+                          </div>
+                        </aside>
+                      </form>
+                    );
+                  })()
                 )}
               </div>
             </div>
@@ -3695,7 +3745,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
         )}
 
         {/* Final Stage: Examiner Interview Evaluation */}
-        <div className="bg-white border border-line rounded-2xl p-6">
+        <div className={user.role === "STUDENT" && (studentTab !== "VIVA" || isQuizActive) ? "hidden" : "bg-white border border-line rounded-2xl p-6"}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2.5">
               <ClipboardCheck className="w-5 h-5 text-maroon-700" />

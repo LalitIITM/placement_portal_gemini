@@ -32,7 +32,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import AppShell, { type NavEntry } from "./components/layout/AppShell";
+import AppShell, { type NavEntry, type SearchItem } from "./components/layout/AppShell";
 import StudentOverview from "./components/StudentOverview";
 import CandidateBoard from "./components/CandidateBoard";
 import QuestionBankExplorerCard from "./components/QuestionBankExplorerCard";
@@ -6771,6 +6771,76 @@ export default function App() {
     recruiterShowAllDrives ? true : recruiterScopedJobIds.has(a.jobId),
   );
 
+  const shellSearchItems: SearchItem[] = (() => {
+    if (isQuizActive) return [];
+    const items: SearchItem[] = [];
+    const roleTypeLabel = (t: string) => (t === "FULL_TIME" ? "Full-time" : "Internship");
+    if (user.role !== "EXAMINER") {
+      const visibleJobs =
+        user.role === "RECRUITER"
+          ? jobs.filter((j) => recruiterScopedJobIds.has(j.id))
+          : jobs;
+      const jobTab: ActiveTab =
+        user.role === "RECRUITER" ? "RECRUITER_DRIVES" : "RECRUITMENT";
+      visibleJobs.forEach((j) =>
+        items.push({
+          id: `job-${j.id}`,
+          label: j.title,
+          sub: `${j.companyName} · ${roleTypeLabel(j.roleType)}`,
+          group: "Jobs",
+          onSelect: () => setActiveTab(jobTab),
+        }),
+      );
+    }
+    const visibleTickets =
+      user.role === "STUDENT" || user.role === "RECRUITER"
+        ? helpdeskTickets.filter(
+            (t) => t.raisedByEmail.toLowerCase() === user.email.toLowerCase(),
+          )
+        : helpdeskTickets;
+    visibleTickets.forEach((t) =>
+      items.push({
+        id: `ticket-${t.id}`,
+        label: t.subject,
+        sub: `${t.ticketNumber} · ${t.raisedByName}`,
+        group: "Tickets",
+        onSelect: () => setActiveTab("HELPDESK"),
+      }),
+    );
+    if (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") {
+      registrations.forEach((r) =>
+        items.push({
+          id: `person-${r.id}`,
+          label: r.fullName,
+          sub: `${r.email} · ${r.role.toLowerCase().replace(/_/g, " ")}`,
+          group: r.role === "STUDENT" ? "Students" : "People",
+          onSelect: () =>
+            setActiveTab(user.role === "ADMIN" ? "ACCOUNTS" : "TRAINING"),
+        }),
+      );
+    }
+    if (user.role === "RECRUITER") {
+      recruiterScopedApplications.forEach((a) =>
+        items.push({
+          id: `app-${a.id}`,
+          label: a.studentName || a.studentRoll,
+          sub: `${a.jobTitle} · ${a.status.toLowerCase().replace(/_/g, " ")}`,
+          group: "Candidates",
+          onSelect: () => setActiveTab("CANDIDATES"),
+        }),
+      );
+    }
+    return items;
+  })();
+  const shellSearchPlaceholder =
+    user.role === "STUDENT"
+      ? "Search jobs, pages, tickets"
+      : user.role === "RECRUITER"
+        ? "Search drives, candidates"
+        : user.role === "EXAMINER"
+          ? "Search pages, tickets"
+          : "Search jobs, students, tickets";
+
   const navByRole: Record<Role, NavEntry[]> = {
     STUDENT: [
       { group: "Workspace" },
@@ -7046,6 +7116,8 @@ export default function App() {
       onNavigate={setActiveTab}
       onSignOut={handleSignOut}
       topbarExtras={<NotificationBell role={user.role} />}
+      searchItems={shellSearchItems}
+      searchPlaceholder={shellSearchPlaceholder}
       status={
         <>
           <span

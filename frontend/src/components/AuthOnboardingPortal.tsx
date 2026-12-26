@@ -12,6 +12,7 @@ import {
   Mail,
   ShieldCheck,
   XCircle,
+  Info,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { INDIAN_STATES } from "../data/seedCatalog";
@@ -75,6 +76,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
   const step1Ref = useRef<HTMLDivElement | null>(null);
   const [regStep, setRegStep] = useState<1 | 2>(1);
+  const [showForgot, setShowForgot] = useState(false);
 
   const [studentFieldErrors, setStudentFieldErrors] = useState<
     Record<string, string>
@@ -93,7 +95,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
       case "rollNumber":
         return text.length >= 8 && text.length <= 32
           ? ""
-          : "IITM Roll Number must contain between 8 and 32 characters.";
+          : "Roll number must have between 8 and 32 characters.";
 
       case "personalEmail":
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
@@ -222,7 +224,8 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
     if (!clientId) {
-      setAuthError("Google Sign-In is not configured.");
+      // Google sign-in is optional; the button is hidden when it isn't configured.
+      console.warn("VITE_GOOGLE_CLIENT_ID is not set; Google sign-in is disabled.");
       return;
     }
 
@@ -361,7 +364,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Full Name <span className="text-danger">*</span>
+                  Full name <span className="text-danger">*</span>
                 </label>
 
                 <input
@@ -395,7 +398,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  IITM Roll Number <span className="text-danger">*</span>
+                  Roll number <span className="text-danger">*</span>
                 </label>
 
                 <input
@@ -429,7 +432,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  IITM Student Email <span className="text-danger">*</span>
+                  Institute email <span className="text-danger">*</span>
                 </label>
 
                 {googleCredential ? (
@@ -459,7 +462,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               {!googleCredential && (
                 <div>
                   <label className="block text-ink-2 font-medium mb-1">
-                    Create Password <span className="text-danger">*</span>
+                    Password <span className="text-danger">*</span>
                   </label>
                   <input
                     type="password"
@@ -483,7 +486,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Personal Email ID <span className="text-danger">*</span>
+                  Personal email <span className="text-danger">*</span>
                 </label>
                 <input
                   type="email"
@@ -512,7 +515,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Mobile Number <span className="text-danger">*</span>
+                  Mobile number <span className="text-danger">*</span>
                 </label>
                 <input
                   type="tel"
@@ -550,7 +553,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-ink flex items-center gap-1.5">
                   <Briefcase className="w-4 h-4 text-maroon-700" />
-                  Working Professional? <span className="text-danger">*</span>
+                  Working professional? <span className="text-danger">*</span>
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -587,7 +590,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-ink-2 mb-1">
-                        Years of Experience{" "}
+                        Years of experience{" "}
                         <span className="text-danger">*</span>
                       </label>
 
@@ -627,7 +630,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                     </div>
                     <div>
                       <label className="block text-ink-2 mb-1">
-                        Work Domain <span className="text-danger">*</span>
+                        Work domain <span className="text-danger">*</span>
                       </label>
                       <select
                         required
@@ -649,7 +652,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                     </div>
                     <div>
                       <label className="block text-ink-2 mb-1">
-                        Present Company <span className="text-danger">*</span>
+                        Current company <span className="text-danger">*</span>
                       </label>
 
                       <input
@@ -688,7 +691,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-ink-2 mb-1">
-                        Work Location <span className="text-danger">*</span>
+                        Work location <span className="text-danger">*</span>
                       </label>
 
                       <input
@@ -772,7 +775,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Current CGPA <span className="text-danger">*</span>
+                  CGPA <span className="text-danger">*</span>
                 </label>
                 <input
                   type="number"
@@ -800,7 +803,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Active Backlogs <span className="text-danger">*</span>
+                  Active backlogs <span className="text-danger">*</span>
                 </label>
 
                 <input
@@ -901,7 +904,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-ink-2 font-medium mb-1">
-                  Degree Type <span className="text-danger">*</span>
+                  Degree type <span className="text-danger">*</span>
                 </label>
                 <select
                   required
@@ -932,7 +935,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 {/* Academic Programme */}
                 <div>
                   <label className="block text-ink-2 font-medium mb-1">
-                    Academic Programme <span className="text-danger">*</span>
+                    Programme <span className="text-danger">*</span>
                   </label>
                   <select
                     required
@@ -959,7 +962,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 {/* Current Program Level */}
                 <div>
                   <label className="block text-ink-2 font-medium mb-1">
-                    Current Program Level{" "}
+                    Current level{" "}
                     <span className="text-danger">*</span>
                   </label>
                   <select
@@ -997,7 +1000,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                 <div>
                   <label className="block text-ink-2 font-medium mb-1">
-                    Applying For <span className="text-danger">*</span>
+                    Looking for <span className="text-danger">*</span>
                   </label>
                   <select
                     required
@@ -1027,7 +1030,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                 <div>
                   <label className="block text-ink-2 font-medium mb-1">
-                    Target Domain <span className="text-danger">*</span>
+                    Target domain <span className="text-danger">*</span>
                   </label>
                   <select
                     required
@@ -1062,7 +1065,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               ) : (
                 <div>
                   <label className="block text-ink-2 font-medium mb-1.5">
-                    Completed IITM Diplomas{" "}
+                    Completed IITM diplomas{" "}
                     <span className="text-danger">*</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1264,9 +1267,9 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
         <div className="brand" style={{ padding: 0, border: 0 }}>
           <span className="brand-mark">IITM</span>
           <span>
-            <span className="brand-name">Placement portal</span>
+            <span className="brand-name">Placement Portal</span>
             <br />
-            <span className="brand-sub">BS degree programme, IIT Madras</span>
+            <span className="brand-sub">BS Degree Programme, IIT Madras</span>
           </span>
         </div>
 
@@ -1304,7 +1307,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
         </div>
 
         <p className="text-[12.5px]" style={{ color: "rgba(255,255,255,.6)" }}>
-          Placement office, IIT Madras BS degree programme
+          Placement Office, IIT Madras BS Degree Programme
         </p>
       </aside>
 
@@ -2206,7 +2209,19 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             )}
 
             <div className="field">
-              <label htmlFor="auth-password">Password</label>
+              <div className="row-between">
+                <label htmlFor="auth-password">Password</label>
+                {!isSignUp && (
+                  <button
+                    type="button"
+                    className="link-btn text-[12.5px]"
+                    aria-expanded={showForgot}
+                    onClick={() => setShowForgot((v) => !v)}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="input-icon">
                 <Lock />
                 <input
@@ -2220,6 +2235,17 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 />
               </div>
             </div>
+
+            {showForgot && !isSignUp && (
+              <div className="alert alert-info" role="status">
+                <Info />
+                <span>
+                  {selectedRole === "STUDENT" && import.meta.env.VITE_GOOGLE_CLIENT_ID
+                    ? "Passwords can't be reset from this page yet. Sign in with Google using your IITM student account, or write to the placement office from your registered email and they will reset it."
+                    : "Passwords can't be reset from this page yet. Write to the placement office from your registered email and they will reset it for you."}
+                </span>
+              </div>
+            )}
 
             {authNotice && (
               <div className="alert alert-success" role="status">
@@ -2240,7 +2266,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             </button>
           </form>
 
-          {selectedRole === "STUDENT" && authMode === "SIGN_IN" && (
+          {selectedRole === "STUDENT" && authMode === "SIGN_IN" && Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && (
             <>
               <div className="or">or</div>
               <div className="flex justify-center">
