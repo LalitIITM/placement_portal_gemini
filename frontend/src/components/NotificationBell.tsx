@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, LoaderCircle, X } from "lucide-react";
 import {
   getNotifications,
@@ -6,10 +6,12 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "../services/notificationService";
-import type { NotificationItem, Role } from "../types/portal";
+import { formatDateTime } from "../utils/statusLabels";
+import type { NotificationItem } from "../types/portal";
 
-export default function NotificationBell({ role }: { role: Role }) {
+export default function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [unreadCount, setUnreadCount] = useState(0);
@@ -50,6 +52,22 @@ export default function NotificationBell({ role }: { role: Role }) {
     if (open) void loadNotifications();
   }, [open, loadNotifications]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   const handleMarkRead = async (notification: NotificationItem) => {
     if (notification.is_read) return;
     try {
@@ -87,7 +105,7 @@ export default function NotificationBell({ role }: { role: Role }) {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -105,7 +123,7 @@ export default function NotificationBell({ role }: { role: Role }) {
       </button>
 
       {open && (
-        <div className="card absolute right-0 top-full mt-2 w-[min(92vw,380px)] z-50 overflow-hidden shadow-lg">
+        <div className="card fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px] z-50 overflow-hidden shadow-lg">
           <div className="card-head">
             <div>
               <h3>Notifications</h3>
@@ -165,9 +183,9 @@ export default function NotificationBell({ role }: { role: Role }) {
                     <div className="grow">
                       <div className="row-between items-start">
                         <span className="list-title">{item.title}</span>
-                        <span className={`${priorityBadge[item.priority]} plain`}>
-                          {priorityLabel[item.priority]}
-                        </span>
+                        {item.priority !== "NORMAL" && (
+                          <span className={priorityBadge[item.priority]}>{priorityLabel[item.priority]}</span>
+                        )}
                       </div>
                       <p className="list-sub mt-1 whitespace-pre-wrap break-words">
                         {displayedMessage}
@@ -189,8 +207,8 @@ export default function NotificationBell({ role }: { role: Role }) {
                         </button>
                       )}
                       <div className="row-between mt-2">
-                        <span className="text-[11.5px] text-faint">
-                          {new Date(item.created_at).toLocaleString()}
+                        <span className="text-[11.5px] text-muted">
+                          {formatDateTime(item.created_at)}
                         </span>
                         {!item.is_read && (
                           <button
@@ -217,9 +235,6 @@ export default function NotificationBell({ role }: { role: Role }) {
             >
               Refresh
             </button>
-            <span className="text-[11.5px] text-muted">
-              {role.replace("_", " ").toLowerCase()}
-            </span>
           </div>
         </div>
       )}

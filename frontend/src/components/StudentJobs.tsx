@@ -10,6 +10,7 @@ import {
   Send,
   XCircle,
 } from "lucide-react";
+import { formatPay, isJobClosed } from "../utils/statusLabels";
 import type {
   JobApplicationRecord,
   JobDriveItem,
@@ -47,14 +48,6 @@ function formatDate(value?: string) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-}
-
-function isClosed(value?: string) {
-  if (!value) return false;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return false;
-  d.setHours(23, 59, 59, 999);
-  return d.getTime() < Date.now();
 }
 
 function cleanTitle(title: string) {
@@ -100,7 +93,7 @@ export default function StudentJobs({
 
   const statusBadge = (r: (typeof rows)[number]) => {
     if (r.applied) return <span className="badge badge-info">Applied</span>;
-    if (isClosed(r.job.applicationDeadline)) return <span className="badge">Closed</span>;
+    if (isJobClosed(r.job.applicationDeadline)) return <span className="badge">Closed</span>;
     if (r.elig.eligible) return <span className="badge badge-success">You can apply</span>;
     return <span className="badge badge-warning">Not yet</span>;
   };
@@ -185,14 +178,14 @@ export default function StudentJobs({
                       {r.job.applicationDeadline && (
                         <span>
                           <Calendar />
-                          {isClosed(r.job.applicationDeadline) ? "Closed" : "Closes"}{" "}
+                          {isJobClosed(r.job.applicationDeadline) ? "Closed" : "Closes"}{" "}
                           {formatDate(r.job.applicationDeadline)}
                         </span>
                       )}
                     </div>
                   </div>
                   <div className="job-side">
-                    <span className="ctc">{r.job.compensation}</span>
+                    <span className="ctc">{formatPay(r.job.compensation)}</span>
                   </div>
                 </article>
               ))}
@@ -216,7 +209,7 @@ export default function StudentJobs({
               <div className="grid grid-cols-2 gap-[10px]">
                 <div>
                   <div className="upper">Pay</div>
-                  <div className="strong">{selected.job.compensation}</div>
+                  <div className="strong">{formatPay(selected.job.compensation)}</div>
                 </div>
                 <div>
                   <div className="upper">Openings</div>
@@ -233,7 +226,7 @@ export default function StudentJobs({
                   <div className="strong">
                     {selected.job.applicationDeadline
                       ? formatDate(selected.job.applicationDeadline)
-                      : "Open"}
+                      : "No deadline"}
                   </div>
                 </div>
               </div>
@@ -258,7 +251,7 @@ export default function StudentJobs({
                 <>
                   <hr className="divider" />
                   <div className="section-title">Selection rounds</div>
-                  <ol className="text-[12.5px] m-0 pl-[18px] grid gap-1">
+                  <ol className="text-[12.5px] m-0 pl-[18px] grid gap-1 list-decimal">
                     {selected.job.selectionRounds
                       .split(/\n|,|→|->|;/)
                       .map((s) => s.trim())
@@ -307,7 +300,7 @@ export default function StudentJobs({
                 <div className="text-[12.5px] muted text-center">
                   You applied with {selected.applied.resumeTitle}.
                 </div>
-              ) : selected.elig.eligible && !isClosed(selected.job.applicationDeadline) ? (
+              ) : selected.elig.eligible && !isJobClosed(selected.job.applicationDeadline) ? (
                 <>
                   {resumes.length > 1 && (
                     <select
@@ -330,7 +323,7 @@ export default function StudentJobs({
                 </>
               ) : (
                 <p className="text-[12.5px] muted text-center">
-                  {isClosed(selected.job.applicationDeadline)
+                  {isJobClosed(selected.job.applicationDeadline)
                     ? "Applications for this drive have closed."
                     : `${selected.elig.reasons.length === 1 ? "One requirement" : `${selected.elig.reasons.length} requirements`} left before you can apply.`}
                 </p>

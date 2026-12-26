@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
-  Clock,
   LoaderCircle,
-  Mail,
   RefreshCw,
+  Search,
   Send,
   Users,
+  X,
 } from "lucide-react";
 import {
   createNotification,
@@ -14,6 +14,7 @@ import {
   getNotificationRecipients,
   getSentNotifications,
 } from "../services/notificationService";
+import { formatDateTime, humanize } from "../utils/statusLabels";
 import type {
   NotificationAudienceGroup,
   NotificationDirectoryUser,
@@ -26,15 +27,15 @@ type View = "COMPOSE" | "SENT" | "REPORT";
 
 const GROUPS: { value: NotificationAudienceGroup; label: string }[] = [
   { value: "ALL_STUDENTS", label: "All students" },
-  { value: "DS_INTERNSHIP", label: "Data Science – Internship" },
-  { value: "DS_FULL_TIME", label: "Data Science – Full-time" },
+  { value: "DS_INTERNSHIP", label: "Data Science, Internship" },
+  { value: "DS_FULL_TIME", label: "Data Science, Full-time" },
   {
     value: "SOFTWARE_DEVELOPMENT_INTERNSHIP",
-    label: "Software Development – Internship",
+    label: "Software Development, Internship",
   },
   {
     value: "SOFTWARE_DEVELOPMENT_FULL_TIME",
-    label: "Software Development – Full-time",
+    label: "Software Development, Full-time",
   },
   { value: "ALL_RECRUITERS", label: "All recruiters" },
   { value: "ALL_EXAMINERS", label: "All examiners" },
@@ -46,9 +47,6 @@ export default function NotificationManagementPortal() {
   const [message, setMessage] = useState("");
   const [groups, setGroups] = useState<NotificationAudienceGroup[]>([]);
   const [priority, setPriority] = useState<NotificationPriority>("NORMAL");
-  const [deliveryChannel, setDeliveryChannel] = useState<
-    "IN_APP" | "IN_APP_EMAIL"
-  >("IN_APP_EMAIL");
   const [actionUrl, setActionUrl] = useState("");
   const [search, setSearch] = useState("");
   const [directory, setDirectory] = useState<NotificationDirectoryUser[]>([]);
@@ -168,15 +166,12 @@ export default function NotificationManagementPortal() {
         recipient_groups: groups,
         recipient_user_ids: selectedUsers.map((person) => person.user_id),
         priority,
-        delivery_channel: deliveryChannel,
+        delivery_channel: "IN_APP",
         action_url: actionUrl.trim() || null,
       });
 
       setSuccess(
-        `Notification sent successfully! ${result.recipient_count} recipient(s) notified.` +
-          (deliveryChannel === "IN_APP_EMAIL"
-            ? ` ${result.email_queued_count} email delivery record(s) queued; email sending is not yet connected.`
-            : ""),
+        `Sent to ${result.recipient_count} ${result.recipient_count === 1 ? "person" : "people"}.`,
       );
       setTitle("");
       setMessage("");
@@ -186,7 +181,7 @@ export default function NotificationManagementPortal() {
       setPriority("NORMAL");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to create notification.",
+        err instanceof Error ? err.message : "The notification could not be sent.",
       );
     } finally {
       setBusy(false);
@@ -229,27 +224,27 @@ export default function NotificationManagementPortal() {
       {view === "COMPOSE" && (
         <form
           onSubmit={handleSend}
-          className="grid grid-cols-1 xl:grid-cols-3 gap-5"
+          className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start"
         >
-          <div className="xl:col-span-2 rounded-xl border border-line bg-white p-5 space-y-4">
-            <h3 className="text-sm font-bold text-ink">
-              Compose notification
+          <div className="xl:col-span-2 card card-body stack">
+            <h3 className="text-[15px] font-semibold text-ink">
+              New notification
             </h3>
 
             <div>
-              <label className="block text-xs text-muted mb-1">Title</label>
+              <label className="label block mb-1.5">Title</label>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={200}
                 required
-                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none focus:border-maroon-700"
-                placeholder="Notification title"
+                className="input"
+                placeholder="Mock interviews start on Monday"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-muted mb-1">
+              <label className="label block mb-1.5">
                 Message
               </label>
               <textarea
@@ -257,27 +252,27 @@ export default function NotificationManagementPortal() {
                 onChange={(event) => setMessage(event.target.value)}
                 rows={7}
                 required
-                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none focus:border-maroon-700"
-                placeholder="Write the notification message..."
+                className="textarea"
+                placeholder="What people need to know or do"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-muted mb-1">
-                Action URL (optional)
+              <label className="label block mb-1.5">
+                Link (optional)
               </label>
               <input
                 type="url"
                 value={actionUrl}
                 onChange={(event) => setActionUrl(event.target.value)}
-                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none focus:border-maroon-700"
+                className="input"
                 placeholder="https://..."
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-muted mb-1">
+                <label className="label block mb-1.5">
                   Priority
                 </label>
                 <select
@@ -285,48 +280,31 @@ export default function NotificationManagementPortal() {
                   onChange={(event) =>
                     setPriority(event.target.value as NotificationPriority)
                   }
-                  className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink"
+                  className="select"
                 >
                   <option value="NORMAL">Normal</option>
                   <option value="IMPORTANT">Important</option>
                   <option value="URGENT">Urgent</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-xs text-muted mb-1">
-                  Delivery channel
-                </label>
-                <select
-                  value={deliveryChannel}
-                  onChange={(event) =>
-                    setDeliveryChannel(
-                      event.target.value as "IN_APP" | "IN_APP_EMAIL",
-                    )
-                  }
-                  className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink"
-                >
-                  <option value="IN_APP_EMAIL">In-app + email queue</option>
-                  <option value="IN_APP">In-app only</option>
-                </select>
-              </div>
             </div>
 
             <p className="hint">
-              Email is not connected yet, so only the in-app notice is sent.
+              People see this in the portal. Email is not connected yet.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-maroon-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-maroon-800 disabled:opacity-50"
+                className="btn btn-primary"
               >
                 {busy ? (
                   <LoaderCircle className="w-4 h-4 animate-spin" />
                 ) : (
                   <Send className="w-4 h-4" />
                 )}
-                {busy ? "Creating..." : "Create notification"}
+                {busy ? "Sending..." : "Send"}
               </button>
               {success && (
                 <span className="inline-flex items-center gap-2 text-sm font-medium text-success">
@@ -338,8 +316,8 @@ export default function NotificationManagementPortal() {
           </div>
 
           <div className="space-y-5">
-            <section className="rounded-xl border border-line bg-white p-4">
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2 mb-3">
+            <section className="card card-body">
+              <h3 className="text-[15px] font-semibold text-ink flex items-center gap-2 mb-3">
                 <Users className="w-4 h-4 text-maroon-700" />
                 Audience groups
               </h3>
@@ -347,7 +325,7 @@ export default function NotificationManagementPortal() {
                 {GROUPS.map((group) => (
                   <label
                     key={group.value}
-                    className="flex items-start gap-2 text-xs text-ink-2 cursor-pointer"
+                    className="flex items-start gap-2 text-[13px] text-ink-2 cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -361,8 +339,8 @@ export default function NotificationManagementPortal() {
               </div>
             </section>
 
-            <section className="rounded-xl border border-line bg-white p-4 space-y-3">
-              <h3 className="text-sm font-bold text-ink">
+            <section className="card card-body space-y-3">
+              <h3 className="text-[15px] font-semibold text-ink">
                 Individual recipients
               </h3>
               <div className="flex gap-2">
@@ -376,19 +354,19 @@ export default function NotificationManagementPortal() {
                     }
                   }}
                   placeholder="Search name or email"
-                  className="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-2 px-2 py-2 text-xs text-ink"
+                  className="input min-w-0 flex-1"
                 />
                 <button
                   type="button"
                   onClick={() => void loadDirectory()}
                   disabled={directoryLoading}
-                  className="rounded-lg border border-line-strong px-2 text-ink-2 hover:text-ink"
+                  className="btn btn-secondary"
                   aria-label="Search recipients"
                 >
                   {directoryLoading ? (
                     <LoaderCircle className="w-4 h-4 animate-spin" />
                   ) : (
-                    <RefreshCw className="w-4 h-4" />
+                    <Search className="w-4 h-4" />
                   )}
                 </button>
               </div>
@@ -409,26 +387,26 @@ export default function NotificationManagementPortal() {
                         className="mt-1 accent-maroon-700"
                       />
                       <span className="min-w-0">
-                        <span className="block text-xs text-ink">
+                        <span className="block text-[13px] text-ink">
                           {person.full_name}
                         </span>
-                        <span className="block text-[10px] text-faint">
-                          {person.roles.join(", ")}
+                        <span className="block text-[12px] text-muted">
+                          {person.roles.map(humanize).join(", ")}
                         </span>
                       </span>
                     </label>
                   );
                 })}
                 {!directoryLoading && directory.length === 0 && (
-                  <p className="text-[11px] text-faint">
+                  <p className="text-[12.5px] text-muted">
                     Search for approved, active recipients.
                   </p>
                 )}
               </div>
               {selectedUsers.length > 0 && (
                 <div className="border-t border-line pt-2">
-                  <p className="text-[10px] text-maroon-700 mb-1">
-                    {selectedUsers.length} individual recipient(s) selected
+                  <p className="text-[12px] text-muted mb-1.5">
+                    {selectedUsers.length} selected
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {selectedUsers.map((person) => (
@@ -436,10 +414,11 @@ export default function NotificationManagementPortal() {
                         key={person.user_id}
                         type="button"
                         onClick={() => toggleUser(person)}
-                        className="rounded-full bg-maroon-50 px-2 py-1 text-[10px] text-maroon-700"
+                        className="chip"
                         title="Remove recipient"
                       >
-                        {person.full_name} ×
+                        {person.full_name}
+                        <X className="w-3 h-3" />
                       </button>
                     ))}
                   </div>
@@ -451,13 +430,13 @@ export default function NotificationManagementPortal() {
       )}
 
       {view === "SENT" && (
-        <section className="rounded-xl border border-line bg-white overflow-hidden">
+        <section className="card">
           <div className="flex items-center justify-between p-4 border-b border-line">
-            <h3 className="text-sm font-bold text-ink">Sent notifications</h3>
+            <h3 className="text-[15px] font-semibold text-ink">Sent notifications</h3>
             <button
               type="button"
               onClick={() => void loadSent()}
-              className="text-xs text-maroon-700 hover:text-ink flex items-center gap-1"
+              className="btn btn-ghost btn-sm"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>
@@ -467,7 +446,7 @@ export default function NotificationManagementPortal() {
               <LoaderCircle className="w-5 h-5 animate-spin" />
             </div>
           ) : sentItems.length === 0 ? (
-            <p className="p-8 text-center text-xs text-faint">
+            <p className="p-8 text-center text-[13px] text-muted">
               No sent notifications found.
             </p>
           ) : (
@@ -478,23 +457,23 @@ export default function NotificationManagementPortal() {
                   className="p-4 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">
+                    <p className="row wrap gap-sm text-[14px] font-semibold text-ink">
                       {item.title}
+                      {item.priority !== "NORMAL" && (
+                        <span className={item.priority === "URGENT" ? "badge badge-danger" : "badge badge-warning"}>
+                          {humanize(item.priority)}
+                        </span>
+                      )}
                     </p>
-                    <p className="text-[11px] text-faint mt-1">
-                      {new Date(item.created_at).toLocaleString()} ·{" "}
-                      {item.priority} · {item.recipient_count} recipients
-                    </p>
-                    <p className="text-[11px] text-muted mt-1">
-                      Email queue: {item.email_queued_count} queued ·{" "}
-                      {item.email_sent_count} sent · {item.email_failed_count}{" "}
-                      failed
+                    <p className="text-[12.5px] text-muted mt-1">
+                      {formatDateTime(item.created_at)} · {item.recipient_count}{" "}
+                      {item.recipient_count === 1 ? "recipient" : "recipients"}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void loadRecipients(item)}
-                    className="rounded-lg border border-line-strong px-3 py-2 text-xs text-maroon-700 hover:text-ink"
+                    className="btn btn-secondary btn-sm"
                   >
                     View recipients
                   </button>
@@ -506,10 +485,10 @@ export default function NotificationManagementPortal() {
       )}
 
       {view === "REPORT" && (
-        <section className="rounded-xl border border-line bg-white overflow-hidden">
+        <section className="card">
           <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-ink">Recipient report</h3>
+              <h3 className="text-[15px] font-semibold text-ink">Recipient report</h3>
               <p className="text-xs text-muted mt-1">
                 {selectedNotification?.title ||
                   "Select a notification from sent history"}
@@ -519,7 +498,7 @@ export default function NotificationManagementPortal() {
             <button
               type="button"
               onClick={() => setView("SENT")}
-              className="text-xs text-maroon-700 hover:text-ink"
+              className="btn btn-ghost btn-sm"
             >
               Back to sent history
             </button>
@@ -529,48 +508,35 @@ export default function NotificationManagementPortal() {
               <LoaderCircle className="w-5 h-5 animate-spin" />
             </div>
           ) : recipients.length === 0 ? (
-            <p className="p-8 text-center text-xs text-faint">
+            <p className="p-8 text-center text-[13px] text-muted">
               No recipient records to display.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-surface-2 text-muted">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="p-3 font-semibold">Recipient</th>
-                    <th className="p-3 font-semibold">In-app status</th>
-                    <th className="p-3 font-semibold">Email queue status</th>
-                    <th className="p-3 font-semibold">Attempts</th>
+                    <th>Recipient</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {recipients.map((recipient) => (
                     <tr key={recipient.user_id} className="text-ink-2">
-                      <td className="p-3">{recipient.full_name}</td>
-                      <td className="p-3">
+                      <td>{recipient.full_name}</td>
+                      <td>
                         {recipient.is_read ? (
-                          <span className="text-success inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Read
+                          <span className="badge badge-success">Read
                           </span>
                         ) : (
-                          <span className="text-warning inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Unread
+                          <span className="badge">Unread
                           </span>
                         )}
                         {recipient.read_at && (
-                          <span className="block text-[10px] text-faint mt-1">
-                            {new Date(recipient.read_at).toLocaleString()}
+                          <span className="block text-[12px] text-muted mt-1">
+                            {formatDateTime(recipient.read_at)}
                           </span>
                         )}
-                      </td>
-                      <td className="p-3">
-                        <span className="inline-flex items-center gap-1">
-                          <Mail className="w-3 h-3" />
-                          {recipient.email_status || "Not queued"}
-                        </span>
-                      </td>
-                      <td className="p-3 tabular-nums">
-                        {recipient.email_attempt_count}
                       </td>
                     </tr>
                   ))}
@@ -579,7 +545,7 @@ export default function NotificationManagementPortal() {
             </div>
           )}
           {recipientTotal > recipients.length && (
-            <p className="p-3 text-[11px] text-faint border-t border-line">
+            <p className="p-3 text-[12.5px] text-muted border-t border-line">
               Showing {recipients.length} of {recipientTotal} recipients.
             </p>
           )}

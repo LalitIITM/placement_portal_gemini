@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { AlertTriangle, CalendarCheck, CalendarPlus, CheckCircle2, FilePlus2, Info, X } from "lucide-react";
+import { INTERVIEW_STATUS, OFFER_STATUS } from "../utils/statusLabels";
 import type {
   InterviewRoundOption,
   InterviewScheduleRecord,
-  InterviewStatusOption,
   JobApplicationRecord,
   JobDriveItem,
   OfferLetterRecord,
-  OfferStatusOption,
   RegistrationRequestRecord,
 } from "../types/portal";
 
@@ -16,19 +15,6 @@ const ROUND: Record<InterviewRoundOption, string> = {
   TECHNICAL_2: "Second technical",
   MANAGERIAL: "Managerial",
   HR_FINAL: "HR",
-};
-
-const IV_STATUS: Record<InterviewStatusOption, [string, string]> = {
-  SCHEDULED: ["Awaiting student", "badge badge-warning"],
-  CONFIRMED: ["Confirmed", "badge badge-info"],
-  PASSED: ["Passed", "badge badge-success"],
-  FAILED: ["Not selected", "badge badge-danger"],
-};
-
-const OFFER_STATUS: Record<OfferStatusOption, [string, string]> = {
-  ISSUED: ["Awaiting reply", "badge badge-warning"],
-  ACCEPTED: ["Accepted", "badge badge-success"],
-  DECLINED: ["Declined", "badge"],
 };
 
 function fmtDay(v: string) {
@@ -267,7 +253,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                 </thead>
                 <tbody>
                   {ivs.map((iv) => {
-                    const [label, cls] = IV_STATUS[iv.status] ?? [iv.status, "badge"];
+                    const { label, cls } = INTERVIEW_STATUS[iv.status] ?? { label: iv.status, cls: "badge" };
                     return (
                       <tr key={iv.id}>
                         <td>
@@ -348,7 +334,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                   </thead>
                   <tbody>
                     {ofs.map((o) => {
-                      const [label, cls] = OFFER_STATUS[o.status] ?? [o.status, "badge"];
+                      const { label, cls } = OFFER_STATUS[o.status] ?? { label: o.status, cls: "badge" };
                       return (
                         <tr key={o.id}>
                           <td>
@@ -360,7 +346,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                             {o.roleTitle}
                             <div className="cell-sub">{o.roleType === "FULL_TIME" ? "Full-time" : "Internship"}</div>
                           </td>
-                          <td className="num">₹ {o.ctcLpa} LPA</td>
+                          <td className="num">₹{o.ctcLpa} LPA</td>
                           <td className="num">{fmtDate(o.joiningDate)}</td>
                           <td className="num">{fmtDate(o.expiresAt)}</td>
                           <td>

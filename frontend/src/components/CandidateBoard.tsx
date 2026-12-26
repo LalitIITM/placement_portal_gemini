@@ -117,7 +117,7 @@ export default function CandidateBoard({ applications, onMove, onOpenCandidate }
                   {col.label} <span className="count">{cards.length}</span>
                 </div>
                 {cards.length === 0 && (
-                  <p className="text-[12px] text-faint px-1">No candidates</p>
+                  <p className="text-[12px] text-muted px-1">No candidates</p>
                 )}
                 {cards.map((app) => {
                   const moves = MANUAL_MOVES[app.status] || [];
@@ -151,7 +151,7 @@ export default function CandidateBoard({ applications, onMove, onOpenCandidate }
                         {app.companyName} · {app.jobTitle}
                       </div>
                       <div className="kcard-foot">
-                        <span className={`badge plain ${app.roleType === "FULL_TIME" ? "badge-brand" : "badge-info"}`}>
+                        <span className="badge plain">
                           {app.roleType === "FULL_TIME" ? "Full-time" : "Internship"}
                         </span>
                         {moves.length > 0 && (

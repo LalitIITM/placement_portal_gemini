@@ -9,6 +9,8 @@ export type NavEntry =
       label: string;
       icon: LucideIcon;
       count?: number;
+      /** The count is work waiting for this user, not just a total. */
+      todo?: boolean;
       disabled?: boolean;
       title?: string;
     };
@@ -83,6 +85,20 @@ export default function AppShell({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+
+  // Escape closes the top dialog, whichever page opened it.
+  useEffect(() => {
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>(".modal-backdrop.open"));
+      const z = (el: HTMLElement) => Number(getComputedStyle(el).zIndex) || 0;
+      const top = dialogs.sort((a, b) => z(a) - z(b)).pop();
+      const close = top?.querySelector<HTMLButtonElement>("[data-close], .modal-head button");
+      if (close && !close.disabled) close.click();
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -159,7 +175,7 @@ export default function AppShell({
               >
                 <item.icon />
                 <span>{item.label}</span>
-                {item.count ? <span className="nav-count">{item.count}</span> : null}
+                {item.count ? <span className={`nav-count${item.todo ? " todo" : ""}`}>{item.count}</span> : null}
               </button>
             ),
           )}

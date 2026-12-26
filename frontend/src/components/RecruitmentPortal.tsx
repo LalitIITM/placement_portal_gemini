@@ -9,6 +9,7 @@ import {
   X,
   Download,
 } from "lucide-react";
+import { formatPay, isJobClosed } from "../utils/statusLabels";
 import type {
   AppStatusOption,
   JobApplicationRecord,
@@ -229,7 +230,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 </div>
                 <div className="field">
                   <label htmlFor="nd-pay">Pay</label>
-                  <input id="nd-pay" className="input" value={newCompensation} onChange={(e) => setNewCompensation(e.target.value)} placeholder="₹ 9.5 LPA or ₹ 40,000 / month" />
+                  <input id="nd-pay" className="input" value={newCompensation} onChange={(e) => setNewCompensation(e.target.value)} placeholder="₹9.5 LPA or ₹40,000 / month" />
                 </div>
                 <div className="field">
                   <label htmlFor="nd-openings">Openings</label>
@@ -366,13 +367,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       j.companyName.toLowerCase().includes(myCompanyName.toLowerCase())),
                 )
               : jobs;
-          const isClosed = (job: JobDriveItem) => {
-            if (!job.applicationDeadline) return false;
-            const d = new Date(job.applicationDeadline);
-            if (Number.isNaN(d.getTime())) return false;
-            d.setHours(23, 59, 59, 999);
-            return d.getTime() < Date.now();
-          };
+          const isClosed = (job: JobDriveItem) => isJobClosed(job.applicationDeadline);
           const q = opportunitySearchQuery.trim().toLowerCase();
           const rows = baseJobs.filter((job) => {
             if (opportunityTrackFilter === "OPEN" && isClosed(job)) return false;
@@ -388,7 +383,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           };
           const modeLabel: Record<string, string> = { HYBRID: "hybrid", ONSITE: "on-site", REMOTE: "remote" };
           const fmtDate = (v?: string) => {
-            if (!v) return "Open";
+            if (!v) return "No deadline";
             const d = new Date(v);
             return Number.isNaN(d.getTime())
               ? v
@@ -499,13 +494,13 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           <td>
                             {job.roleType === "FULL_TIME" ? "Full-time" : "Internship"}
                             <div className="cell-sub">
-                              {job.compensation}
-                              {job.openingsCount ? ` · ${job.openingsCount} openings` : ""}
+                              {formatPay(job.compensation)}
+                              {job.openingsCount ? ` · ${job.openingsCount} opening${Number(job.openingsCount) === 1 ? "" : "s"}` : ""}
                             </div>
                           </td>
                           <td>
                             CGPA {job.minCgpa.toFixed(1)}+
-                            {job.maxBacklogs === 0 ? ", no backlogs" : `, up to ${job.maxBacklogs} backlogs`}
+                            {job.maxBacklogs === 0 ? ", no backlogs" : `, up to ${job.maxBacklogs} backlog${job.maxBacklogs === 1 ? "" : "s"}`}
                             <div className="cell-sub">
                               {job.allowedLevels.map((l) => levelLabel[l] ?? l).join(", ")}
                               {job.requireExaminerReady ? " · viva required" : ""}
@@ -598,7 +593,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         <h2 id="jd-title">{activeJdModalJob.title.replace(/\s+—\s+/g, " · ")}</h2>
                         <p>
                           {activeJdModalJob.companyName} · {activeJdModalJob.location} ·{" "}
-                          {activeJdModalJob.compensation}
+                          {formatPay(activeJdModalJob.compensation)}
                         </p>
                       </div>
                       <button

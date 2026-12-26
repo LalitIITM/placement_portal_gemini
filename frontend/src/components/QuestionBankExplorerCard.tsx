@@ -7,7 +7,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import type {
   BankQuestionItem,
@@ -126,7 +125,7 @@ export default function QuestionBankExplorerCard({
   };
 
   return (
-    <div className="bg-surface-2 border border-line rounded-2xl p-5 space-y-4">
+    <div className="card card-body space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
           <h3 className="text-sm font-bold text-ink flex items-center gap-2">
@@ -141,7 +140,7 @@ export default function QuestionBankExplorerCard({
             <button
               type="button"
               onClick={() => setIsCreating((v) => !v)}
-              className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+              className="btn btn-primary btn-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               {isCreating ? "Close Form" : "New Question"}
@@ -150,7 +149,7 @@ export default function QuestionBankExplorerCard({
           <button
             type="button"
             onClick={() => onDownloadCsv(activePool.domain, activePool.track)}
-            className="px-3 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold flex items-center gap-1.5 transition"
+            className="btn btn-secondary btn-sm"
           >
             <Download className="w-3.5 h-3.5" />
             Download {activePool.key === "ALL" ? `All (${questionBank.length})` : `Filtered (${filteredQuestions.length})`} CSV
@@ -221,13 +220,13 @@ export default function QuestionBankExplorerCard({
             <button
               type="button"
               onClick={() => setIsCreating(false)}
-              className="px-3 py-1.5 rounded-lg bg-[#efecea] text-ink-2 font-semibold"
+              className="btn btn-secondary btn-sm"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
+              className="btn btn-primary btn-sm"
             >
               Save question
             </button>
@@ -250,11 +249,8 @@ export default function QuestionBankExplorerCard({
                 key={tab.key}
                 type="button"
                 onClick={() => setSelectedPoolKey(tab.key)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
-                  active
-                    ? "bg-maroon-50 border-maroon-700 text-ink"
-                    : "bg-white border-line text-muted hover:text-ink"
-                }`}
+                aria-pressed={active}
+                className={`chip${active ? " on" : ""}`}
               >
                 {tab.label} ({cnt})
               </button>
@@ -269,7 +265,7 @@ export default function QuestionBankExplorerCard({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search questions or options..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-line text-xs text-ink placeholder-faint"
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-line-strong text-xs text-ink"
           />
         </div>
       </div>
@@ -277,8 +273,8 @@ export default function QuestionBankExplorerCard({
       {/* Scrollable Question List with Inline Edit & Delete */}
       <div className="max-h-[460px] overflow-y-auto space-y-2.5 pr-1">
         {filteredQuestions.length === 0 ? (
-          <div className="p-6 text-center text-xs text-faint border border-dashed border-line rounded-xl">
-            No questions match the current bank filter or search query.
+          <div className="p-6 text-center text-[13px] text-muted border border-dashed border-line rounded-xl">
+            No questions match.
           </div>
         ) : (
           filteredQuestions.map((q, index) => {
@@ -291,7 +287,7 @@ export default function QuestionBankExplorerCard({
                 {isEditing && editDraft ? (
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] text-maroon-700">Editing {q.id}</span>
+                      <span className="text-[13px] font-semibold text-ink">Editing question {index + 1}</span>
                       <div className="flex flex-wrap gap-2">
                         <select
                           value={editDraft.domain}
@@ -318,7 +314,7 @@ export default function QuestionBankExplorerCard({
                           onChange={(e) =>
                             setEditDraft({ ...editDraft, correctIndex: Number(e.target.value) })
                           }
-                          className="bg-surface-2 border border-line-strong rounded px-2 py-1 text-success"
+                          className="bg-surface-2 border border-line-strong rounded px-2 py-1 text-ink"
                         >
                           <option value={0}>Correct: A</option>
                           <option value={1}>Correct: B</option>
@@ -355,16 +351,16 @@ export default function QuestionBankExplorerCard({
                       <button
                         type="button"
                         onClick={cancelEdit}
-                        className="px-2.5 py-1 rounded bg-[#efecea] text-ink-2 hover:text-ink flex items-center gap-1"
+                        className="btn btn-secondary btn-sm"
                       >
-                        <X className="w-3 h-3" /> Cancel
+                        Cancel
                       </button>
                       <button
                         type="button"
                         onClick={saveEdit}
-                        className="px-3 py-1 rounded bg-success hover:bg-[#17643f] text-white font-semibold flex items-center gap-1"
+                        className="btn btn-primary btn-sm"
                       >
-                        <CheckCircle2 className="w-3 h-3" /> Save Changes
+                        Save Changes
                       </button>
                     </div>
                   </div>
@@ -372,14 +368,13 @@ export default function QuestionBankExplorerCard({
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-faint">#{index + 1}</span>
-                        <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold text-[11px]">
+                        <span className="text-[12px] text-muted num">{index + 1}</span>
+                        <span className="badge plain">
                           {q.domain === "DATA_SCIENCE" ? "Data Science" : "Software Dev"}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-info-bg text-info font-semibold text-[11px]">
+                        <span className="badge plain">
                           {q.track === "INTERNSHIP" ? "Internship" : "Full-Time Placement"}
                         </span>
-                        <span className="font-mono text-[10px] text-faint">{q.id}</span>
                       </div>
 
                       {!readOnly && (
@@ -387,7 +382,7 @@ export default function QuestionBankExplorerCard({
                         <button
                           type="button"
                           onClick={() => startEdit(q)}
-                          className="px-2 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink flex items-center gap-1 transition"
+                          className="btn btn-ghost btn-sm"
                           title="Edit question"
                         >
                           <Edit3 className="w-3 h-3" /> Edit
@@ -395,7 +390,7 @@ export default function QuestionBankExplorerCard({
                         <button
                           type="button"
                           onClick={() => onDeleteQuestion(q.id)}
-                          className="px-2 py-1 rounded bg-danger-bg hover:bg-danger-bg text-danger border border-[#f2c4bf] flex items-center gap-1 transition"
+                          className="btn btn-ghost btn-sm text-danger"
                           title="Delete question"
                         >
                           <Trash2 className="w-3 h-3" /> Delete
@@ -415,11 +410,11 @@ export default function QuestionBankExplorerCard({
                             key={optIdx}
                             className={`px-2.5 py-1.5 rounded-lg border flex items-center gap-2 ${
                               isCorrect
-                                ? "bg-success-bg border-[#bfe0cd] text-success font-semibold"
+                                ? "bg-success-bg border-[var(--success-line)] text-success font-semibold"
                                 : "bg-surface-2 border-line text-muted"
                             }`}
                           >
-                            <span className="font-mono text-[11px]">{letter}.</span>
+                            <span className="text-[12px]">{letter}.</span>
                             <span className="flex-1">{opt}</span>
                             {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />}
                           </div>

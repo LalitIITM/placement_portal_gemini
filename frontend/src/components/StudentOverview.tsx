@@ -9,9 +9,9 @@ import {
   Send,
   Video,
 } from "lucide-react";
+import { APP_STATUS } from "../utils/statusLabels";
 import type {
   ActiveTab,
-  AppStatusOption,
   InterviewScheduleRecord,
   JobApplicationRecord,
   JobDriveItem,
@@ -44,16 +44,6 @@ type Props = {
   resumeCount: number;
   hasGradeCard: boolean;
   onNavigate: (tab: ActiveTab) => void;
-};
-
-const STATUS: Record<AppStatusOption, { label: string; cls: string }> = {
-  APPLIED: { label: "Applied", cls: "badge" },
-  SHORTLISTED: { label: "Shortlisted", cls: "badge badge-brand" },
-  INTERVIEW_SCHEDULED: { label: "Interview scheduled", cls: "badge badge-info" },
-  OFFERED: { label: "Offer received", cls: "badge badge-success" },
-  OFFER_ACCEPTED: { label: "Offer accepted", cls: "badge badge-success" },
-  REJECTED: { label: "Not selected", cls: "badge badge-danger" },
-  WITHDRAWN: { label: "Withdrawn", cls: "badge" },
 };
 
 function shortDate(value: string | undefined) {
@@ -96,7 +86,7 @@ export default function StudentOverview({
   const firstName = name.trim().split(/\s+/)[0] || "there";
   const now = Date.now();
   const upcomingInterviews = interviews
-    .filter((iv) => new Date(iv.scheduledAt).getTime() >= now)
+    .filter((iv) => new Date(iv.scheduledAt).getTime() >= now && iv.status !== "PASSED" && iv.status !== "FAILED")
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const openOffers = offers.filter((o) => o.status === "ISSUED");
   const appliedJobIds = new Set(applications.map((a) => a.jobId));
@@ -123,26 +113,18 @@ export default function StudentOverview({
 
   const summary = (() => {
     const parts: string[] = [];
-    if (upcomingInterviews.length) {
-      parts.push(
-        `You have ${upcomingInterviews.length === 1 ? "one interview" : `${upcomingInterviews.length} interviews`} coming up`,
-      );
-    }
+    const n = upcomingInterviews.length;
+    if (n) parts.push(n === 1 ? "1 interview coming up" : `${n} interviews coming up`);
     if (openOffers.length) {
-      parts.push(
-        `${openOffers.length === 1 ? "an offer" : `${openOffers.length} offers`} waiting for your answer`,
-      );
+      parts.push(`${openOffers.length} offer${openOffers.length === 1 ? "" : "s"} to answer`);
     }
     if (!t.overallPlacementReady) {
-      parts.push(
-        t.eligibleForOneOnOne
-          ? "your viva is the next step"
-          : "a few training steps left before your viva",
-      );
+      parts.push(t.oneOnOneCleared || t.eligibleForOneOnOne ? "the last training steps left" : "a few training steps left before your viva");
     }
     if (parts.length === 0) return "You're placement ready. Keep an eye on new drives.";
-    const sentence = parts.join(", ");
-    return sentence.charAt(0).toUpperCase() + sentence.slice(1) + ".";
+    const last = parts.pop();
+    const sentence = parts.length ? `${parts.join(", ")} and ${last}` : String(last);
+    return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`;
   })();
 
   const todos: Array<{ title: string; sub: string; tab: ActiveTab }> = [];
@@ -194,8 +176,8 @@ export default function StudentOverview({
     {
       name: "Level 3",
       sub: "Hire tracking",
-      pct: t.oneOnOneCleared ? 100 : t.l3PreSessionPassed ? 66 : 0,
-      state: t.oneOnOneCleared
+      pct: t.overallPlacementReady ? 100 : t.l3PreSessionPassed ? 66 : 0,
+      state: t.overallPlacementReady
         ? "done"
         : t.l1Passed && t.l2Passed
           ? "current"
@@ -285,7 +267,7 @@ export default function StudentOverview({
               </button>
             </div>
             <div className="card-body">
-              <div className="row items-center" style={{ gap: 24 }}>
+              <div className="row wrap items-center" style={{ gap: 24 }}>
                 <div
                   className="ring-chart"
                   style={{ ["--p" as string]: readinessPct }}
@@ -294,7 +276,7 @@ export default function StudentOverview({
                 >
                   <span className="ring-chart-value">{readinessPct}%</span>
                 </div>
-                <div className="levels flex-1">
+                <div className="levels flex-1 min-w-[min(100%,420px)]">
                   {levels.map((lv) => (
                     <div key={lv.name} className={`level ${lv.state}`}>
                       <div className="level-top">
@@ -304,7 +286,7 @@ export default function StudentOverview({
                             lv.state === "done"
                               ? "badge badge-success"
                               : lv.state === "current"
-                                ? "badge badge-brand"
+                                ? "badge badge-info"
                                 : "badge"
                           }
                         >
@@ -364,7 +346,7 @@ export default function StudentOverview({
                           <td>{app.roleType === "FULL_TIME" ? "Full-time" : "Internship"}</td>
                           <td className="num">{shortDate(app.appliedAt)}</td>
                           <td>
-                            <span className={STATUS[app.status].cls}>{STATUS[app.status].label}</span>
+                            <span className={APP_STATUS[app.status].cls}>{APP_STATUS[app.status].label}</span>
                           </td>
                         </tr>
                       ))}
@@ -402,7 +384,7 @@ export default function StudentOverview({
                 ))}
                 {deadlines.map((j) => (
                   <li key={j.id} className="list-row">
-                    <div className="icon-tile blue">
+                    <div className="icon-tile">
                       <CalendarClock />
                     </div>
                     <div className="grow">

@@ -1,17 +1,9 @@
 import React, { useState } from "react";
-import { LifeBuoy, Plus, Send } from "lucide-react";
+import { AlertCircle, LifeBuoy, Plus, Send } from "lucide-react";
+import { TICKET_STATUS } from "../utils/statusLabels";
 import type { HelpdeskTicketRecord } from "../types/portal";
 
 type Status = HelpdeskTicketRecord["status"];
-
-const STATUS: Record<Status, { label: string; cls: string }> = {
-  OPEN: { label: "Open", cls: "badge badge-warning" },
-  ASSIGNED: { label: "Assigned", cls: "badge badge-info" },
-  IN_PROGRESS: { label: "In progress", cls: "badge badge-info" },
-  ESCALATED: { label: "Escalated", cls: "badge badge-danger" },
-  RESOLVED: { label: "Resolved", cls: "badge badge-success" },
-  CLOSED: { label: "Closed", cls: "badge" },
-};
 
 const CATEGORY: Record<string, string> = {
   PLACEMENT: "Drives",
@@ -218,10 +210,11 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                     {CATEGORY[t.category] ?? t.category}
                   </div>
                   <div className="row mt-2 gap-sm">
-                    <span className={STATUS[t.status].cls}>{STATUS[t.status].label}</span>
+                    <span className={TICKET_STATUS[t.status].cls}>{TICKET_STATUS[t.status].label}</span>
                     {(t.priority === "HIGH" || t.priority === "URGENT") && (
-                      <span className="badge badge-danger plain">
-                        {t.priority === "URGENT" ? "Urgent" : "High"}
+                      <span className="row gap-1 text-[12px] font-semibold text-ink-2">
+                        {t.priority === "URGENT" && <AlertCircle className="text-danger" />}
+                        {t.priority === "URGENT" ? "Urgent" : "High priority"}
                       </span>
                     )}
                   </div>
@@ -320,14 +313,14 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                 value={selected.status}
                 onChange={(e) => setStatus(selected.id, e.target.value as Status)}
               >
-                {(Object.keys(STATUS) as Status[]).map((s) => (
+                {(Object.keys(TICKET_STATUS) as Status[]).map((s) => (
                   <option key={s} value={s}>
-                    {STATUS[s].label}
+                    {TICKET_STATUS[s].label}
                   </option>
                 ))}
               </select>
             ) : (
-              <span className={STATUS[selected.status].cls}>{STATUS[selected.status].label}</span>
+              <span className={TICKET_STATUS[selected.status].cls}>{TICKET_STATUS[selected.status].label}</span>
             )}
           </div>
           <div className="card-body">
@@ -381,7 +374,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
             </div>
           ) : (
             <div className="card-foot text-[12.5px] muted">
-              This ticket is {STATUS[selected.status].label.toLowerCase()}.
+              This ticket is {TICKET_STATUS[selected.status].label.toLowerCase()}.
               {!isStaff && " Open a new ticket if you still need help."}
             </div>
           )}

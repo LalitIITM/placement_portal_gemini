@@ -2,19 +2,16 @@ import { useState } from "react";
 import StudentDossierRecords from "./StudentDossierRecords";
 import {
   AlertTriangle,
-  BookOpen,
   Circle,
   CheckCircle2,
   Eye,
   FileCheck2,
   FileText,
-  FolderGit2,
-  Link2,
   Plus,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { INDIAN_STATES } from "../data/seedCatalog";
+import { formatDate } from "../utils/statusLabels";
 import type {
   CategoryOption,
   DegreeTypeOption,
@@ -139,12 +136,12 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
     (strength.filter((s) => s.ok).length / strength.length) * 100,
   );
 
-  const tabs: Array<{ key: Tab; label: string; icon: typeof BookOpen; count?: string }> = [
-    { key: "ACADEMIC", label: "Academic record", icon: BookOpen },
-    { key: "RESUMES", label: "Resumes", icon: FileText, count: `${resumes.length}/3` },
-    { key: "PERSONAL", label: "Personal details", icon: UserRound },
-    { key: "LINKS", label: "Links", icon: Link2 },
-    { key: "PROJECTS", label: "Projects and experience", icon: FolderGit2 },
+  const tabs: Array<{ key: Tab; label: string; count?: string }> = [
+    { key: "ACADEMIC", label: "Academic record" },
+    { key: "RESUMES", label: "Resumes", count: `${resumes.length}/3` },
+    { key: "PERSONAL", label: "Personal details" },
+    { key: "LINKS", label: "Links" },
+    { key: "PROJECTS", label: "Projects and experience" },
   ];
 
   const regAlertBox = regAlert && (
@@ -167,7 +164,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               <span className={verified ? "badge badge-success" : "badge badge-warning"}>
                 {verified ? "Verified" : "Awaiting approval"}
               </span>
-              <span className="badge badge-gold plain">{LEVEL_LABEL[effLevel] ?? effLevel}</span>
+              <span className="badge plain">{LEVEL_LABEL[effLevel] ?? effLevel}</span>
             </div>
           </div>
           <hr className="divider m-0" />
@@ -212,7 +209,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
       {/* Right: details */}
       <div className="stack min-w-0">
         <div className="tabs" role="tablist">
-          {tabs.map(({ key, label, icon: Icon, count }) => (
+          {tabs.map(({ key, label, count }) => (
             <button
               key={key}
               type="button"
@@ -221,7 +218,6 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               className={`tab${tab === key ? " active" : ""}`}
               onClick={() => setTab(key)}
             >
-              <Icon />
               {label}
               {count && <span className="count">{count}</span>}
             </button>
@@ -408,10 +404,10 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     <div className="grow">
                       <div className="list-title">{res.title}</div>
                       <div className="list-sub">
-                        {res.targetRole} · updated {res.updatedAt}
+                        {res.targetRole} · updated {formatDate(res.updatedAt)}
                       </div>
                     </div>
-                    {res.isPrimary && <span className="badge badge-gold plain">Default</span>}
+                    {res.isPrimary && <span className="badge plain">Default</span>}
                     {res.driveUrl && (
                       <button
                         type="button"

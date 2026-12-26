@@ -8,10 +8,8 @@ import {
   BookOpen,
   CheckCircle2,
   CheckSquare,
-  ClipboardCheck,
   Clock,
   EyeOff,
-  PlayCircle,
   Plus,
   Shuffle,
   Sparkles,
@@ -21,22 +19,17 @@ import {
   ArrowLeft,
   ArrowRight,
   Flag,
-  Layers,
-  Timer,
   Download,
   Search,
+  Star,
 } from "lucide-react";
+import { formatDate, humanize } from "../utils/statusLabels";
+import ProfileDialog from "./ProfileDialog";
 import ExaminerViva from "./ExaminerViva";
 import type { QuizDomainOption, QuizTrackOption } from "../types/portal";
 import { ACTIVITY_CATALOG } from "../App";
 
 const plainTitle = (value: string) => value.replace(/\s+—\s+/g, " · ");
-const humanize = (value: unknown) => {
-  const t = String(value ?? "").trim();
-  if (!t) return "—";
-  const words = t.replace(/^BS_/, "").replace(/_/g, " ").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const [inlineDocPreview, setInlineDocPreview] = useState<{
@@ -72,7 +65,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     return rawUrl;
   };
   const handleOpenCoordinatorDossier = async (reg: any) => {
-    setInlineDocPreview(null);
     setCoordinatorDossier({
       loading: true,
       error: null,
@@ -939,7 +931,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <tr>
                             <th className="py-2.5 pr-3">Examiner</th>
                             <th className="py-2.5 pr-3">
-                              Organization / designation
+                              Organisation
                             </th>
                             <th className="py-2.5 pr-3">Evaluation domain</th>
                             <th className="py-2.5 pr-3">Viva capacity</th>
@@ -968,32 +960,33 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                       reg.orgOrDept ||
                                       "Not provided"}
                                   </div>
-                                  <div className="text-[11px] text-faint mt-0.5">
+                                  <div className="text-[11px] text-muted mt-0.5">
                                     {profile.designation ||
-                                      "Designation not provided"}
+                                      ""}
                                   </div>
                                 </td>
                                 <td className="py-3 pr-3 text-ink-2">
                                   <div>
-                                    {String(
-                                      profile.evaluationDomain ||
-                                        "Not specified",
-                                    ).replace(/_/g, " ")}
+                                    {profile.evaluationDomain === "BOTH"
+                                      ? "Data science and software"
+                                      : profile.evaluationDomain
+                                        ? humanize(profile.evaluationDomain)
+                                        : "Not set"}
                                   </div>
-                                  <div className="text-[11px] text-faint mt-0.5">
+                                  <div className="text-[11px] text-muted mt-0.5">
                                     {profile.specializations ||
-                                      "No specializations listed"}
+                                      ""}
                                   </div>
                                 </td>
                                 <td className="py-3 pr-3 text-ink-2">
                                   <div>
-                                    {profile.weeklyVivaCapacity ??
-                                      "Not specified"}{" "}
-                                    / week
+                                    {profile.weeklyVivaCapacity
+                                      ? `${profile.weeklyVivaCapacity} a week`
+                                      : "Not set"}
                                   </div>
-                                  <div className="text-[11px] text-faint mt-0.5">
+                                  <div className="text-[11px] text-muted mt-0.5">
                                     {profile.preferredTimeWindow ||
-                                      "Time preference not provided"}
+                                      ""}
                                   </div>
                                 </td>
                                 <td className="py-3 text-right">
@@ -1014,7 +1007,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             <tr>
                               <td
                                 colSpan={5}
-                                className="py-7 text-center text-faint"
+                                className="py-7 text-center text-muted"
                               >
                                 No approved examiner profiles match this search.
                               </td>
@@ -1026,176 +1019,31 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </section>
                 )}
 
-                {coordinatorExaminerProfile &&
-                  user.role === "PLACEMENT_COORDINATOR" &&
-                  (() => {
-                    const reg = coordinatorExaminerProfile;
-                    const profile = reg.examinerProfileDetails || {};
-                    const safeUrl = (value: unknown) =>
-                      typeof value === "string" && /^https?:\/\//i.test(value)
-                        ? value
-                        : null;
-                    const profileLinks = [
-                      {
-                        label: "LinkedIn Profile",
-                        url: safeUrl(profile.linkedinUrl),
-                      },
-                      {
-                        label: "Portfolio / Scholar Profile",
-                        url: safeUrl(profile.portfolioOrScholarUrl),
-                      },
-                      {
-                        label: "CV / Resume",
-                        url: safeUrl(profile.cvDriveUrl),
-                      },
-                    ].filter((item) => item.url);
-                    const category = String(
-                      profile.category || "Not provided",
-                    ).replace(/_/g, " ");
-                    const domain = String(
-                      profile.evaluationDomain || "Not provided",
-                    ).replace(/_/g, " ");
-
-                    return (
-                      <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-3 sm:p-6">
-                        <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface-2 border border-line-strong rounded-2xl shadow-lg">
-                          <div className="sticky top-0 z-10 bg-white border-b border-line p-4 flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <h3 className="text-base font-bold text-ink">
-                                {reg.fullName} 
-                              </h3>
-                              <p className="text-xs text-muted mt-1">
-                                {reg.email} • User ID: {reg.id}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCoordinatorExaminerProfile(null)
-                              }
-                              className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink text-xs shrink-0"
-                            >
-                              Close ✕
-                            </button>
-                          </div>
-
-                          <div className="p-5 space-y-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="px-2.5 py-1 rounded-full bg-success-bg border border-[#bfe0cd] text-success text-[11px] font-semibold">
-                                APPROVED EXAMINER
-                              </span>
-                              <span className="px-2.5 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-[11px] font-semibold">
-                                {category}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                              {[
-                                [
-                                  "Organization",
-                                  profile.organization || reg.orgOrDept,
-                                ],
-                                ["Designation", profile.designation],
-                                ["Mobile Number", profile.mobileNumber],
-                                [
-                                  "Years of Experience",
-                                  profile.yearsExperience,
-                                ],
-                                ["Evaluation Domain", domain],
-                                ["Specializations", profile.specializations],
-                                [
-                                  "Weekly Viva Capacity",
-                                  profile.weeklyVivaCapacity,
-                                ],
-                                [
-                                  "Preferred Time Window",
-                                  profile.preferredTimeWindow,
-                                ],
-                                [
-                                  "Conflict of Interest Declaration",
-                                  profile.coiAccepted === true
-                                    ? "Accepted"
-                                    : profile.coiAccepted === false
-                                      ? "Not accepted"
-                                      : "Not recorded",
-                                ],
-                              ].map(([label, value]) => (
-                                <div
-                                  key={String(label)}
-                                  className="p-3 rounded-lg bg-white border border-line"
-                                >
-                                  <div className="text-[10px] uppercase tracking-wider text-faint">
-                                    {label}
-                                  </div>
-                                  <div className="text-ink mt-1 whitespace-pre-wrap">
-                                    {value === null ||
-                                    value === undefined ||
-                                    value === ""
-                                      ? "Not provided"
-                                      : String(value)}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="space-y-2">
-                              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                                Links
-                              </h4>
-                              {profileLinks.length > 0 ? (
-                                <div className="flex flex-wrap gap-2">
-                                  {profileLinks.map((item) => (
-                                    <a
-                                      key={item.label}
-                                      href={item.url || undefined}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="px-3 py-2 rounded-lg bg-info-bg border border-[#c9daf3] text-info text-xs font-semibold hover:bg-info-bg"
-                                    >
-                                      {item.label} ↗
-                                    </a>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className="text-xs text-faint">
-                                  No professional links supplied.
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setManualSlotInstructor(reg.fullName || "");
-                                  setExPoolInstructor(reg.fullName || "");
-                                  setCoordinatorExaminerProfile(null);
-                                }}
-                                className="px-3.5 py-2 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold"
-                              >
-                                Use for manual slot
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCoordinatorExaminerProfile(null)
-                                }
-                                className="px-3.5 py-2 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink text-xs font-semibold"
-                              >
-                                Close
-                              </button>
-                            </div>
-                            <p className="text-[10px] text-faint">
-                              Declared capacity and preferred time are
-                              onboarding details, not live availability. Confirm
-                              the examiner's current availability before
-                              publishing a slot.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
+                {coordinatorExaminerProfile && user.role === "PLACEMENT_COORDINATOR" && (
+                  <ProfileDialog
+                    name={coordinatorExaminerProfile.fullName}
+                    email={coordinatorExaminerProfile.email}
+                    role="EXAMINER"
+                    status={coordinatorExaminerProfile.status}
+                    registration={coordinatorExaminerProfile}
+                    evaluations={evaluations}
+                    onClose={() => setCoordinatorExaminerProfile(null)}
+                    actions={
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => {
+                          setManualSlotInstructor(coordinatorExaminerProfile.fullName || "");
+                          setExPoolInstructor(coordinatorExaminerProfile.fullName || "");
+                          setCoordinatorExaminerProfile(null);
+                          setSlotView("ADD");
+                        }}
+                      >
+                        Allot a slot with this examiner
+                      </button>
+                    }
+                  />
+                )}
 
                 {slotView === "AVAILABILITY" && (
                   <section className="card">
@@ -1258,7 +1106,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 <td>{ps.requestedByName || <span className="muted">Nobody yet</span>}</td>
                                 <td>
                                   {ps.status === "OPEN" ? (
-                                    <span className="badge">Open</span>
+                                    <span className="badge badge-success">Open</span>
                                   ) : ps.status === "REQUESTED" ? (
                                     <span className="badge badge-warning">Requested</span>
                                   ) : (
@@ -1399,7 +1247,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             </td>
                             <td>
                               {act?.title || sub.activityId}
-                              <div className="cell-sub">{act?.points || 0} points</div>
+                              <div className="cell-sub">{act?.points || 0} {act?.points === 1 ? "point" : "points"}</div>
                             </td>
                             <td>
                               {sub.proofUrl ? (
@@ -1409,7 +1257,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               ) : (
                                 <span>{sub.evidenceFileName}</span>
                               )}
-                              <div className="cell-sub">Completed {sub.completedDate}</div>
+                              <div className="cell-sub">Completed {formatDate(sub.completedDate)}</div>
                             </td>
                             <td>
                               <span className={cls}>{label}</span>
@@ -1566,7 +1414,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     />
                                   ) : (
                                     <span className={cleared ? "badge badge-success" : "badge"}>
-                                      {st.evaluationType === "AI_MOCK" ? st.statusText || "Not done" : cleared ? "Passed" : "Not yet"}
+                                      {st.evaluationType === "AI_MOCK" ? (!st.statusText || st.statusText === "PENDING" ? "Not started" : st.statusText) : cleared ? "Passed" : "Not yet"}
                                     </span>
                                   )}
                                 </td>
@@ -1703,7 +1551,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         href={marksheet.driveUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-xs font-semibold"
+                        className="btn btn-secondary btn-sm"
                       >
                         Scorecard Drive link
                       </a>
@@ -1720,7 +1568,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               },
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-xs font-semibold"
+                      className="btn btn-secondary btn-sm"
                     >
                       {inlineDocPreview?.url === marksheet.driveUrl
                         ? "Hide Scorecard Preview"
@@ -1728,7 +1576,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </button>
                   </>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg bg-white text-faint border border-line text-xs">
+                  <span className="px-3 py-1.5 rounded-lg bg-white text-muted border border-line text-xs">
                     No BS scorecard linked
                   </span>
                 )}
@@ -1743,9 +1591,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           href={resItem.driveUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-xs font-semibold"
+                          className="btn btn-secondary btn-sm"
                         >
-                          Resume #{rIdx + 1} Drive ↗
+                          Resume {rIdx + 1} on Drive
                         </a>
                       )}
                       <button
@@ -1760,7 +1608,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 },
                           )
                         }
-                        className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-xs font-semibold"
+                        className="btn btn-secondary btn-sm"
                       >
                         {inlineDocPreview?.url === resItem.driveUrl
                           ? `Hide Resume #${rIdx + 1}`
@@ -1769,7 +1617,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </div>
                   ))
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg bg-white text-faint border border-line text-xs">
+                  <span className="px-3 py-1.5 rounded-lg bg-white text-muted border border-line text-xs">
                     No resumes linked
                   </span>
                 )}
@@ -1827,16 +1675,16 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       href={inlineDocPreview.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-2 py-0.5 rounded bg-info-bg text-info text-[11px] font-semibold"
+                      className="btn btn-ghost btn-sm"
                     >
                       Open in new tab
                     </a>
                     <button
                       type="button"
                       onClick={() => setInlineDocPreview(null)}
-                      className="px-2 py-0.5 rounded bg-[#efecea] text-ink-2 text-[11px] font-semibold"
+                      className="btn btn-ghost btn-sm"
                     >
-                      Close viewer ✕
+                      Close
                     </button>
                   </div>
                 </div>
@@ -1931,8 +1779,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div
                     className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
                       bulkQStatus.type === "OK"
-                        ? "bg-success-bg border-[#bfe0cd] text-success"
-                        : "bg-danger-bg border-[#f2c4bf] text-danger"
+                        ? "bg-success-bg border-[var(--success-line)] text-success"
+                        : "bg-danger-bg border-[var(--danger-line)] text-danger"
                     }`}
                   >
                     <span>{bulkQStatus.text}</span>
@@ -1950,8 +1798,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div
                     className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                       qbBanner.type === "OK"
-                        ? "bg-success-bg border-[#bfe0cd] text-success"
-                        : "bg-danger-bg border-[#f2c4bf] text-danger"
+                        ? "bg-success-bg border-[var(--success-line)] text-success"
+                        : "bg-danger-bg border-[var(--danger-line)] text-danger"
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -2027,14 +1875,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                     <div className="space-y-1.5">
                       <label className="block text-ink-2 font-medium">
-                        1. Upload CSV or Excel Spreadsheet (.csv, .xlsx, .xls)
+                        Upload a CSV or Excel file
                       </label>
                       <input
                         type="file"
                         accept=".csv,.tsv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                         disabled={bulkImporting}
                         onChange={handleQuestionBankFileUpload}
-                        className="w-full bg-white border border-dashed border-maroon-100 rounded-lg px-3 py-2 text-ink-2 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-maroon-700 file:text-ink hover:file:bg-maroon-800 cursor-pointer"
+                        className="w-full bg-white border border-dashed border-maroon-100 rounded-lg px-3 py-2 text-ink-2 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-maroon-700 file:text-white hover:file:bg-maroon-800 cursor-pointer"
                       />
                     </div>
 
@@ -2043,7 +1891,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       className="space-y-1.5"
                     >
                       <label className="block text-ink-2 font-medium">
-                        2. Or paste Google Sheets / spreadsheet share link
+                        Or paste a Google Sheets link
                       </label>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <input
@@ -2056,9 +1904,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         <button
                           type="submit"
                           disabled={bulkImporting}
-                          className="px-4 py-2 rounded-lg bg-success hover:bg-[#17643f] disabled:opacity-40 text-white font-semibold transition shrink-0"
+                          className="btn btn-secondary shrink-0"
                         >
-                          {bulkImporting ? "Importing..." : "Sync Sheet Link"}
+                          {bulkImporting ? "Importing..." : "Import from sheet"}
                         </button>
                       </div>
                       <p className="hint">
@@ -2173,7 +2021,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                         <button
                           type="submit"
-                          className="px-4 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold flex items-center gap-1 transition"
+                          className="btn btn-primary btn-sm shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           Add question
@@ -2208,11 +2056,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
         {user.role === "STUDENT" && !isQuizActive && (
           <div className="tabs" role="tablist">
             {([
-              ["LEVELS", "Levels", Layers],
-              ["POINTS", "Activity points", Award],
-              ["QUIZ", "Assessments", Timer],
-              ["VIVA", "Examiner viva", ClipboardCheck],
-            ] as const).map(([key, label, Icon]) => (
+              ["LEVELS", "Levels"],
+              ["POINTS", "Activity points"],
+              ["QUIZ", "Assessments"],
+              ["VIVA", "Examiner viva"],
+            ] as const).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -2221,7 +2069,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 className={`tab${studentTab === key ? " active" : ""}`}
                 onClick={() => setStudentTab(key)}
               >
-                <Icon />
                 {label}
                 {key === "POINTS" && (
                   <span className="count">
@@ -2340,7 +2187,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="card-head">
                   <div>
                     <h2>Your viva</h2>
-                    <p>A one-on-one session with an examiner, after Level 2 and your activity points.</p>
+                    <p>A one-on-one session with an examiner, the last step of Level 3.</p>
                   </div>
                   {latestSlot && (
                     <span className={latestSlot.status === "COMPLETED" ? "badge badge-success" : "badge badge-info"}>
@@ -2367,7 +2214,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                 ) : !progCheck.eligibleForOneOnOne ? (
                   <div className="empty">
-                    <p className="text-[12.5px]">Pass Level 1 and Level 2 and earn your activity points to book a slot.</p>
+                    <p className="text-[12.5px]">To book a slot, pass Levels 1 and 2, the Level 3 test and the mock interview, and earn your activity points.</p>
                   </div>
                 ) : openPoolSlots.length === 0 ? (
                   <div className="empty">
@@ -2450,7 +2297,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         ? { name: "Level 1 · Soft skills", cutoff: "Overall 80%, each stage 70%", passed: prog.l1Passed, pct: prog.l1Pct }
                         : lvl === 2
                           ? { name: "Level 2 · Focus finder", cutoff: "Overall 60%, each stage 70%", passed: prog.l2Passed, pct: prog.l2Pct }
-                          : { name: "Level 3 · Hire tracking", cutoff: "Each stage 60%, plus activity points", passed: prog.overallPlacementReady, pct: prog.oneOnOneCleared ? 100 : prog.l3PreSessionPassed ? 66 : 0 };
+                          : { name: "Level 3 · Hire tracking", cutoff: "Each stage 60%, plus activity points", passed: prog.overallPlacementReady, pct: prog.overallPlacementReady ? 100 : prog.l3PreSessionPassed ? 66 : 0 };
                     const open = lvl === 1 || (lvl === 2 ? prog.l1Passed : prog.l1Passed && prog.l2Passed);
                     const state = meta.passed ? "done" : open ? "current" : "locked";
                     return { lvl, stages, meta, state };
@@ -2468,7 +2315,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <div key={lvl} className={`level ${state}`}>
                             <div className="level-top">
                               <span className="strong">{meta.name}</span>
-                              <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-brand" : "badge"}>
+                              <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-info" : "badge"}>
                                 {state === "done" ? "Passed" : state === "current" ? "In progress" : "Locked"}
                               </span>
                             </div>
@@ -2494,11 +2341,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   : `${meta.cutoff}. Two tries per stage.`}
                               </p>
                             </div>
-                            <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-brand" : "badge"}>
+                            <span className={state === "done" ? "badge badge-success" : state === "current" ? "badge badge-info" : "badge"}>
                               {state === "done" ? `${Math.round(meta.pct)}% overall` : state === "current" ? "In progress" : "Locked"}
                             </span>
                           </div>
-                          <ul className="stage-list" style={state === "locked" ? { opacity: 0.65 } : undefined}>
+                          <ul className="stage-list">
                             {stages.map((st: any) => {
                               const ok = stageOk(st);
                               const triesLeft = st.maxAttempts - st.attemptsUsed;
@@ -2517,7 +2364,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         ? `${st.obtainedMarks} / ${st.maxMarks} marks`
                                         : `Needs ${st.minRequired} / ${st.maxMarks}`
                                       : st.evaluationType === "AI_MOCK"
-                                        ? st.statusText || "Hire verdict"
+                                        ? !st.statusText || st.statusText === "PENDING"
+                                          ? "Not started"
+                                          : st.statusText
                                         : prog.oneOnOneCleared
                                           ? "Placement ready"
                                           : `${prog.earnedPointsForTrack} / ${prog.requiredTotalPoints} points`}
@@ -2593,7 +2442,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               {got}
                               <small> / {max}</small>
                             </div>
-                            <div className={`progress${got >= min ? "" : " gold"}`}>
+                            <div className={`progress${got >= min ? " success" : ""}`}>
                               <span style={{ width: `${Math.min(100, (got / max) * 100)}%` }} />
                             </div>
                             <div className="stat-meta">At least {min} needed</div>
@@ -2709,9 +2558,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       Domain quizzes
                     </h2>
                   </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-surface-2 border border-line text-muted">
-                    15 Random qs • 30m
-                  </span>
                 </div>
 
                 <div className="space-y-3">
@@ -2747,16 +2593,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono text-maroon-700">
-                            {t.code}
-                          </span>
                           {earned ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-success-bg text-success font-semibold">
-                              VERIFIED BADGE
-                            </span>
+                            <span className="badge badge-success">Passed</span>
                           ) : (
                             <span className="text-[11px] text-muted">
-                              Attempts: {t.attemptsUsed}/{t.maxAttempts}
+                              {t.attemptsUsed} of {t.maxAttempts} tries used
                             </span>
                           )}
                         </div>
@@ -2764,11 +2605,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           {plainTitle(t.title)}
                         </p>
                         <p className="text-xs text-muted mt-1">
-                          Bank Pool:{" "}
-                          <span className="text-ink">
-                            {poolCount} questions
-                          </span>{" "}
-                          • Draws 15 randomly
+                          {poolCount} questions in the bank
                         </p>
                       </button>
                     );
@@ -2787,15 +2624,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                 {badges.length === 0 ? (
                   <p className="text-xs text-muted bg-surface-2 border border-line rounded-xl p-4">
-                    Score ≥ 75% on any 15-question randomized assessment to mint
-                    a verified IITM skill badge.
+                    Pass a quiz to add a verified skill to your profile.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {badges.map((b: any) => (
                       <div
                         key={b.code}
-                        className="p-4 rounded-xl bg-success-bg border border-[#bfe0cd]"
+                        className="p-4 rounded-xl bg-success-bg border border-[var(--success-line)]"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-success flex items-center gap-1.5">
@@ -2821,22 +2657,18 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
               <div className="bg-white border border-line rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <span className="text-xs font-mono text-maroon-700">
-                      {activeTrack.code}
-                    </span>
                     <h2 className="text-lg font-bold text-ink">
                       {plainTitle(activeTrack.title)}
                     </h2>
                   </div>
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-surface-2 border border-line text-ink-2">
-                    Active Bank: {activePoolSize} Qs (Draws{" "}
-                    {Math.min(15, activePoolSize)}/Attempt)
+                  <span className="badge plain shrink-0">
+                    Active Bank: {activePoolSize} Qs
                   </span>
                 </div>
 
                 {!isQuizActive && (
                   <>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mt-4 mb-2.5">
+                    <h3 className="text-[14px] font-semibold text-ink mt-4 mb-2.5">
                       Learning modules
                     </h3>
                     <div className="space-y-2">
@@ -2864,7 +2696,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               >
                                 {plainTitle(m.title)}
                               </span>
-                              <span className="text-[11px] text-faint">
+                              <span className="text-[11px] text-muted">
                                 {m.durationMinutes} min
                               </span>
                             </div>
@@ -2880,45 +2712,29 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <PlayCircle className="w-4 h-4 text-maroon-700" />
-                    Quiz: 15 questions, pass mark{" "}
-                    {activeTrack.passThresholdPct}%
-                  </h3>
+                  <h3 className="text-[14px] font-semibold text-ink">Quiz</h3>
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
-                        activeTrack.attemptsUsed >= activeTrack.maxAttempts
-                          ? "bg-danger-bg text-danger border-[#f2c4bf]"
-                          : "bg-surface-2 text-ink-2 border-line"
-                      }`}
-                    >
-                      Attempts: {activeTrack.attemptsUsed} /{" "}
-                      {activeTrack.maxAttempts}
+                    <span className="text-[12.5px] text-muted num">
+                      {activeTrack.attemptsUsed} of {activeTrack.maxAttempts} tries used
                     </span>
                   </div>
                 </div>
 
-                <div className="mb-4 p-3 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 flex items-start gap-2.5">
-                  <EyeOff className="w-4 h-4 text-warning shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-warning">
-                      15 questions, 30 minutes.
-                    </span>{" "}
-                    Questions are drawn at random from a pool of{" "}
-                    {activePoolSize} and marked as soon as you submit.
-                    Switching tabs during the quiz fails the attempt.
-                  </div>
-                </div>
+                {!isQuizActive && (
+                  <p className="mb-4 text-[13px] text-ink-2">
+                    15 questions, 30 minutes, pass mark {activeTrack.passThresholdPct}%. Leaving the tab during the quiz
+                    fails the attempt.
+                  </p>
+                )}
 
                 {quizBanner && (
                   <div
                     className={`mb-4 p-3.5 rounded-xl border text-xs flex items-start gap-2 ${
                       quizBanner.type === "PASS"
-                        ? "bg-success-bg border-[#bfe0cd] text-success"
+                        ? "bg-success-bg border-[var(--success-line)] text-success"
                         : quizBanner.type === "BLOCKED"
-                          ? "bg-danger-bg border-[#f2c4bf] text-danger"
-                          : "bg-warning-bg border-[#f1d9a8] text-warning"
+                          ? "bg-danger-bg border-[var(--danger-line)] text-danger"
+                          : "bg-warning-bg border-[var(--warning-line)] text-warning"
                     }`}
                   >
                     {quizBanner.type === "PASS" ? (
@@ -3088,8 +2904,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 <span>
                                   <i
                                     style={{
-                                      background: "var(--gold-100)",
-                                      border: "1px solid #ecd08a",
+                                      background: "var(--warning-bg)",
+                                      border: "1px solid var(--warning-line)",
                                     }}
                                   />
                                   Flagged
@@ -3238,9 +3054,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <span className={ev.isPlacementReady ? "badge badge-success" : "badge badge-warning"}>
                             {ev.isPlacementReady ? "Placement ready" : "Needs another viva"}
                           </span>
-                          {ev.performingExceptionallyGood && <span className="badge badge-gold">Exceptional</span>}
+                          {ev.performingExceptionallyGood && <span className="badge plain"><Star className="w-3 h-3 text-[#8f6a0a]" />Exceptional</span>}
                         </div>
-                        <span className="muted text-[12.5px]">{ev.evaluatedAt}</span>
+                        <span className="muted text-[12.5px]">{formatDate(ev.evaluatedAt)}</span>
                       </div>
                       <div className="kv">
                         <span>Programming</span>
@@ -3277,792 +3093,18 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           );
         })()}
         {coordinatorDossier && (
-                      <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-3 sm:p-6">
-                        <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-surface-2 border border-line-strong rounded-2xl shadow-lg">
-                          <div className="sticky top-0 z-10 bg-white border-b border-line p-4 flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-base font-bold text-ink">
-                                  {coordinatorDossier.reg.fullName} 
-                                </h2>
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                                    (coordinatorDossier.data?.approval_status ||
-                                      coordinatorDossier.reg.status) ===
-                                    "APPROVED"
-                                      ? "bg-success-bg text-success"
-                                      : "bg-warning-bg text-warning"
-                                  }`}
-                                >
-                                  {(coordinatorDossier.data?.approval_status ||
-                                    coordinatorDossier.reg.status) === "APPROVED"
-                                    ? "Active"
-                                    : "Not active"}
-                                </span>
-                              </div>
-                              <p className="text-xs text-muted mt-1">
-                                {coordinatorDossier.reg.email}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setInlineDocPreview(null);
-                                setCoordinatorDossier(null);
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink text-xs shrink-0"
-                            >
-                              Close ✕
-                            </button>
-                          </div>
-
-                          <div className="p-5 space-y-4">
-                            {coordinatorDossier.loading && (
-                              <p className="text-sm text-muted">
-                                Loading canonical student dossier...
-                              </p>
-                            )}
-
-                            {coordinatorDossier.error && (
-                              <div className="p-3 rounded-lg bg-danger-bg border border-[#f2c4bf] text-danger text-xs">
-                                {coordinatorDossier.error}
-                              </div>
-                            )}
-
-                            {coordinatorDossier.data &&
-                              (() => {
-                                const d = coordinatorDossier.data;
-                                const p = d.profile || {};
-                                const resumes = Array.isArray(d.resumes)
-                                  ? d.resumes
-                                  : [];
-                                const projects = Array.isArray(d.projects)
-                                  ? d.projects
-                                  : [];
-                                const experiences = Array.isArray(d.experiences)
-                                  ? d.experiences
-                                  : [];
-                                const studentEmail = String(d.email || "")
-                                  .trim()
-                                  .toLowerCase();
-                                const rollNumber = String(
-                                  d.roll_number ||
-                                    studentEmail.split("@")[0] ||
-                                    "",
-                                )
-                                  .trim()
-                                  .toLowerCase();
-                                const studentName = String(d.full_name || "")
-                                  .trim()
-                                  .toLowerCase();
-                                const studentEvals = (evaluations || []).filter(
-                                  (ev: any) => {
-                                    const evalEmail = String(
-                                      ev.studentEmail || "",
-                                    )
-                                      .trim()
-                                      .toLowerCase();
-                                    const evalIdentityText =
-                                      `${ev.studentRoll || ""} ${ev.studentEmail || ""}`
-                                        .trim()
-                                        .toLowerCase();
-                                    return (
-                                      (!!d.student_id &&
-                                        ev.studentId === d.student_id) ||
-                                      (!!studentEmail &&
-                                        evalEmail === studentEmail) ||
-                                      (!!rollNumber &&
-                                        evalIdentityText.includes(
-                                          rollNumber,
-                                        )) ||
-                                      (!!studentName &&
-                                        evalIdentityText.includes(studentName))
-                                    );
-                                  },
-                                );
-
-                                const sections = [
-                                  {
-                                    title: "Academics",
-                                    content: (
-                                      <div className="space-y-3">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <h4 className="text-[11px] font-semibold text-maroon-700">
-                                            Grade card
-                                          </h4>
-                                          {p.marksheet_drive_url ||
-                                          p.marksheet_file_name ? (
-                                            <div className="flex flex-wrap items-center gap-2">
-                                              {p.marksheet_drive_url && (
-                                                <a
-                                                  href={p.marksheet_drive_url}
-                                                  target="_blank"
-                                                  rel="noreferrer"
-                                                  className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
-                                                >
-                                                  Open scorecard Drive link
-                                                </a>
-                                              )}
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  const targetUrl =
-                                                    p.marksheet_drive_url ||
-                                                    `https://drive.iitm.ac.in/scorecards/${encodeURIComponent(
-                                                      p.marksheet_file_name,
-                                                    )}`;
-                                                  setInlineDocPreview(
-                                                    inlineDocPreview?.url ===
-                                                      targetUrl
-                                                      ? null
-                                                      : {
-                                                          title: `${d.full_name} — Official BS Scorecard`,
-                                                          url: targetUrl,
-                                                        },
-                                                  );
-                                                }}
-                                                className="px-3 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold text-[11px]"
-                                              >
-                                                {inlineDocPreview?.title ===
-                                                `${d.full_name} — Official BS Scorecard`
-                                                  ? "Hide Inline Preview"
-                                                  : "Inline Preview Scorecard"}
-                                              </button>
-                                            </div>
-                                          ) : (
-                                            <span className="text-[11px] text-warning">
-                                              No BS scorecard Drive link saved
-                                              yet
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        {p.marksheet_drive_url && (
-                                          <div className="px-3 py-2 rounded-lg bg-surface-2 border border-line text-[11px]">
-                                            <span className="text-muted">
-                                              Scorecard Drive URL:{" "}
-                                            </span>
-                                            <a
-                                              href={p.marksheet_drive_url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="text-info hover:underline break-all font-mono"
-                                            >
-                                              {p.marksheet_drive_url}
-                                            </a>
-                                          </div>
-                                        )}
-
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                          <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
-                                            <div className="text-[10px] text-muted">
-                                              CGPA
-                                            </div>
-                                            <div className="text-base font-bold text-success mt-0.5">
-                                              {d.cgpa ?? "—"} / 10.0
-                                            </div>
-                                          </div>
-                                          <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
-                                            <div className="text-[10px] text-muted">
-                                              Roll number
-                                            </div>
-                                            <div className="text-sm font-semibold text-ink mt-0.5 font-mono">
-                                              {d.roll_number || "—"}
-                                            </div>
-                                          </div>
-                                          <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
-                                            <div className="text-[10px] text-muted">
-                                              Program and level
-                                            </div>
-                                            <div className="text-xs font-semibold text-maroon-700 mt-0.5">
-                                              {humanize(d.program)} ·{" "}
-                                              {humanize(d.current_level)}
-                                            </div>
-                                          </div>
-                                          <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
-                                            <div className="text-[10px] text-muted">
-                                              Standing
-                                            </div>
-                                            <div className="text-xs font-semibold text-ink mt-0.5">
-                                              {humanize(d.academic_standing)}
-                                              {d.active_backlogs ? `, ${d.active_backlogs} backlogs` : ""}
-                                            </div>
-                                          </div>
-                                        </div>
-
-                                        {studentEvals.length > 0 && (
-                                          <div className="pt-2 border-t border-line">
-                                            <div className="text-[11px] font-semibold text-maroon-700 mb-1.5">
-                                              Viva results ({studentEvals.length})
-                                            </div>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                              {studentEvals.map(
-                                                (ev: any, index: number) => (
-                                                  <div
-                                                    key={ev.id || index}
-                                                    className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between gap-2"
-                                                  >
-                                                    <div>
-                                                      <div className="font-semibold text-ink">
-                                                        {ev.domain ||
-                                                          "Technical Assessment"}
-                                                      </div>
-                                                      <div className="text-[10px] text-muted">
-                                                        Examiner:{" "}
-                                                        {ev.examinerName ||
-                                                          ev.examinerEmail ||
-                                                          "Panel"}
-                                                      </div>
-                                                    </div>
-                                                    <span className="px-2 py-0.5 rounded bg-success-bg text-success font-bold">
-                                                      {ev.score ??
-                                                        ev.vivaScore ??
-                                                        "Cleared"}
-                                                    </span>
-                                                  </div>
-                                                ),
-                                              )}
-                                            </div>
-                                          </div>
-                                        )}
-                                      </div>
-                                    ),
-                                  },
-                                  {
-                                    title: `Resumes (${resumes.length})`,
-                                    content: (
-                                      <div className="space-y-2.5">
-                                        {resumes.length === 0 ? (
-                                          <p className="text-muted">
-                                            Student has not uploaded any resumes
-                                            yet.
-                                          </p>
-                                        ) : (
-                                          resumes.map((resume: any) => (
-                                            <div
-                                              key={resume.id}
-                                              className="p-3 rounded-lg bg-surface-2 border border-line flex flex-wrap items-center justify-between gap-2"
-                                            >
-                                              <div>
-                                                <div className="font-semibold text-ink flex flex-wrap items-center gap-2">
-                                                  <span>
-                                                    {resume.label ||
-                                                      resume.file_name ||
-                                                      "Resume"}
-                                                  </span>
-                                                  {resume.is_default && (
-                                                    <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 text-[10px] font-semibold">
-                                                      DEFAULT RESUME
-                                                    </span>
-                                                  )}
-                                                </div>
-                                                <div className="text-[11px] text-muted mt-0.5">
-                                                  File:{" "}
-                                                  {resume.file_name || "—"} •{" "}
-                                                  {resume.file_size_label ||
-                                                    (resume.file_size_bytes
-                                                      ? `${Math.max(1, Math.round(resume.file_size_bytes / 1024))} KB`
-                                                      : "Size unavailable")}
-                                                </div>
-                                              </div>
-                                              <div className="flex flex-wrap items-center gap-2">
-                                                {resume.drive_url && (
-                                                  <a
-                                                    href={resume.drive_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
-                                                  >
-                                                    Open Drive link
-                                                  </a>
-                                                )}
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    const targetUrl =
-                                                      resume.drive_url ||
-                                                      `https://drive.iitm.ac.in/resumes/${encodeURIComponent(
-                                                        resume.file_name ||
-                                                          resume.label ||
-                                                          "resume",
-                                                      )}`;
-                                                    setInlineDocPreview(
-                                                      inlineDocPreview?.url ===
-                                                        targetUrl
-                                                        ? null
-                                                        : {
-                                                            title: `${d.full_name} — ${resume.label || resume.file_name || "Resume"}`,
-                                                            url: targetUrl,
-                                                          },
-                                                    );
-                                                  }}
-                                                  className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold text-[11px]"
-                                                >
-                                                  {inlineDocPreview?.title ===
-                                                  `${d.full_name} — ${resume.label || resume.file_name || "Resume"}`
-                                                    ? "Hide Inline Preview"
-                                                    : "Inline Preview"}
-                                                </button>
-                                              </div>
-                                              {resume.drive_url && (
-                                                <div className="w-full pt-2 mt-1 border-t border-line text-[11px]">
-                                                  <span className="text-muted">
-                                                    Drive URL:{" "}
-                                                  </span>
-                                                  <a
-                                                    href={resume.drive_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="text-info hover:underline break-all font-mono"
-                                                  >
-                                                    {resume.drive_url}
-                                                  </a>
-                                                </div>
-                                              )}
-                                            </div>
-                                          ))
-                                        )}
-                                      </div>
-                                    ),
-                                  },
-                                  {
-                                    title: "Personal details",
-                                    content: (
-                                      <div className="space-y-3">
-                                        {p.headline && (
-                                          <div className="text-ink font-semibold">
-                                            {p.headline}
-                                          </div>
-                                        )}
-                                        {p.bio && (
-                                          <p className="text-muted leading-relaxed">
-                                            {p.bio}
-                                          </p>
-                                        )}
-                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-                                          <div>
-                                            <span className="text-muted">
-                                              Personal email:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {p.personal_email || "—"}
-                                            </span>
-                                          </div>
-                                          <div>
-                                            <span className="text-muted">
-                                              Mobile:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {p.phone || "—"}
-                                            </span>
-                                          </div>
-                                          <div>
-                                            <span className="text-muted">
-                                              Location:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {[p.city, p.state]
-                                                .filter(Boolean)
-                                                .join(", ") || "—"}
-                                            </span>
-                                          </div>
-                                          <div>
-                                            <span className="text-muted">
-                                              Category:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {humanize(p.category || "GENERAL")}
-                                            </span>
-                                          </div>
-                                          <div>
-                                            <span className="text-muted">
-                                              Degree:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {humanize(d.degree_type)}
-                                            </span>
-                                          </div>
-                                          <div>
-                                            <span className="text-muted">
-                                              Preferred roles:{" "}
-                                            </span>
-                                            <span className="text-ink">
-                                              {p.preferred_roles || "—"}
-                                            </span>
-                                          </div>
-                                        </div>
-                                        {p.is_working_professional && (
-                                          <div className="p-2.5 rounded-lg bg-warning-bg border border-[#f1d9a8] text-[11px] text-warning">
-                                            Working Professional:{" "}
-                                            {p.present_company || "—"} (
-                                            {p.work_domain || "—"}) •{" "}
-                                            {p.years_of_experience ?? "—"} yrs •{" "}
-                                            {p.work_location || "—"} • Current
-                                            CTC: {p.current_ctc_lpa ?? "—"} LPA
-                                          </div>
-                                        )}
-                                        <div className="flex flex-wrap gap-2 pt-1">
-                                          {p.github_url && (
-                                            <a
-                                              href={p.github_url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="px-2.5 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink text-[11px] font-semibold"
-                                            >
-                                              GitHub
-                                            </a>
-                                          )}
-                                          {p.linkedin_url && (
-                                            <a
-                                              href={p.linkedin_url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
-                                            >
-                                              LinkedIn
-                                            </a>
-                                          )}
-                                          {p.kaggle_url && (
-                                            <a
-                                              href={p.kaggle_url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
-                                            >
-                                              Kaggle
-                                            </a>
-                                          )}
-                                          {p.portfolio_url && (
-                                            <a
-                                              href={p.portfolio_url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="px-2.5 py-1 rounded bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
-                                            >
-                                              Portfolio
-                                            </a>
-                                          )}
-                                        </div>
-                                        {Array.isArray(d.skills) &&
-                                          d.skills.length > 0 && (
-                                            <div className="flex flex-wrap gap-1.5 pt-1">
-                                              {d.skills.map((skill: any) => (
-                                                <span
-                                                  key={
-                                                    skill.id || skill.skill_name
-                                                  }
-                                                  className={`px-2.5 py-0.5 rounded-full text-[11px] border ${
-                                                    skill.is_verified
-                                                      ? "bg-success-bg border-[#bfe0cd] text-success"
-                                                      : "bg-surface-2 border-line-strong text-ink-2"
-                                                  }`}
-                                                >
-                                                  {skill.skill_name} (
-                                                  {skill.proficiency})
-                                                  {skill.is_verified
-                                                    ? " ✓"
-                                                    : ""}
-                                                </span>
-                                              ))}
-                                            </div>
-                                          )}
-                                      </div>
-                                    ),
-                                  },
-                                  {
-                                    title: `Projects (${projects.length})`,
-                                    content: (
-                                      <div className="space-y-2">
-                                        {projects.length === 0 ? (
-                                          <p className="text-muted">
-                                            No projects have been added by this
-                                            student.
-                                          </p>
-                                        ) : (
-                                          projects.map((project: any) => (
-                                            <div
-                                              key={project.id}
-                                              className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5"
-                                            >
-                                              <h5 className="text-sm font-semibold text-ink">
-                                                {project.title}
-                                              </h5>
-                                              {project.description && (
-                                                <p className="text-xs text-ink-2 whitespace-pre-wrap">
-                                                  {project.description}
-                                                </p>
-                                              )}
-                                              {project.tech_stack && (
-                                                <p className="text-[11px] text-maroon-700">
-                                                  Technologies:{" "}
-                                                  {project.tech_stack}
-                                                </p>
-                                              )}
-                                              {(project.start_date ||
-                                                project.end_date) && (
-                                                <p className="text-[11px] text-muted">
-                                                  {project.start_date ||
-                                                    "Start date unavailable"}{" "}
-                                                  –{" "}
-                                                  {project.end_date ||
-                                                    "Present / not specified"}
-                                                </p>
-                                              )}
-                                              <div className="flex flex-wrap gap-3 text-[11px]">
-                                                {project.repo_url && (
-                                                  <a
-                                                    href={project.repo_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="text-info hover:underline"
-                                                  >
-                                                    Repository
-                                                  </a>
-                                                )}
-                                                {project.live_url && (
-                                                  <a
-                                                    href={project.live_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="text-success hover:underline"
-                                                  >
-                                                    Live project
-                                                  </a>
-                                                )}
-                                              </div>
-                                            </div>
-                                          ))
-                                        )}
-                                      </div>
-                                    ),
-                                  },
-                                  {
-                                    title: `Work experience (${experiences.length})`,
-                                    content: (
-                                      <div className="space-y-2">
-                                        {experiences.length === 0 ? (
-                                          <p className="text-muted">
-                                            No work experience has been added by
-                                            this student.
-                                          </p>
-                                        ) : (
-                                          experiences.map((experience: any) => (
-                                            <div
-                                              key={experience.id}
-                                              className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5"
-                                            >
-                                              <h5 className="text-sm font-semibold text-ink">
-                                                {experience.role_title}
-                                              </h5>
-                                              <p className="text-xs text-success">
-                                                {experience.organization}
-                                              </p>
-                                              <p className="text-[11px] text-muted">
-                                                {experience.experience_type} •{" "}
-                                                {experience.start_date ||
-                                                  "Start date unavailable"}{" "}
-                                                –{" "}
-                                                {experience.is_current
-                                                  ? "Present"
-                                                  : experience.end_date ||
-                                                    "End date unavailable"}
-                                              </p>
-                                              {experience.description && (
-                                                <p className="text-xs text-ink-2 whitespace-pre-wrap">
-                                                  {experience.description}
-                                                </p>
-                                              )}
-                                            </div>
-                                          ))
-                                        )}
-                                      </div>
-                                    ),
-                                  },
-                                  {
-                                    title: `Viva results (${studentEvals.length})`,
-                                    content: (
-                                      <div className="space-y-2.5">
-                                        {studentEvals.length === 0 ? (
-                                          <p className="text-muted">
-                                            No viva yet.
-                                          </p>
-                                        ) : (
-                                          studentEvals.map(
-                                            (ev: any, index: number) => (
-                                              <div
-                                                key={ev.id || index}
-                                                className="p-3 rounded-lg bg-surface-2 border border-line space-y-2.5"
-                                              >
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                  <div className="flex flex-wrap items-center gap-2">
-                                                    <span
-                                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ev.isPlacementReady ? "bg-success-bg text-success" : "bg-warning-bg text-warning"}`}
-                                                    >
-                                                      {ev.isPlacementReady
-                                                        ? "PLACEMENT READY"
-                                                        : "NOT READY"}
-                                                    </span>
-                                                    {ev.performingExceptionallyGood && (
-                                                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-maroon-50 text-maroon-700 font-semibold">
-                                                        EXCEPTIONALLY GOOD
-                                                      </span>
-                                                    )}
-                                                  </div>
-                                                  <span className="text-[11px] text-muted">
-                                                    {ev.evaluatedAt ||
-                                                      "Evaluation date unavailable"}
-                                                  </span>
-                                                </div>
-                                                <div className="grid grid-cols-3 gap-2 text-[11px]">
-                                                  <div className="p-2 rounded bg-white border border-line">
-                                                    <span className="text-muted block">
-                                                      Programming
-                                                    </span>
-                                                    <span className="font-bold text-ink">
-                                                      {ev.programmingRating ??
-                                                        "—"}{" "}
-                                                      / 5
-                                                    </span>
-                                                  </div>
-                                                  <div className="p-2 rounded bg-white border border-line">
-                                                    <span className="text-muted block">
-                                                      Data Science
-                                                    </span>
-                                                    <span className="font-bold text-ink">
-                                                      {ev.dataScienceRating ??
-                                                        "—"}{" "}
-                                                      / 5
-                                                    </span>
-                                                  </div>
-                                                  <div className="p-2 rounded bg-white border border-line">
-                                                    <span className="text-muted block">
-                                                      Communication
-                                                    </span>
-                                                    <span className="font-bold text-ink">
-                                                      {ev.communicationRating ??
-                                                        "—"}{" "}
-                                                      / 5
-                                                    </span>
-                                                  </div>
-                                                </div>
-                                                <div className="text-[11px]">
-                                                  <span className="text-muted">
-                                                    Observed Skillsets:{" "}
-                                                  </span>
-                                                  <span className="text-ink">
-                                                    {Array.isArray(ev.skillsets)
-                                                      ? ev.skillsets.join(", ")
-                                                      : ev.skillsets || "—"}
-                                                  </span>
-                                                </div>
-                                                {ev.notes && (
-                                                  <div className="text-[11px] text-ink-2">
-                                                    <span className="text-muted">
-                                                      Examiner Remarks:{" "}
-                                                    </span>
-                                                    {ev.notes}
-                                                  </div>
-                                                )}
-                                                {(ev.examinerEmail ||
-                                                  ev.examinerName) && (
-                                                  <div className="text-[10px] text-faint font-mono">
-                                                    Examiner:{" "}
-                                                    {ev.examinerName ||
-                                                      ev.examinerEmail}
-                                                  </div>
-                                                )}
-                                                {!ev.isPlacementReady &&
-                                                  Array.isArray(
-                                                    ev.remedialTasks,
-                                                  ) &&
-                                                  ev.remedialTasks.length >
-                                                    0 && (
-                                                    <div className="p-2.5 rounded-lg bg-warning-bg border border-[#f1d9a8]">
-                                                      <p className="font-semibold text-warning mb-1">
-                                                        Assigned tasks before
-                                                        placement readiness:
-                                                      </p>
-                                                      <ul className="list-disc list-inside text-warning space-y-0.5">
-                                                        {ev.remedialTasks.map(
-                                                          (
-                                                            task: string,
-                                                            taskIndex: number,
-                                                          ) => (
-                                                            <li key={taskIndex}>
-                                                              {task}
-                                                            </li>
-                                                          ),
-                                                        )}
-                                                      </ul>
-                                                    </div>
-                                                  )}
-                                              </div>
-                                            ),
-                                          )
-                                        )}
-                                      </div>
-                                    ),
-                                  },
-                                ];
-
-                                return (
-                                  <div className="space-y-3 text-xs text-ink-2">
-                                    {sections.map((section) => (
-                                      <section
-                                        key={section.title}
-                                        className="bg-white border border-line rounded-xl p-4 space-y-3"
-                                      >
-                                        <h3 className="font-semibold text-ink text-[14px]">
-                                          {section.title}
-                                        </h3>
-                                        {section.content}
-                                      </section>
-                                    ))}
-
-                                    {inlineDocPreview && (
-                                      <div className="rounded-xl border border-maroon-100 bg-white overflow-hidden">
-                                        <div className="px-3.5 py-2 bg-maroon-50 border-b border-maroon-100 flex items-center justify-between gap-2">
-                                          <span className="font-semibold text-maroon-700 text-[11px] truncate">
-                                            Inline Document Viewer:{" "}
-                                            {inlineDocPreview.title}
-                                          </span>
-                                          <div className="flex items-center gap-2 shrink-0">
-                                            <a
-                                              href={inlineDocPreview.url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="px-2 py-1 rounded bg-info-bg text-info text-[10px] font-semibold"
-                                            >
-                                              Pop out
-                                            </a>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setInlineDocPreview(null)
-                                              }
-                                              className="px-2 py-1 rounded bg-[#efecea] text-ink-2 text-[10px] font-semibold"
-                                            >
-                                              Close viewer ✕
-                                            </button>
-                                          </div>
-                                        </div>
-                                        <iframe
-                                          src={toDriveEmbedUrl(
-                                            inlineDocPreview.url,
-                                          )}
-                                          title={inlineDocPreview.title}
-                                          className="w-full h-[460px] bg-white"
-                                          allow="autoplay"
-                                        />
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-                          </div>
-                        </div>
-                      </div>
-                    )}
+          <ProfileDialog
+            name={coordinatorDossier.reg.fullName}
+            email={coordinatorDossier.reg.email}
+            role="STUDENT"
+            status={coordinatorDossier.data?.approval_status || coordinatorDossier.reg.status}
+            loading={coordinatorDossier.loading}
+            error={coordinatorDossier.error}
+            student={coordinatorDossier.data}
+            evaluations={evaluations}
+            onClose={() => setCoordinatorDossier(null)}
+          />
+        )}
       </div>
     </>
   );

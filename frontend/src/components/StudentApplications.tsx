@@ -9,6 +9,7 @@ import {
   Send,
   Video,
 } from "lucide-react";
+import { APP_STATUS, INTERVIEW_STATUS } from "../utils/statusLabels";
 import type {
   ActiveTab,
   AppStatusOption,
@@ -24,16 +25,6 @@ type Props = {
   onRespondToOffer: (offerId: string, decision: "ACCEPTED" | "DECLINED") => void;
   alert: { type: "OK" | "ERR"; text: string } | null;
   onNavigate: (tab: ActiveTab) => void;
-};
-
-const STATUS: Record<AppStatusOption, { label: string; cls: string }> = {
-  APPLIED: { label: "Applied", cls: "badge" },
-  SHORTLISTED: { label: "Shortlisted", cls: "badge badge-brand" },
-  INTERVIEW_SCHEDULED: { label: "Interview scheduled", cls: "badge badge-info" },
-  OFFERED: { label: "Offer received", cls: "badge badge-success" },
-  OFFER_ACCEPTED: { label: "Offer accepted", cls: "badge badge-success" },
-  REJECTED: { label: "Not selected", cls: "badge badge-danger" },
-  WITHDRAWN: { label: "Withdrawn", cls: "badge" },
 };
 
 const STAGES = ["Applied", "Shortlisted", "Interview", "Offer", "Accepted"];
@@ -141,6 +132,8 @@ export default function StudentApplications({
             .map((app) => {
               const stage = STAGE_INDEX[app.status];
               const closed = stage < 0;
+              // Accepted is the end of the road, so the last step counts as done too.
+              const isDone = (i: number) => i < stage || (i === stage && app.status === "OFFER_ACCEPTED");
               const iv = nextInterviewFor(app);
               return (
                 <section key={app.id} className="card">
@@ -155,7 +148,7 @@ export default function StudentApplications({
                           </div>
                         </div>
                       </div>
-                      <span className={STATUS[app.status].cls}>{STATUS[app.status].label}</span>
+                      <span className={APP_STATUS[app.status].cls}>{APP_STATUS[app.status].label}</span>
                     </div>
                     {closed ? (
                       <p className="text-[12.5px] muted">
@@ -167,9 +160,9 @@ export default function StudentApplications({
                       <div className="steps overflow-x-auto">
                         {STAGES.map((label, i) => (
                           <div key={label} className="contents">
-                            <div className={`step${i < stage ? " done" : i === stage ? " now" : ""}`}>
-                              <span className="step-dot">{i < stage ? <Check className="w-3 h-3" /> : i + 1}</span>
-                              {label}
+                            <div className={`step${isDone(i) ? " done" : i === stage ? " now" : ""}`}>
+                              <span className="step-dot">{isDone(i) ? <Check className="w-3 h-3" /> : i + 1}</span>
+                              <span className="step-label">{label}</span>
                             </div>
                             {i < STAGES.length - 1 && <div className={`step-line${i < stage ? " done" : ""}`} />}
                           </div>
@@ -177,7 +170,7 @@ export default function StudentApplications({
                       </div>
                     )}
                     {iv && (
-                      <div className="alert alert-brand mt-4">
+                      <div className="alert alert-info mt-4">
                         <CalendarCheck />
                         <div>
                           <span className="strong">
@@ -188,7 +181,7 @@ export default function StudentApplications({
                       </div>
                     )}
                     {app.status === "OFFERED" && (
-                      <div className="alert alert-success mt-4">
+                      <div className="alert alert-warning mt-4">
                         <Gift />
                         <div>
                           You have an offer. <button type="button" className="link-btn" onClick={() => setTab("OFFERS")}>Reply in the Offers tab</button>.
@@ -215,7 +208,7 @@ export default function StudentApplications({
                 const past = new Date(iv.scheduledAt).getTime() < Date.now();
                 return (
                   <li key={iv.id} className="list-row">
-                    <div className={`icon-tile${past ? "" : " blue"}`}>
+                    <div className="icon-tile">
                       <Video />
                     </div>
                     <div className="grow">
@@ -227,9 +220,10 @@ export default function StudentApplications({
                         {iv.panelistName ? ` · with ${iv.panelistName}` : ""}
                       </div>
                     </div>
-                    {iv.status === "PASSED" && <span className="badge badge-success">Cleared</span>}
-                    {iv.status === "FAILED" && <span className="badge badge-danger">Not cleared</span>}
-                    {!past && iv.mode === "ONLINE_MEET" && iv.meetingLink && (
+                    {(iv.status === "PASSED" || iv.status === "FAILED") && (
+                      <span className={INTERVIEW_STATUS[iv.status].cls}>{INTERVIEW_STATUS[iv.status].label}</span>
+                    )}
+                    {!past && iv.status !== "PASSED" && iv.status !== "FAILED" && iv.mode === "ONLINE_MEET" && iv.meetingLink && (
                       <a className="btn btn-secondary btn-sm" href={iv.meetingLink} target="_blank" rel="noreferrer">
                         Join
                         <ExternalLink />
@@ -276,7 +270,7 @@ export default function StudentApplications({
                 </div>
                 <dl className="kv mt-2" style={{ gridTemplateColumns: "120px 1fr" }}>
                   <dt>Pay</dt>
-                  <dd>₹ {o.ctcLpa} LPA</dd>
+                  <dd>₹{o.ctcLpa} LPA</dd>
                   <dt>Joining date</dt>
                   <dd>{day(o.joiningDate)}</dd>
                   {o.status === "ISSUED" && (

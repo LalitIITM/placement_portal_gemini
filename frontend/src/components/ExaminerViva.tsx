@@ -71,7 +71,8 @@ export default function ExaminerViva(p: Props) {
   const thisWeek = upcoming.filter((s) => s.date >= today && s.date <= weekEnd).length;
   const due = upcoming.filter((s) => s.date < today).length;
 
-  const selected = p.slots.find((s) => s.id === p.selectedSlotId);
+  // A session picked under Upcoming must not stay open beside the Done list.
+  const selected = list.find((s) => s.id === p.selectedSlotId);
   const reg = selected
     ? p.registrations.find((r) => r.role === "STUDENT" && r.email.toLowerCase() === selected.studentEmail.toLowerCase())
     : undefined;
@@ -258,7 +259,7 @@ export default function ExaminerViva(p: Props) {
                   <div className="field justify-end">
                     <label className="check">
                       <input type="checkbox" checked={p.exceptional} onChange={(e) => p.setExceptional(e.target.checked)} />
-                      <Star className="w-3.5 h-3.5 text-gold-600" />
+                      <Star className="w-3.5 h-3.5 text-[#8f6a0a]" />
                       Exceptional performance
                     </label>
                   </div>

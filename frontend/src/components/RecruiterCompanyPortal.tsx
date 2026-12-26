@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Briefcase, CheckCircle2, Clock, FileCheck2, Users } from "lucide-react";
+import { Briefcase, Building2, CheckCircle2, Clock, FileCheck2, Users } from "lucide-react";
 import type {
   JobApplicationRecord,
   JobDriveItem,
@@ -110,16 +110,17 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
   };
 
   const approved = reg?.status === "APPROVED";
+  const profileFilled = Boolean(reg?.recruiterProfileDetails?.companyOverview);
 
   return (
     <form onSubmit={save} className="stack">
       {approved ? (
-        <div className="alert alert-success">
-          <BadgeCheck />
-          <div>
-            <span className="strong">Your account is approved.</span> You can post drives and contact shortlisted students.
+        !profileFilled && (
+          <div className="alert alert-info">
+            <Building2 />
+            <div>Add your company details so students can see them.</div>
           </div>
-        </div>
+        )
       ) : (
         <div className="alert alert-warning">
           <Clock />
@@ -241,7 +242,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                 </div>
                 <div className="field">
                   <label htmlFor="co-ctc">Typical pay</label>
-                  <input id="co-ctc" className="input" value={draft.compensationRange} onChange={(e) => set("compensationRange", e.target.value)} placeholder="₹ 8 to 12 LPA" />
+                  <input id="co-ctc" className="input" value={draft.compensationRange} onChange={(e) => set("compensationRange", e.target.value)} placeholder="₹8 to 12 LPA" />
                 </div>
               </div>
             </div>
@@ -311,7 +312,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                 </div>
               </li>
               <li className="list-row">
-                <span className="icon-tile blue">
+                <span className="icon-tile">
                   <Users />
                 </span>
                 <div className="grow">
@@ -324,7 +325,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                 </div>
               </li>
               <li className="list-row">
-                <span className="icon-tile green">
+                <span className="icon-tile">
                   <FileCheck2 />
                 </span>
                 <div className="grow">

@@ -19,6 +19,8 @@ import {
   Briefcase,
   Building2,
   CalendarCheck,
+  Check,
+  CloudOff,
   KanbanSquare,
   LayoutGrid,
   Send,
@@ -124,7 +126,9 @@ const IdentityPortal = lazy(() => import("./components/IdentityPortal"));
 const AuthOnboardingPortal = lazy(
   () => import("./components/AuthOnboardingPortal"),
 );
+import ProfileDialog from "./components/ProfileDialog";
 import SharedModals from "./components/SharedModals";
+import { formatDate, formatDateTime, isJobClosed } from "./utils/statusLabels";
 import NotificationBell from "./components/NotificationBell";
 
 const isIitmStudentEmail = (email: string): boolean => {
@@ -146,7 +150,7 @@ function normalizeStudentTrack(value: unknown): StudentTrackOption {
 }
 
 export default function App() {
-  const [email, setEmail] = useState("22f3001234@ds.study.iitm.ac.in");
+  const [email, setEmail] = useState("");
   const [selectedRole, setSelectedRole] = useState<Role>("STUDENT");
   const [user, setUser] = useState<{
     email: string;
@@ -2113,11 +2117,11 @@ export default function App() {
     "ALL" | QuizDomainOption
   >("ALL");
   const [opportunitySearchQuery, setOpportunitySearchQuery] = useState("");
-  const [_recruiterCandidateDossier, setRecruiterCandidateDossier] = useState<{
+  const [recruiterCandidateDossier, setRecruiterCandidateDossier] = useState<{
+    name: string;
     loading: boolean;
     error: string | null;
     data: any | null;
-    inlineDoc: { title: string; url: string } | null;
   } | null>(null);
 
   const handleOpenRecruiterCandidateDossier = async (
@@ -2125,35 +2129,26 @@ export default function App() {
     studentName: string,
   ) => {
     const cleanRoll = (studentRoll || "").trim().toUpperCase();
-    setRecruiterCandidateDossier({
-      loading: true,
-      error: null,
-      data: null,
-      inlineDoc: null,
-    });
+    const base = { name: studentName, loading: false, error: null, data: null };
+    setRecruiterCandidateDossier({ ...base, loading: true });
     try {
       const res = await apiFetch(
         `/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`,
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.detail || `HTTP ${res.status}`);
+        throw new Error(
+          res.status === 404
+            ? "This student has not filled in a profile yet."
+            : errBody.detail || "The profile could not be opened.",
+        );
       }
       const data = await res.json();
-      setRecruiterCandidateDossier({
-        loading: false,
-        error: null,
-        data,
-        inlineDoc: null,
-      });
+      setRecruiterCandidateDossier({ ...base, data });
     } catch (err: any) {
       setRecruiterCandidateDossier({
-        loading: false,
-        error:
-          err?.message ||
-          `Unable to load dossier for ${studentName} (${cleanRoll})`,
-        data: null,
-        inlineDoc: null,
+        ...base,
+        error: err?.message || `Could not open ${studentName}'s profile.`,
       });
     }
   };
@@ -2287,6 +2282,12 @@ export default function App() {
         }
         const data = await res.json();
         if (cancelled) return;
+        // Signed out (or switched account) while this was in flight: do not bring the session back.
+        const stored = window.localStorage.getItem(JWT_STORAGE_KEY);
+        if (stored !== authToken) {
+          setAuthToken(stored);
+          return;
+        }
         const mappedRole = fromBackendRole(data.active_role);
         if (data.access_token) {
           window.localStorage.setItem(JWT_STORAGE_KEY, data.access_token);
@@ -2351,8 +2352,8 @@ export default function App() {
               status:
                 (r.approval_status as RegistrationApprovalStatus) || "PENDING",
               submittedAt: r.created_at
-                ? new Date(String(r.created_at)).toLocaleString("en-IN")
-                : "PostgreSQL",
+                ? formatDate(r.created_at)
+                : "—",
               recruiterProfileDetails: r.recruiter_profile
                 ? (r.recruiter_profile as RecruiterOnboardingDetails)
                 : undefined,
@@ -2378,14 +2379,7 @@ export default function App() {
               setAuditLogs(
                 auditRows.map((a: Record<string, unknown>) => ({
                   id: String(a.id || `AUD-${Math.random()}`),
-                  timestamp: a.created_at
-                    ? new Date(String(a.created_at)).toLocaleTimeString(
-                        "en-IN",
-                        {
-                          hour12: false,
-                        },
-                      )
-                    : "PostgreSQL",
+                  timestamp: formatDateTime(a.created_at) || "—",
                   actor: String(a.actor_id || "system@iitm.ac.in"),
                   role: fromBackendRole(String(a.actor_role || "ADMIN")),
                   action: String(a.action || "AUDIT_EVENT"),
@@ -6697,12 +6691,7 @@ export default function App() {
     setDbHydrated(false);
     setResumes([]);
     setMarksheet(null);
-    setRecruiterCandidateDossier({
-      loading: false,
-      error: null,
-      data: null,
-      inlineDoc: null,
-    });
+    setRecruiterCandidateDossier(null);
     setPassword("");
     setUser(null);
   };
@@ -6730,7 +6719,11 @@ export default function App() {
         j.companyName.toLowerCase().includes(recruiterCompanyKey)),
   ).length;
   const openHelpdeskCount = helpdeskTickets.filter(
-    (t) => t.status !== "RESOLVED" && t.status !== "CLOSED",
+    (t) => t.status !== "RESOLVED" &&
+      t.status !== "CLOSED" &&
+      (user.role === "ADMIN" ||
+        user.role === "PLACEMENT_COORDINATOR" ||
+        t.raisedByEmail.toLowerCase() === user.email.toLowerCase()),
   ).length;
   const pendingEvidenceCount = activitySubmissions.filter(
     (s) => s.reviewStatus === "PENDING_COORDINATOR",
@@ -6755,7 +6748,9 @@ export default function App() {
   );
   const studentMatchingJobs = jobs.filter(
     (j) =>
-      j.domain === studentTargetDomain && j.roleType === studentApplyingTrack,
+      j.domain === studentTargetDomain &&
+      j.roleType === studentApplyingTrack &&
+      !isJobClosed(j.applicationDeadline),
   );
   const recruiterScopedJobIds = new Set(
     jobs
@@ -6918,12 +6913,13 @@ export default function App() {
         label: "Training review",
         icon: ListChecks,
         count: pendingEvidenceCount,
+        todo: true,
       },
       { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
       { group: "Communication" },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
     ],
     ADMIN: [
       { group: "Overview" },
@@ -6933,6 +6929,7 @@ export default function App() {
         label: "Accounts",
         icon: Users,
         count: registrations.filter((r) => r.status === "PENDING").length,
+        todo: true,
       },
       { group: "Placements" },
       { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
@@ -6943,12 +6940,13 @@ export default function App() {
         label: "Training review",
         icon: ListChecks,
         count: pendingEvidenceCount,
+        todo: true,
       },
       { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
       { group: "Governance" },
       { tab: "AUDIT", label: "Audit log", icon: ScrollText },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
     ],
   };
 
@@ -7010,7 +7008,8 @@ export default function App() {
     setActiveTab,
   };
 
-  const isStaffRole = user.role !== "STUDENT";
+  const isStaffRole =
+    user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR";
   const pageHeads: Partial<Record<ActiveTab, { title: string; description: string }>> = {
     IDENTITY: {
       title: "My profile",
@@ -7116,29 +7115,24 @@ export default function App() {
       activeTab={activeTab}
       onNavigate={setActiveTab}
       onSignOut={handleSignOut}
-      topbarExtras={<NotificationBell role={user.role} />}
+      topbarExtras={<NotificationBell />}
       searchItems={shellSearchItems}
       searchPlaceholder={shellSearchPlaceholder}
       status={
         <>
           <span
-            className={`badge ${
-              dbSyncStatus === "SYNCED"
-                ? "badge-success"
-                : dbSyncStatus === "SYNCING"
-                  ? "badge-info"
-                  : "badge-warning"
-            }`}
-            title="Database sync status"
+            className={`sync${dbSyncStatus === "SYNCED" || dbSyncStatus === "SYNCING" ? "" : " fail"}`}
+            role="status"
           >
+            {dbSyncStatus === "SYNCED" ? <Check /> : dbSyncStatus === "SYNCING" ? null : <CloudOff />}
             {dbSyncStatus === "SYNCED"
               ? "Saved"
               : dbSyncStatus === "SYNCING"
-                ? "Saving"
-                : "Offline, saved locally"}
+                ? "Saving..."
+                : "Not saved"}
           </span>
           {isPlaced && (
-            <span className="badge badge-gold" title="BRULE-21 placement lock">
+            <span className="badge badge-success" title="Placed students can't apply to more full-time drives">
               Placed
             </span>
           )}
@@ -7680,6 +7674,16 @@ export default function App() {
             setDriveDocPreview,
           }}
         />
+        {recruiterCandidateDossier && (
+          <ProfileDialog
+            name={recruiterCandidateDossier.name}
+            role="STUDENT"
+            loading={recruiterCandidateDossier.loading}
+            error={recruiterCandidateDossier.error}
+            student={recruiterCandidateDossier.data}
+            onClose={() => setRecruiterCandidateDossier(null)}
+          />
+        )}
         {activeTab === "HELPDESK" && (
           <Suspense
             fallback={
