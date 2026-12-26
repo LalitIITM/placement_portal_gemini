@@ -28,6 +28,7 @@ import {
   Building2,
   Calendar,
   BarChart3,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   fromBackendRole,
@@ -112,11 +113,20 @@ const NotificationManagementPortal = lazy(
 );
 const RecruitmentPortal = lazy(() => import("./components/RecruitmentPortal"));
 const IdentityPortal = lazy(() => import("./components/IdentityPortal"));
+const StudentDashboard = lazy(() => import("./components/StudentDashboard"));
 const AuthOnboardingPortal = lazy(
   () => import("./components/AuthOnboardingPortal"),
 );
 import SharedModals from "./components/SharedModals";
 import NotificationBell from "./components/NotificationBell";
+
+const createPendingTrainingStages = (): TrainingStageScore[] =>
+  INITIAL_TRAINING_STAGES.map((stage) => ({
+    ...stage,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
+    statusText: "PENDING",
+  }));
 
 const isIitmStudentEmail = (email: string): boolean => {
   const domain = email.trim().toLowerCase().split("@").pop() ?? "";
@@ -369,7 +379,7 @@ export default function App() {
     registrations
       .filter((r) => r.role === "STUDENT")
       .forEach((r) => {
-        const roll = (r.email.split("@")[0] || "").trim().toUpperCase();
+        const roll = (r.student_roll || "").trim().toUpperCase();
         if (roll) {
           studentMap.set(roll, {
             roll,
@@ -443,7 +453,7 @@ export default function App() {
     ];
 
     const rows = Array.from(studentMap.values()).map((st) => {
-      const stages = allStagesMap[st.roll] || INITIAL_TRAINING_STAGES;
+      const stages = allStagesMap[st.roll] || createPendingTrainingStages();
       const l1 = stages.filter((s) => s.level === 1);
       const l2 = stages.filter((s) => s.level === 2);
       const l1Obt = l1.reduce((acc, s) => acc + s.obtainedMarks, 0);
@@ -577,7 +587,7 @@ export default function App() {
       const matched = registrations.find(
         (r) =>
           r.role === "STUDENT" &&
-          (r.email.split("@")[0] || "").trim().toUpperCase() === norm,
+          (r.student_roll || "").trim().toUpperCase() === norm,
       );
       return matched?.fullName || `Student (${norm})`;
     };
@@ -879,7 +889,7 @@ export default function App() {
       const m = registrations.find(
         (r) =>
           r.role === "STUDENT" &&
-          (r.email.split("@")[0] || "").trim().toUpperCase() === norm,
+          (r.student_roll || "").trim().toUpperCase() === norm,
       );
       return m?.fullName || `Student (${norm})`;
     };
@@ -942,7 +952,7 @@ export default function App() {
     registrations
       .filter((r) => r.role === "STUDENT")
       .forEach((st) => {
-        const roll = (st.email.split("@")[0] || "").trim().toUpperCase();
+        const roll = (st.student_roll || "").trim().toUpperCase();
         const stages = allStagesMap[roll] || [];
         const l1Obt = stages
           .filter((s) => s.level === 1)
@@ -1505,7 +1515,7 @@ export default function App() {
       submittedAt: "2026-11-18 10:05 IST",
     },
   ]);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("RECRUITMENT");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("DASHBOARD");
   const [editingRecruiterProfile, setEditingRecruiterProfile] = useState(false);
   const [recruiterEditDraft, setRecruiterEditDraft] =
     useState<RecruiterOnboardingDetails | null>(null);
@@ -1529,7 +1539,7 @@ export default function App() {
   const [studentApplyingTrack, setStudentApplyingTrack] =
     useState<StudentTrackOption>("INTERNSHIP");
   const [trainingStages, setTrainingStages] = useState<TrainingStageScore[]>(
-    INITIAL_TRAINING_STAGES,
+    createPendingTrainingStages(),
   );
   const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<
     Record<string, TrainingStageScore[]>
@@ -2303,7 +2313,7 @@ export default function App() {
               : mappedRole === "PLACEMENT_COORDINATOR" ||
                   mappedRole === "EXAMINER"
                 ? "TRAINING"
-                : "IDENTITY",
+                : "DASHBOARD",
         );
       } catch {
         // Keep offline session if backend is unreachable
@@ -2344,6 +2354,7 @@ export default function App() {
               id: String(r.user_id || ""),
               fullName: String(r.full_name || ""),
               email: String(r.email || ""),
+              student_roll: r.student_roll ? String(r.student_roll) : undefined,
               role: fromBackendRole(String(r.role)) as Exclude<Role, "ADMIN">,
               orgOrDept: String(r.organization_or_dept || "IITM BS Portal"),
               status:
@@ -2406,6 +2417,9 @@ export default function App() {
   }, [authToken, user?.role]);
 
   const loadedRollRef = useRef<string | null>(null);
+  const [activeStudentRoll, setActiveStudentRoll] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (user?.role !== "EXAMINER") return;
@@ -2437,38 +2451,66 @@ export default function App() {
   ]);
 
   const resolveActiveStudentRoll = (): string => {
-    if (user?.role === "STUDENT" && user.email) {
-      return user.email.split("@")[0].trim().toUpperCase();
+    if (user?.role === "STUDENT") {
+      return (activeStudentRoll || "").trim().toUpperCase();
     }
 
-    const activeCoordRoll = (coordTargetRoll || "").trim().toUpperCase();
-    return activeCoordRoll;
+    return (coordTargetRoll || "").trim().toUpperCase();
   };
 
-  // Hydrate roll-isolated training stages, activity submissions, resumes, and scorecard from PostgreSQL
+  // Hydrate roll-isolated stages, activities, resumes, and scorecard from PostgreSQL
   useEffect(() => {
     if (!authReady || !authToken || !user) return;
 
     let cancelled = false;
-
     const isStudentUser = user.role === "STUDENT";
 
-    if (isStudentUser && !user.email) return;
+    // Students are identified by the backend using the authenticated user ID.
+    // Staff continue using the selected coordinator target roll.
+    const requestedRoll = isStudentUser ? "" : resolveActiveStudentRoll();
 
-    const rollToFetch = resolveActiveStudentRoll();
     loadedRollRef.current = null;
     setDbHydrated(false);
 
+    if (isStudentUser) {
+      setActiveStudentRoll(null);
+      setTrainingStages([]);
+      setActivitySubmissions([]);
+      setTrainingStagesByRoll({});
+    }
+
     (async () => {
       try {
+        const query = new URLSearchParams({
+          student_roll: requestedRoll,
+          scope_student_only: String(isStudentUser),
+        });
+
         const res = await apiFetch(
-          `/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(
-            rollToFetch,
-          )}&scope_student_only=${isStudentUser ? "true" : "false"}`,
+          `/api/v1/portal-state/bootstrap?${query.toString()}`,
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
         const data = await res.json();
         if (cancelled) return;
+
+        const profileRoll = String(
+          data.studentProfile?.studentRoll || data.studentRoll || "",
+        )
+          .trim()
+          .toUpperCase();
+
+        const rollToFetch = isStudentUser ? profileRoll : requestedRoll;
+
+        if (isStudentUser && !rollToFetch) {
+          throw new Error(
+            "Backend did not return the registered student roll.",
+          );
+        }
+
+        if (isStudentUser) {
+          setActiveStudentRoll(rollToFetch);
+        }
 
         const snap = data.snapshot || {};
         const snapByRoll: Record<string, TrainingStageScore[]> =
@@ -2476,29 +2518,41 @@ export default function App() {
           typeof snap.trainingStagesByRoll === "object"
             ? snap.trainingStagesByRoll
             : {};
+
         if (Object.keys(snapByRoll).length > 0) {
           setTrainingStagesByRoll(snapByRoll);
         }
-        if (
-          Array.isArray(data.trainingStages) &&
-          data.trainingStages.length > 0
-        ) {
-          setTrainingStages(data.trainingStages);
+
+        const databaseStages = Array.isArray(data.trainingStages)
+          ? data.trainingStages
+          : [];
+
+        const snapshotStages = Array.isArray(snapByRoll[rollToFetch])
+          ? snapByRoll[rollToFetch]
+          : [];
+
+        const resolvedStages =
+          databaseStages.length > 0
+            ? databaseStages
+            : snapshotStages.length > 0
+              ? snapshotStages
+              : isStudentUser
+                ? createPendingTrainingStages()
+                : INITIAL_TRAINING_STAGES;
+
+        setTrainingStages(resolvedStages);
+
+        if (rollToFetch) {
           setTrainingStagesByRoll((prev) => ({
             ...prev,
-            [rollToFetch]: data.trainingStages,
+            [rollToFetch]: resolvedStages,
           }));
-        } else if (
-          Array.isArray(snapByRoll[rollToFetch]) &&
-          snapByRoll[rollToFetch].length > 0
-        ) {
-          setTrainingStages(snapByRoll[rollToFetch]);
-        } else {
-          setTrainingStages(INITIAL_TRAINING_STAGES);
         }
+
         if (Array.isArray(data.activitySubmissions)) {
           setActivitySubmissions(data.activitySubmissions);
         }
+
         if (
           Array.isArray(snap.registrations) &&
           snap.registrations.length > 0 &&
@@ -2515,6 +2569,7 @@ export default function App() {
             ),
           );
         }
+
         if (Array.isArray(snap.jobs) && snap.jobs.length > 0) {
           setJobs(snap.jobs);
         }
@@ -2558,6 +2613,7 @@ export default function App() {
             });
           setExaminerSlots(normalized);
         }
+
         if (Array.isArray(snap.auditLogs) && snap.auditLogs.length > 0) {
           setAuditLogs(snap.auditLogs);
         }
@@ -2570,9 +2626,11 @@ export default function App() {
         if (Array.isArray(data.helpdeskTickets)) {
           setHelpdeskTickets(data.helpdeskTickets);
         }
+
         const regList = Array.isArray(snap.registrations)
           ? snap.registrations
           : registrations;
+
         const matchedStudentReg = regList.find(
           (r: any) =>
             r.role === "STUDENT" &&
@@ -2586,17 +2644,21 @@ export default function App() {
                 .trim()
                 .toUpperCase() === rollToFetch),
         );
+
         if (matchedStudentReg) {
-          if (matchedStudentReg.fullName)
+          if (matchedStudentReg.fullName) {
             setFullName(matchedStudentReg.fullName);
+          }
           if (matchedStudentReg.applyingTrack) {
             setStudentApplyingTrack(
               normalizeStudentTrack(matchedStudentReg.applyingTrack),
             );
           }
-          if (matchedStudentReg.targetDomain)
+          if (matchedStudentReg.targetDomain) {
             setStudentTargetDomain(matchedStudentReg.targetDomain);
+          }
         }
+
         if (data.studentProfile && typeof data.studentProfile === "object") {
           const prof = data.studentProfile;
           setFullName(prof.fullName ?? "");
@@ -2615,16 +2677,27 @@ export default function App() {
           setGithubUsername(prof.githubUrl ?? "");
           setKaggleUsername(prof.kaggleUrl ?? "");
         }
+
         setResumes(Array.isArray(snap.resumes) ? snap.resumes : []);
         setMarksheet(
           snap.marksheet && typeof snap.marksheet === "object"
             ? snap.marksheet
             : null,
         );
+
         loadedRollRef.current = rollToFetch;
         setDbSyncStatus("SYNCED");
       } catch {
         if (!cancelled) {
+          loadedRollRef.current = null;
+          if (isStudentUser) {
+            setActiveStudentRoll(null);
+            setTrainingStages([]);
+            setTrainingStagesByRoll({});
+            setActivitySubmissions([]);
+            setResumes([]);
+            setMarksheet(null);
+          }
           setDbSyncStatus("LOCAL_FALLBACK");
         }
       } finally {
@@ -2641,6 +2714,9 @@ export default function App() {
   useEffect(() => {
     if (!dbHydrated || !authToken) return;
     const rollToSave = resolveActiveStudentRoll();
+
+    // A student must never sync before bootstrap supplies the backend roll.
+    if (user?.role === "STUDENT" && !rollToSave) return;
     if (loadedRollRef.current !== rollToSave) return;
     setTrainingStagesByRoll((prev) => {
       if (!rollToSave) return prev;
@@ -2757,6 +2833,7 @@ export default function App() {
     user?.email,
     user?.role,
     coordTargetRoll,
+    activeStudentRoll,
     trainingStages,
     activitySubmissions,
     registrations,
@@ -3102,7 +3179,7 @@ export default function App() {
               : resolvedRole === "PLACEMENT_COORDINATOR" ||
                   resolvedRole === "EXAMINER"
                 ? "TRAINING"
-                : "IDENTITY",
+                : "DASHBOARD",
         );
         setUser({
           email: data.email,
@@ -3183,7 +3260,7 @@ export default function App() {
           role: resolvedRole,
           name: data.full_name,
         });
-        setActiveTab("IDENTITY");
+        setActiveTab("DASHBOARD");
         setAuthReady(true);
 
         setGoogleCredential(null);
@@ -3380,7 +3457,7 @@ export default function App() {
           role: resolvedRole,
           name: data.full_name,
         });
-        setActiveTab("IDENTITY");
+        setActiveTab("DASHBOARD");
         setAuthReady(true);
         setGoogleCredential(null);
         setGoogleVerifiedEmail("");
@@ -6182,7 +6259,7 @@ export default function App() {
             Array.isArray(bootData.trainingStages) &&
             bootData.trainingStages.length > 0
               ? bootData.trainingStages
-              : INITIAL_TRAINING_STAGES;
+              : createPendingTrainingStages();
           const mergedStages = applyStageUpdates(existingStages, stageMap);
 
           if (rollNo === activeCoordRoll) {
@@ -6222,7 +6299,7 @@ export default function App() {
           const base =
             Array.isArray(next[rNo]) && next[rNo].length > 0
               ? next[rNo]
-              : INITIAL_TRAINING_STAGES;
+              : createPendingTrainingStages();
           next[rNo] = applyStageUpdates(base, sMap);
         }
         return next;
@@ -6756,6 +6833,17 @@ export default function App() {
           {user.role === "STUDENT" ? (
             <>
               <button
+                onClick={() => setActiveTab("DASHBOARD")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
+                  activeTab === "DASHBOARD"
+                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                Dashboard
+              </button>
+              <button
                 disabled={isQuizActive}
                 onClick={() => setActiveTab("IDENTITY")}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
@@ -7061,6 +7149,34 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8">
+        {activeTab === "DASHBOARD" && user.role === "STUDENT" && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-400">
+                Loading Student Dashboard...
+              </div>
+            }
+          >
+            <StudentDashboard
+              ctx={{
+                user,
+                activeStudentRoll,
+                fullName,
+                jobs,
+                applications,
+                interviews,
+                offers,
+                trainingStages,
+                activitySubmissions,
+                badges: getActiveStudentBadges(),
+                resumes,
+                isPlaced,
+                evaluateEligibilityForDrive,
+                setActiveTab,
+              }}
+            />
+          </Suspense>
+        )}
         {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
           <Suspense
             fallback={
@@ -7185,6 +7301,7 @@ export default function App() {
             <IdentityPortal
               ctx={{
                 activeBacklogs,
+                activeStudentRoll,
                 category,
                 cgpaInput,
                 currentCtc,

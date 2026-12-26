@@ -361,7 +361,11 @@ def _student_profile_is_complete(student: Optional[Student]) -> bool:
     return True
 
 
-def _registration_response(user: User, role: RoleName) -> "PendingRegistrationOut":
+def _registration_response(
+    user: User,
+    role: RoleName,
+    student_roll: Optional[str] = None,
+) -> "PendingRegistrationOut":
     recruiter_profile = (
         RecruiterProfileDetailsOut.model_validate(user.recruiter_profile)
         if role == RoleName.RECRUITER
@@ -378,6 +382,7 @@ def _registration_response(user: User, role: RoleName) -> "PendingRegistrationOu
         user_id=str(user.id),
         email=user.email,
         full_name=user.full_name,
+        student_roll=student_roll,
         role=role,
         organization_or_dept=user.organization_or_dept,
         approval_status=user.approval_status,
@@ -414,6 +419,7 @@ class PendingRegistrationOut(BaseModel):
     user_id: str
     email: str
     full_name: str
+    student_roll: Optional[str] = None
     role: RoleName
     organization_or_dept: Optional[str]
     approval_status: str
@@ -652,6 +658,13 @@ async def list_registrations(
         stmt = stmt.where(User.approval_status == status_filter.upper())
 
     users = (await db.execute(stmt)).scalars().all()
+    student_rows = (
+        await db.execute(
+            select(Student.user_id, Student.roll_number).where(Student.user_id.in_([u.id for u in users]))
+        )
+    ).all()
+
+    student_roll_by_user_id = {user_id: roll_number for user_id, roll_number in student_rows}
     results: list[PendingRegistrationOut] = []
 
     for u in users:
@@ -669,7 +682,13 @@ async def list_registrations(
             # Preserve existing Admin behaviour.
             primary_role = u.user_roles[0].role.name if u.user_roles else RoleName.STUDENT
 
-        results.append(_registration_response(u, primary_role))
+        results.append(
+            _registration_response(
+                u,
+                primary_role,
+                student_roll=student_roll_by_user_id.get(u.id),
+            )
+        )
 
     return results
 

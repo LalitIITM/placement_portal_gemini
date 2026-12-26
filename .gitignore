@@ -39,4 +39,7 @@ user_ids.txt
 /portal_state_snapshots_*.sql
 **/*_before_*.sql
 # PostgreSQL migration backups
-backups/postgres_migration/
+backups/postgres_migration/*.zip
+# Local archives and database backups - never commit
+*.zip
+/backups/

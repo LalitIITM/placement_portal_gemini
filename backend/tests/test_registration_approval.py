@@ -429,6 +429,7 @@ async def test_coordinator_sees_students_and_approved_examiners_only():
         assert admin_list.status_code == 200, admin_list.text
         admin_rows = {row["email"]: row for row in admin_list.json()}
         assert admin_rows[pending_email]["approval_status"] == "PENDING"
+        assert admin_rows[student_email]["student_roll"] == student_roll
 
         admin_decision = await client.post(
             f"/api/v1/admin/registrations/{pending_id}/decision",

@@ -82,6 +82,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
     studentTargetDomain,
     user,
     vaultAlert,
+    activeStudentRoll,
     workDomain,
     workLocation,
     yearsExp,
@@ -100,7 +101,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </h2>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-mono">
-              Roll: {user.email.split("@")[0].toUpperCase()}
+              Roll: {activeStudentRoll || "Loading..."}
             </span>
           </div>
 

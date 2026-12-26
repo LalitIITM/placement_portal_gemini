@@ -117,6 +117,7 @@ export interface RecruiterOnboardingDetails {
 export interface RegistrationRequestRecord {
   id: string;
   fullName: string;
+  student_roll?: string;
   email: string;
   role: Exclude<Role, "ADMIN">;
   orgOrDept: string;
@@ -130,6 +131,7 @@ export interface RegistrationRequestRecord {
 }
 
 export type ActiveTab =
+  | "DASHBOARD"
   | "IDENTITY"
   | "TRAINING"
   | "QUESTION_BANKS"

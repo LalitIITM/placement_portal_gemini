@@ -410,7 +410,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
         if (res.status === 409) {
           const syncRes = await apiFetch(
-            `/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(myEmail.split("@")[0].toUpperCase())}`,
+            `/api/v1/portal-state/bootstrap?scope_student_only=true`,
           );
 
           if (syncRes.ok) {
@@ -4063,9 +4063,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
             <div className="lg:col-span-6 space-y-3">
               {(() => {
-                const activeRoll = String(
-                  resolveActiveStudentRoll() || user.email.split("@")[0],
-                )
+                const activeRoll = String(resolveActiveStudentRoll())
                   .trim()
                   .toUpperCase();
                 const myEmailLower = user.email.trim().toLowerCase();
