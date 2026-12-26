@@ -323,7 +323,10 @@ async function walkAllDashboardTabs(page: Page) {
 
   for (let i = 0; i < maxTabsToVisit; i++) {
     const item = navButtons.nth(i);
-    const text = (await item.innerText().catch(() => "")).trim();
+    // Page-level tabs come and go as pages change, so the item may be gone.
+    const text = (
+      await item.innerText({ timeout: 2000 }).catch(() => "")
+    ).trim();
     if (!text || /logout|sign out|exit/i.test(text)) continue;
 
     if (await item.isVisible().catch(() => false)) {
@@ -473,6 +476,11 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
       await trainingTab.click();
       await page.waitForTimeout(600);
     }
+    const assessmentsTab = page.getByRole("tab", { name: /assessments/i });
+    if (await assessmentsTab.isVisible().catch(() => false)) {
+      await assessmentsTab.click();
+      await page.waitForTimeout(400);
+    }
     await expect(page.locator("body")).toContainText(
       /Active Bank:\s*(2[4-9]|[3-9]\d)\s*Qs/i,
     );
@@ -487,7 +495,7 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, coordRole);
 
     const coordTrainingTab = page.getByRole("button", {
-      name: /training\s*&\s*operations/i,
+      name: /question banks/i,
     });
     await expect(coordTrainingTab).toBeVisible();
     await coordTrainingTab.click();
@@ -534,22 +542,22 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await signInAsRole(page, adminRole);
 
     const govTab = page.getByRole("button", {
-      name: /training\s*&\s*operations/i,
+      name: /question banks/i,
     });
 
     await expect(govTab).toBeVisible();
     await govTab.click();
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     const createForm = page

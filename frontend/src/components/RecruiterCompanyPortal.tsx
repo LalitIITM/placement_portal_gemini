@@ -1,361 +1,346 @@
+import { useEffect, useState } from "react";
+import { Briefcase, Building2, CheckCircle2, Clock, FileCheck2, Users } from "lucide-react";
 import type {
+  JobApplicationRecord,
+  JobDriveItem,
+  OfferLetterRecord,
   RecruiterOnboardingDetails,
   RegistrationRequestRecord,
 } from "../types/portal";
 
+const EMPTY: RecruiterOnboardingDetails = {
+  mobileNumber: "",
+  companyName: "",
+  companyType: "PRODUCT",
+  companySize: "",
+  foundedYear: "",
+  companyWebsite: "",
+  companyLinkedinUrl: "",
+  cinOrGstNumber: "",
+  headquartersLocation: "",
+  hiringLocations: "",
+  workMode: "HYBRID",
+  companyOverview: "",
+  designation: "",
+  linkedinUrl: "",
+  hiringMode: "BOTH",
+  targetRoles: "",
+  expectedHeadcount: "",
+  compensationRange: "",
+  policyAccepted: false,
+};
+
+const COMPANY_TYPES: Array<[RecruiterOnboardingDetails["companyType"], string]> = [
+  ["PRODUCT", "Product company"],
+  ["MNC_ENTERPRISE", "Large enterprise"],
+  ["STARTUP", "Startup"],
+  ["CONSULTING_ANALYTICS", "Consulting or analytics"],
+  ["RESEARCH_PSU", "Research or public sector"],
+];
+
+function initials(name: string) {
+  const words = name.replace(/[^A-Za-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
-  const {
-    user,
-    registrations,
-    setRegistrations,
-    editingRecruiterProfile,
-    setEditingRecruiterProfile,
-    recruiterEditDraft,
-    setRecruiterEditDraft,
-    setActiveTab,
-    appendAudit,
-  } = ctx;
+  const { user, registrations, setRegistrations, appendAudit } = ctx;
+  const jobs: JobDriveItem[] = ctx.jobs || [];
+  const applications: JobApplicationRecord[] = ctx.applications || [];
+  const offers: OfferLetterRecord[] = ctx.offers || [];
 
-  const matchedRecReg = registrations.find(
+  const reg: RegistrationRequestRecord | undefined = registrations.find(
     (r: RegistrationRequestRecord) =>
-      r.email.toLowerCase() === user.email.toLowerCase() &&
-      r.role === "RECRUITER",
+      r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER",
   );
-  const companyInfo: RecruiterOnboardingDetails =
-    matchedRecReg?.recruiterProfileDetails || {
-      mobileNumber: "",
-      companyName: "",
-      companyType: "",
-      companySize: "",
-      foundedYear: "",
-      companyWebsite: "",
-      companyLinkedinUrl: "",
-      cinOrGstNumber: "",
-      headquartersLocation: "",
-      hiringLocations: "",
-      workMode: "",
-      companyOverview: "",
-      designation: "",
-      linkedinUrl: "",
-      hiringMode: "",
-      targetRoles: "",
-      expectedHeadcount: "",
-      compensationRange: "",
-      policyAccepted: false,
-    };
+  const saved: RecruiterOnboardingDetails = { ...EMPTY, ...(reg?.recruiterProfileDetails || {}) };
 
-  const activeDraft = recruiterEditDraft || companyInfo;
+  const [draft, setDraft] = useState<RecruiterOnboardingDetails>(saved);
+  const [notice, setNotice] = useState<string | null>(null);
+  const savedKey = JSON.stringify(saved);
+  useEffect(() => {
+    setDraft(JSON.parse(savedKey));
+  }, [savedKey]);
+
+  const dirty = JSON.stringify(draft) !== savedKey;
+  const set = <K extends keyof RecruiterOnboardingDetails>(key: K, value: RecruiterOnboardingDetails[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setNotice(null);
+  };
+
+  const companyKey = (draft.companyName || saved.companyName).trim().toLowerCase();
+  const myJobs = jobs.filter(
+    (j) =>
+      j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+      (companyKey && j.companyName.toLowerCase().includes(companyKey)),
+  );
+  const myJobIds = new Set(myJobs.map((j) => j.id));
+  const myApps = applications.filter((a) => myJobIds.has(a.jobId));
+  const myAppIds = new Set(myApps.map((a) => a.id));
+  const myOffers = offers.filter((o) => myAppIds.has(o.applicationId));
+  const openDrives = myJobs.filter((j) => {
+    if (!j.applicationDeadline) return true;
+    const d = new Date(j.applicationDeadline);
+    return Number.isNaN(d.getTime()) || d.getTime() >= Date.now() - 86400000;
+  }).length;
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegistrations((prev: RegistrationRequestRecord[]) =>
+      prev.map((r) =>
+        r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER"
+          ? {
+              ...r,
+              orgOrDept: `${draft.companyName} • HQ: ${draft.headquartersLocation} • Hiring: ${draft.hiringLocations} (${draft.workMode}) • ${draft.designation}`,
+              recruiterProfileDetails: { ...draft },
+            }
+          : r,
+      ),
+    );
+    appendAudit(
+      user.email,
+      "RECRUITER",
+      "RECRUITER_COMPANY_PROFILE_UPDATED",
+      `${draft.companyName} (${draft.hiringLocations})`,
+      "SUCCESS",
+    );
+    setNotice("Company profile saved.");
+  };
+
+  const approved = reg?.status === "APPROVED";
+  const profileFilled = Boolean(reg?.recruiterProfileDetails?.companyOverview);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
-                Verified Employer Dossier • IITM BS Placement Cell
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
-                {matchedRecReg?.status === "APPROVED"
-                  ? "Approved Employer"
-                  : "Active Recruiter"}
-              </span>
-            </div>
-            <h2 className="text-xl font-bold text-white mt-1">
-              {companyInfo.companyName}
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {companyInfo.designation} • {user.name} ({user.email}) •{" "}
-              {companyInfo.mobileNumber}
-            </p>
+    <form onSubmit={save} className="stack">
+      {approved ? (
+        !profileFilled && (
+          <div className="alert alert-info">
+            <Building2 />
+            <div>Add your company details so students can see them.</div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!editingRecruiterProfile) {
-                  setRecruiterEditDraft({ ...companyInfo });
-                  setEditingRecruiterProfile(true);
-                } else {
-                  setEditingRecruiterProfile(false);
-                }
-              }}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200"
-            >
-              {editingRecruiterProfile
-                ? "Cancel Editing"
-                : "Edit Company & Location Profile"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("RECRUITER_DRIVES")}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
-            >
-              Manage Job Drives &amp; Shortlists →
-            </button>
-          </div>
+        )
+      ) : (
+        <div className="alert alert-warning">
+          <Clock />
+          <div>The placement office is still reviewing your account.</div>
         </div>
+      )}
+      {notice && (
+        <div className="alert alert-success" role="status">
+          <CheckCircle2 />
+          <span>{notice}</span>
+        </div>
+      )}
 
-        {!editingRecruiterProfile ? (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
-                  Headquarters
-                </span>
-                <span className="font-semibold text-slate-100 mt-0.5 block">
-                  {companyInfo.headquartersLocation}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
-                  Hiring / Job Locations
-                </span>
-                <span className="font-semibold text-cyan-300 mt-0.5 block">
-                  {companyInfo.hiringLocations}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
-                  Work Mode &amp; Company Size
-                </span>
-                <span className="font-semibold text-slate-100 mt-0.5 block">
-                  {companyInfo.workMode} • {companyInfo.companySize}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
-                  Compensation &amp; Headcount
-                </span>
-                <span className="font-semibold text-emerald-300 mt-0.5 block">
-                  {companyInfo.compensationRange} (
-                  {companyInfo.expectedHeadcount})
-                </span>
-              </div>
+      <div className="grid-main">
+        <div className="stack">
+          <section className="card">
+            <div className="card-head">
+              <h2>Company details</h2>
             </div>
-
-            <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 text-xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                About {companyInfo.companyName}
+            <div className="card-body">
+              <div className="row mb-4 gap-4">
+                <span className="logo-tile w-16 h-16 text-[20px]">{initials(draft.companyName || user.name || "")}</span>
+                <div>
+                  <div className="strong">{draft.companyName || "Your company"}</div>
+                  <div className="hint">Students see this on every drive you post.</div>
+                </div>
               </div>
-              <p className="text-slate-200 leading-relaxed">
-                {companyInfo.companyOverview}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2 text-[11px]">
-                <span className="text-slate-400">
-                  Target Roles:{" "}
-                  <strong className="text-slate-200">
-                    {companyInfo.targetRoles}
-                  </strong>
-                </span>
-                {companyInfo.foundedYear && (
-                  <span className="text-slate-400">
-                    Founded:{" "}
-                    <strong className="text-slate-200">
-                      {companyInfo.foundedYear}
-                    </strong>
-                  </span>
-                )}
-                {companyInfo.cinOrGstNumber && (
-                  <span className="font-mono text-slate-400">
-                    CIN/GST:{" "}
-                    <strong className="text-slate-200">
-                      {companyInfo.cinOrGstNumber}
-                    </strong>
-                  </span>
-                )}
-                <a
-                  href={companyInfo.companyWebsite}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-indigo-400 hover:text-indigo-300 underline"
-                >
-                  Company Website ↗
-                </a>
-                {companyInfo.companyLinkedinUrl && (
-                  <a
-                    href={companyInfo.companyLinkedinUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sky-400 hover:text-sky-300 underline"
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="co-name">Company name</label>
+                  <input id="co-name" className="input" required value={draft.companyName} onChange={(e) => set("companyName", e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-type">Type of company</label>
+                  <select
+                    id="co-type"
+                    className="select"
+                    value={draft.companyType}
+                    onChange={(e) => set("companyType", e.target.value as RecruiterOnboardingDetails["companyType"])}
                   >
-                    Company LinkedIn ↗
-                  </a>
-                )}
+                    {COMPANY_TYPES.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="co-web">Website</label>
+                  <input id="co-web" className="input" type="url" value={draft.companyWebsite} onChange={(e) => set("companyWebsite", e.target.value)} placeholder="https://" />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-size">Company size</label>
+                  <input id="co-size" className="input" value={draft.companySize} onChange={(e) => set("companySize", e.target.value)} placeholder="201 to 1,000" />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-hq">Headquarters</label>
+                  <input id="co-hq" className="input" value={draft.headquartersLocation} onChange={(e) => set("headquartersLocation", e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-loc">Offices hiring</label>
+                  <input id="co-loc" className="input" value={draft.hiringLocations} onChange={(e) => set("hiringLocations", e.target.value)} placeholder="Chennai, Bengaluru" />
+                </div>
+                <div className="field full">
+                  <label htmlFor="co-about">About the company</label>
+                  <textarea id="co-about" className="input textarea" value={draft.companyOverview} onChange={(e) => set("companyOverview", e.target.value)} />
+                  <span className="hint">Two or three sentences. Shown at the top of each drive.</span>
+                </div>
               </div>
             </div>
-          </>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!recruiterEditDraft) return;
-              setRegistrations((prev: RegistrationRequestRecord[]) =>
-                prev.map((reg: RegistrationRequestRecord) =>
-                  reg.email.toLowerCase() === user.email.toLowerCase() &&
-                  reg.role === "RECRUITER"
-                    ? {
-                        ...reg,
-                        orgOrDept: `${recruiterEditDraft.companyName} • HQ: ${recruiterEditDraft.headquartersLocation} • Hiring: ${recruiterEditDraft.hiringLocations} (${recruiterEditDraft.workMode}) • ${recruiterEditDraft.designation}`,
-                        recruiterProfileDetails: { ...recruiterEditDraft },
-                      }
-                    : reg,
-                ),
-              );
-              appendAudit(
-                user.email,
-                "RECRUITER",
-                "RECRUITER_COMPANY_PROFILE_UPDATED",
-                `${recruiterEditDraft.companyName} (${recruiterEditDraft.hiringLocations})`,
-                "SUCCESS",
-              );
-              setEditingRecruiterProfile(false);
-            }}
-            className="space-y-3 text-xs"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Company Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={activeDraft.companyName}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      companyName: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Headquarters City
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={activeDraft.headquartersLocation}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      headquartersLocation: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Hiring / Job Locations
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={activeDraft.hiringLocations}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      hiringLocations: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                />
-              </div>
-            </div>
+          </section>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <section className="card">
+            <div className="card-head">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Work Mode
-                </label>
-                <select
-                  value={activeDraft.workMode}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      workMode: e.target
-                        .value as RecruiterOnboardingDetails["workMode"],
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                >
-                  <option value="HYBRID">Hybrid</option>
-                  <option value="ONSITE">On-Site</option>
-                  <option value="REMOTE">Remote</option>
-                  <option value="FLEXIBLE">Flexible</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Target Roles
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={activeDraft.targetRoles}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      targetRoles: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Compensation / Stipend Band
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={activeDraft.compensationRange}
-                  onChange={(e) =>
-                    setRecruiterEditDraft({
-                      ...activeDraft,
-                      compensationRange: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-                />
+                <h2>Hiring plan</h2>
+                <p>Helps the placement office schedule your drives and examiners.</p>
               </div>
             </div>
-
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                About the Company
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={activeDraft.companyOverview}
-                onChange={(e) =>
-                  setRecruiterEditDraft({
-                    ...activeDraft,
-                    companyOverview: e.target.value,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
-              />
+            <div className="card-body">
+              <div className="form-grid">
+                <div className="field">
+                  <span className="label">Hiring for</span>
+                  <div className="segmented self-start">
+                    {(
+                      [
+                        ["INTERNSHIP", "Internships"],
+                        ["FULL_TIME", "Full-time"],
+                        ["BOTH", "Both"],
+                      ] as const
+                    ).map(([v, l]) => (
+                      <button key={v} type="button" className={draft.hiringMode === v ? "on" : ""} onClick={() => set("hiringMode", v)}>
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="co-mode">Work mode</label>
+                  <select
+                    id="co-mode"
+                    className="select"
+                    value={draft.workMode}
+                    onChange={(e) => set("workMode", e.target.value as RecruiterOnboardingDetails["workMode"])}
+                  >
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="ONSITE">On-site</option>
+                    <option value="REMOTE">Remote</option>
+                    <option value="FLEXIBLE">Flexible</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="co-roles">Roles you hire for</label>
+                  <input id="co-roles" className="input" value={draft.targetRoles} onChange={(e) => set("targetRoles", e.target.value)} placeholder="Data analyst, backend developer" />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-heads">Expected hires this season</label>
+                  <input id="co-heads" className="input num" value={draft.expectedHeadcount} onChange={(e) => set("expectedHeadcount", e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="co-ctc">Typical pay</label>
+                  <input id="co-ctc" className="input" value={draft.compensationRange} onChange={(e) => set("compensationRange", e.target.value)} placeholder="₹8 to 12 LPA" />
+                </div>
+              </div>
             </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
-              >
-                Save Company Profile
+            <div className="card-foot justify-end">
+              <button type="button" className="btn btn-secondary" disabled={!dirty} onClick={() => setDraft(saved)}>
+                Discard changes
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={!dirty}>
+                Save changes
               </button>
             </div>
-          </form>
-        )}
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card">
+            <div className="card-head">
+              <h2>Primary contact</h2>
+            </div>
+            <div className="card-body">
+              <div className="row mb-4">
+                <span className="avatar">{initials(user.name || user.email)}</span>
+                <div className="min-w-0">
+                  <div className="strong">{user.name}</div>
+                  <input
+                    className="input h-8 mt-1"
+                    aria-label="Your role"
+                    value={draft.designation}
+                    onChange={(e) => set("designation", e.target.value)}
+                    placeholder="Your role, e.g. Talent acquisition lead"
+                  />
+                </div>
+              </div>
+              <dl className="kv" style={{ gridTemplateColumns: "60px 1fr" }}>
+                <dt>Email</dt>
+                <dd className="break-all">{user.email}</dd>
+                <dt>Phone</dt>
+                <dd>
+                  <input
+                    className="input h-8"
+                    aria-label="Phone"
+                    type="tel"
+                    value={draft.mobileNumber}
+                    onChange={(e) => set("mobileNumber", e.target.value)}
+                  />
+                </dd>
+              </dl>
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h2>This season</h2>
+            </div>
+            <ul className="list">
+              <li className="list-row">
+                <span className="icon-tile">
+                  <Briefcase />
+                </span>
+                <div className="grow">
+                  <div className="list-title">
+                    {myJobs.length} drive{myJobs.length === 1 ? "" : "s"}
+                  </div>
+                  <div className="list-sub">
+                    {openDrives} open, {myJobs.length - openDrives} closed
+                  </div>
+                </div>
+              </li>
+              <li className="list-row">
+                <span className="icon-tile">
+                  <Users />
+                </span>
+                <div className="grow">
+                  <div className="list-title">
+                    {myApps.length} applicant{myApps.length === 1 ? "" : "s"}
+                  </div>
+                  <div className="list-sub">
+                    {myApps.filter((a) => a.status === "SHORTLISTED").length} shortlisted
+                  </div>
+                </div>
+              </li>
+              <li className="list-row">
+                <span className="icon-tile">
+                  <FileCheck2 />
+                </span>
+                <div className="grow">
+                  <div className="list-title">
+                    {myOffers.length} offer{myOffers.length === 1 ? "" : "s"} sent
+                  </div>
+                  <div className="list-sub">
+                    {myOffers.filter((o) => o.status === "ACCEPTED").length} accepted
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </div>
       </div>
-    </div>
+    </form>
   );
 }

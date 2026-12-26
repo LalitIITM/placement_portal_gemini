@@ -1,21 +1,47 @@
-import {
-  AlertTriangle,
-  Award,
-  BadgeCheck,
-  BarChart3,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Video,
-} from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, CalendarCheck, CalendarPlus, CheckCircle2, FilePlus2, Info, X } from "lucide-react";
+import { INTERVIEW_STATUS, OFFER_STATUS } from "../utils/statusLabels";
 import type {
-  InterviewScheduleRecord,
   InterviewRoundOption,
+  InterviewScheduleRecord,
   JobApplicationRecord,
   JobDriveItem,
   OfferLetterRecord,
   RegistrationRequestRecord,
 } from "../types/portal";
+
+const ROUND: Record<InterviewRoundOption, string> = {
+  TECHNICAL_1: "Technical",
+  TECHNICAL_2: "Second technical",
+  MANAGERIAL: "Managerial",
+  HR_FINAL: "HR",
+};
+
+function fmtDay(v: string) {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime())
+    ? v
+    : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+function fmtTime(v: string) {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+function fmtDate(v: string) {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime())
+    ? v
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+function inDays(n: number, hour?: number) {
+  const d = new Date(Date.now() + n * 86400000);
+  if (hour !== undefined) {
+    d.setHours(hour, 0, 0, 0);
+    const off = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - off).toISOString().slice(0, 16);
+  }
+  return d.toISOString().slice(0, 10);
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
@@ -29,7 +55,6 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
     offers,
     placementAlert,
     setPlacementAlert,
-    handleRespondToOffer,
     handleUpdateInterviewStatus,
     handleIssueOfferLetter,
     ofrAppId,
@@ -55,442 +80,423 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
     setIvMeetingLink,
   } = ctx;
 
-          const matchedRecReg =
-            user.role === "RECRUITER"
-              ? registrations.find(
-                  (r: RegistrationRequestRecord) => r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER"
-                )
-              : undefined;
-          const myRecCompany = (
-            matchedRecReg?.recruiterProfileDetails?.companyName ||
-            matchedRecReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
-            newCompany ||
-            ""
-          ).trim();
-          const myRecCompanyLower = myRecCompany.toLowerCase();
-          const scopedJobsForPlacement =
-            user.role === "RECRUITER"
-              ? jobs.filter(
-                  (j: JobDriveItem) =>
-                    j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
-                    (myRecCompanyLower && j.companyName.toLowerCase().includes(myRecCompanyLower))
-                )
-              : jobs;
-          const scopedJobIdsForPlacement = new Set(scopedJobsForPlacement.map((j: JobDriveItem) => j.id));
-          const scopedAppsForPlacement =
-            user.role === "RECRUITER"
-              ? applications.filter((a: JobApplicationRecord) => scopedJobIdsForPlacement.has(a.jobId))
-              : applications;
-          const scopedOffersForPlacement =
-            user.role === "RECRUITER"
-              ? offers.filter((o: OfferLetterRecord) => myRecCompanyLower && o.companyName.toLowerCase().includes(myRecCompanyLower))
-              : offers;
-          const scopedInterviewsForPlacement =
-            user.role === "RECRUITER"
-              ? interviews.filter((iv: InterviewScheduleRecord) => myRecCompanyLower && iv.companyName.toLowerCase().includes(myRecCompanyLower))
-              : interviews;
-          const acceptedOffers = scopedOffersForPlacement.filter((o: OfferLetterRecord) => o.status === "ACCEPTED");
-          const ftOffers = scopedOffersForPlacement.filter((o: OfferLetterRecord) => o.roleType === "FULL_TIME");
-          const avgCtc = ftOffers.length
-            ? (ftOffers.reduce((acc: number, o: OfferLetterRecord) => acc + o.ctcLpa, 0) / ftOffers.length).toFixed(2)
-            : user.role === "RECRUITER"
-            ? "0.00"
-            : "16.50";
-          const maxCtc = ftOffers.length
-            ? Math.max(...ftOffers.map((o: OfferLetterRecord) => o.ctcLpa)).toFixed(2)
-            : user.role === "RECRUITER"
-            ? "0.00"
-            : "22.00";
+  const [tab, setTab] = useState<"IV" | "OF">("IV");
+  const [dialog, setDialog] = useState<null | "IV" | "OF">(null);
+  const isRecruiter = user.role === "RECRUITER";
 
-          return (
-            <div className="space-y-8">
-              {placementAlert && (
-                <div
-                  className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-                    placementAlert.type === "OK"
-                      ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
-                      : "bg-rose-950/60 border-rose-500/40 text-rose-200"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    {placementAlert.type === "OK" ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                    )}
-                    <span>{placementAlert.text}</span>
-                  </div>
-                  <button
-                    onClick={() => setPlacementAlert(null)}
-                    className="text-slate-400 hover:text-white text-[11px] underline"
-                  >
-                    Dismiss
-                  </button>
+  const reg: RegistrationRequestRecord | undefined = isRecruiter
+    ? registrations.find(
+        (r: RegistrationRequestRecord) =>
+          r.email.toLowerCase() === user.email.toLowerCase() && r.role === "RECRUITER",
+      )
+    : undefined;
+  const company = (
+    reg?.recruiterProfileDetails?.companyName ||
+    reg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
+    newCompany ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const myJobIds = new Set(
+    (isRecruiter
+      ? jobs.filter(
+          (j: JobDriveItem) =>
+            j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+            (company && j.companyName.toLowerCase().includes(company)),
+        )
+      : jobs
+    ).map((j: JobDriveItem) => j.id),
+  );
+  const apps: JobApplicationRecord[] = isRecruiter
+    ? applications.filter((a: JobApplicationRecord) => myJobIds.has(a.jobId))
+    : applications;
+  const appIds = new Set(apps.map((a) => a.id));
+  const ivs: InterviewScheduleRecord[] = isRecruiter
+    ? interviews.filter(
+        (iv: InterviewScheduleRecord) =>
+          appIds.has(iv.applicationId) || (company && iv.companyName.toLowerCase().includes(company)),
+      )
+    : interviews;
+  const ofs: OfferLetterRecord[] = isRecruiter
+    ? offers.filter(
+        (o: OfferLetterRecord) =>
+          appIds.has(o.applicationId) || (company && o.companyName.toLowerCase().includes(company)),
+      )
+    : offers;
+
+  const schedulable = apps.filter((a) => a.status === "APPLIED" || a.status === "SHORTLISTED" || a.status === "INTERVIEW_SCHEDULED");
+  const offerable = apps.filter(
+    (a) => a.status === "SHORTLISTED" || a.status === "INTERVIEW_SCHEDULED",
+  );
+
+  const weekAhead = Date.now() + 7 * 86400000;
+  const thisWeek = ivs.filter((iv) => {
+    const t = new Date(iv.scheduledAt).getTime();
+    return t >= Date.now() - 86400000 && t <= weekAhead;
+  }).length;
+  const awaitingStudents = ivs.filter((iv) => iv.status === "SCHEDULED").length;
+  const offersOut = ofs.filter((o) => o.status === "ISSUED");
+  const nextReply = offersOut.map((o) => o.expiresAt).sort()[0];
+
+  const openSchedule = () => {
+    setPlacementAlert(null);
+    setIvAppId(schedulable[0]?.id || "");
+    setIvDateTime(inDays(2, 11));
+    setIvMeetingLink("");
+    setIvPanelist("");
+    setDialog("IV");
+  };
+  const openOffer = () => {
+    setPlacementAlert(null);
+    setOfrAppId(offerable[0]?.id || "");
+    setOfrCtcLpa("");
+    setOfrJoiningDate(inDays(60));
+    setOfrExpiresAt(inDays(10));
+    setDialog("OF");
+  };
+
+  const appLabel = (a: JobApplicationRecord) => `${a.studentName} · ${a.jobTitle}`;
+
+  return (
+    <div className="stack">
+      {isRecruiter && (
+        <div className="row gap-sm justify-end -mt-2">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={openSchedule}
+            disabled={schedulable.length === 0}
+            title={schedulable.length === 0 ? "No candidates to interview yet" : undefined}
+          >
+            <CalendarPlus />
+            Schedule interview
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={openOffer}
+            disabled={offerable.length === 0}
+            title={offerable.length === 0 ? "Shortlist a candidate before sending an offer" : undefined}
+          >
+            <FilePlus2 />
+            Send offer
+          </button>
+        </div>
+      )}
+
+      {placementAlert && !dialog && (
+        <div className={`alert ${placementAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+          {placementAlert.type === "OK" ? <CheckCircle2 /> : <AlertTriangle />}
+          <span>{placementAlert.text.replace(/^BRULE-\d+:\s*/, "")}</span>
+        </div>
+      )}
+
+      <div className="grid-4">
+        <div className="card stat">
+          <div className="stat-label">Interviews this week</div>
+          <div className="stat-value">{thisWeek}</div>
+        </div>
+        <div className="card stat">
+          <div className="stat-label">Waiting on students</div>
+          <div className="stat-value">{awaitingStudents}</div>
+          {awaitingStudents > 0 && <div className="stat-meta">Slot not yet confirmed</div>}
+        </div>
+        <div className="card stat">
+          <div className="stat-label">Offers out</div>
+          <div className="stat-value">{offersOut.length}</div>
+          {nextReply && <div className="stat-meta">Next reply due {fmtDate(nextReply)}</div>}
+        </div>
+        <div className="card stat">
+          <div className="stat-label">Offers accepted</div>
+          <div className="stat-value">{ofs.filter((o) => o.status === "ACCEPTED").length}</div>
+        </div>
+      </div>
+
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "IV"} className={`tab${tab === "IV" ? " active" : ""}`} onClick={() => setTab("IV")}>
+          Interviews <span className="count">{ivs.length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "OF"} className={`tab${tab === "OF" ? " active" : ""}`} onClick={() => setTab("OF")}>
+          Offers <span className="count">{ofs.length}</span>
+        </button>
+      </div>
+
+      {tab === "IV" && (
+        <section className="card">
+          {ivs.length === 0 ? (
+            <div className="empty">
+              <CalendarCheck />
+              <h3>No interviews yet</h3>
+              <p className="text-[12.5px]">
+                {isRecruiter
+                  ? apps.length === 0
+                    ? "Once students apply to your drives you can schedule interviews here."
+                    : "Schedule an interview for a candidate from your drives."
+                  : "Interviews scheduled by recruiters show up here."}
+              </p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    {!isRecruiter && <th>Company</th>}
+                    <th>Drive</th>
+                    <th>Round</th>
+                    <th>When</th>
+                    <th>Panel</th>
+                    <th>Status</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {ivs.map((iv) => {
+                    const { label, cls } = INTERVIEW_STATUS[iv.status] ?? { label: iv.status, cls: "badge" };
+                    return (
+                      <tr key={iv.id}>
+                        <td>
+                          <div className="cell-main">{iv.studentName}</div>
+                          <div className="cell-sub mono">{iv.studentRoll}</div>
+                        </td>
+                        {!isRecruiter && <td>{iv.companyName}</td>}
+                        <td>{iv.jobTitle}</td>
+                        <td>
+                          {ROUND[iv.roundType] ?? iv.roundType}
+                          <div className="cell-sub">{iv.mode === "IN_PERSON" ? "In person" : "Online"}</div>
+                        </td>
+                        <td className="num">
+                          {fmtDay(iv.scheduledAt)}
+                          <div className="cell-sub">{fmtTime(iv.scheduledAt)}</div>
+                        </td>
+                        <td>{iv.panelistName || "Not set"}</td>
+                        <td>
+                          <span className={cls}>{label}</span>
+                        </td>
+                        <td>
+                          {isRecruiter && (
+                            <div className="table-actions">
+                              {iv.status === "SCHEDULED" && (
+                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleUpdateInterviewStatus(iv.id, "CONFIRMED")}>
+                                  Mark confirmed
+                                </button>
+                              )}
+                              {iv.status === "CONFIRMED" && (
+                                <>
+                                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleUpdateInterviewStatus(iv.id, "PASSED")}>
+                                    Passed
+                                  </button>
+                                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleUpdateInterviewStatus(iv.id, "FAILED")}>
+                                    Not selected
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "OF" && (
+        <>
+          <section className="card">
+            {ofs.length === 0 ? (
+              <div className="empty">
+                <FilePlus2 />
+                <h3>No offers yet</h3>
+                <p className="text-[12.5px]">
+                  {isRecruiter
+                    ? "Send an offer once a candidate is shortlisted or has passed an interview."
+                    : "Offers sent by recruiters show up here."}
+                </p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Candidate</th>
+                      {!isRecruiter && <th>Company</th>}
+                      <th>Role</th>
+                      <th>Pay</th>
+                      <th>Joining</th>
+                      <th>Reply by</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ofs.map((o) => {
+                      const { label, cls } = OFFER_STATUS[o.status] ?? { label: o.status, cls: "badge" };
+                      return (
+                        <tr key={o.id}>
+                          <td>
+                            <div className="cell-main">{o.studentName}</div>
+                            <div className="cell-sub mono">{o.studentRoll}</div>
+                          </td>
+                          {!isRecruiter && <td>{o.companyName}</td>}
+                          <td>
+                            {o.roleTitle}
+                            <div className="cell-sub">{o.roleType === "FULL_TIME" ? "Full-time" : "Internship"}</div>
+                          </td>
+                          <td className="num">₹{o.ctcLpa} LPA</td>
+                          <td className="num">{fmtDate(o.joiningDate)}</td>
+                          <td className="num">{fmtDate(o.expiresAt)}</td>
+                          <td>
+                            <span className={cls}>{label}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <p className="text-[13px] muted row gap-sm">
+            <Info className="w-3.5 h-3.5 shrink-0" />A student can accept only one full-time offer. Once they accept one, their other full-time offers are declined.
+          </p>
+        </>
+      )}
+
+      {dialog && (
+        <div
+          className="modal-backdrop open"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDialog(null);
+          }}
+        >
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="placement-dialog-title"
+            onSubmit={(e) => {
+              const ok = dialog === "IV" ? handleScheduleInterview(e) : handleIssueOfferLetter(e);
+              if (ok) {
+                setDialog(null);
+                setTab(dialog);
+              }
+            }}
+          >
+            <div className="modal-head">
+              <div>
+                <h2 id="placement-dialog-title">{dialog === "IV" ? "Schedule an interview" : "Send an offer"}</h2>
+                <p>
+                  {dialog === "IV"
+                    ? "The student is asked to confirm the slot."
+                    : "The student can accept or decline until the reply date."}
+                </p>
+              </div>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setDialog(null)}>
+                <X />
+              </button>
+            </div>
+            <div className="modal-body stack">
+              {placementAlert?.type === "ERR" && (
+                <div className="alert alert-danger" role="alert">
+                  <AlertTriangle />
+                  <span>{placementAlert.text.replace(/^BRULE-\d+:\s*/, "")}</span>
                 </div>
               )}
-
-              {/* Placement Cell Executive KPIs */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-bold text-white flex items-center gap-2">
-                      <BarChart3 className="w-5 h-5 text-indigo-400" />
-                      {user.role === "RECRUITER" ? `${myRecCompany || "Company"} Hiring Funnel & Offer Telemetry` : "IITM BS Placement Analytics & Cohort Telemetry"}
-                    </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Live conversion funnel across drives, interviews, issued offers, and BRULE-35 locked acceptances.
-                    </p>
+              {dialog === "IV" ? (
+                <div className="form-grid">
+                  <div className="field full">
+                    <label htmlFor="iv-app">Candidate</label>
+                    <select id="iv-app" className="select" value={ivAppId} onChange={(e) => setIvAppId(e.target.value)}>
+                      {schedulable.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {appLabel(a)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
-                    2026-27 Placement Season
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Active Drives</div>
-                    <div className="text-xl font-bold text-white mt-1">{scopedJobsForPlacement.length}</div>
+                  <div className="field">
+                    <label htmlFor="iv-round">Round</label>
+                    <select id="iv-round" className="select" value={ivRoundType} onChange={(e) => setIvRoundType(e.target.value as InterviewRoundOption)}>
+                      {(Object.keys(ROUND) as InterviewRoundOption[]).map((k) => (
+                        <option key={k} value={k}>
+                          {ROUND[k]}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Applications</div>
-                    <div className="text-xl font-bold text-sky-300 mt-1">{scopedAppsForPlacement.length}</div>
+                  <div className="field">
+                    <label htmlFor="iv-when">Date and time</label>
+                    <input id="iv-when" className="input" type="datetime-local" required value={ivDateTime} onChange={(e) => setIvDateTime(e.target.value)} />
                   </div>
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Interviews</div>
-                    <div className="text-xl font-bold text-amber-300 mt-1">{scopedInterviewsForPlacement.length}</div>
-                  </div>
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Offers Issued</div>
-                    <div className="text-xl font-bold text-purple-300 mt-1">{scopedOffersForPlacement.length}</div>
-                  </div>
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Offers Accepted</div>
-                    <div className="text-xl font-bold text-emerald-400 mt-1">{acceptedOffers.length}</div>
-                  </div>
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div className="text-[11px] text-slate-400">Avg / Max FT CTC</div>
-                    <div className="text-base font-bold text-emerald-300 mt-1">
-                      ₹{avgCtc} / ₹{maxCtc} LPA
+                  <div className="field">
+                    <span className="label">Where</span>
+                    <div className="segmented self-start">
+                      <button type="button" className={ivMode === "ONLINE_MEET" ? "on" : ""} onClick={() => setIvMode("ONLINE_MEET")}>
+                        Online
+                      </button>
+                      <button type="button" className={ivMode === "IN_PERSON" ? "on" : ""} onClick={() => setIvMode("IN_PERSON")}>
+                        In person
+                      </button>
                     </div>
                   </div>
-                </div>
-              </div>
-
-              {/* Offer Letters Desk (BRULE-35 Single Full-Time Offer Lock) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <BadgeCheck className="w-4 h-4 text-emerald-400" />
-                      Official Offer Letters ({scopedOffersForPlacement.length})
-                    </h3>
-                    <span className="text-[11px] text-slate-400">BRULE-35 Single FT Lock Active</span>
+                  <div className="field">
+                    <label htmlFor="iv-panel">Interviewer</label>
+                    <input id="iv-panel" className="input" value={ivPanelist} onChange={(e) => setIvPanelist(e.target.value)} placeholder="R. Krishnan" />
                   </div>
-
-                  <div className="space-y-3">
-                    {scopedOffersForPlacement.length === 0 ? (
-                      <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 text-xs text-slate-400">
-                        No formal offer letters issued yet{user.role === "RECRUITER" && myRecCompany ? ` for ${myRecCompany}` : ""}.
-                      </div>
-                    ) : (
-                      scopedOffersForPlacement.map((ofr: OfferLetterRecord) => (
-                      <div
-                        key={ofr.id}
-                        className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-mono text-indigo-300">{ofr.offerCode}</span>
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-slate-300">
-                              {ofr.roleType}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                ofr.status === "ACCEPTED"
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : ofr.status === "DECLINED"
-                                  ? "bg-rose-500/20 text-rose-300"
-                                  : "bg-amber-500/20 text-amber-300"
-                              }`}
-                            >
-                              {ofr.status}
-                            </span>
-                          </div>
-                          <div className="text-sm font-bold text-white">
-                            {ofr.companyName} — {ofr.roleTitle}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            Candidate: <span className="text-slate-200">{ofr.studentName}</span> ({ofr.studentRoll}) ·{" "}
-                            <span className="text-emerald-300 font-semibold">₹{ofr.ctcLpa.toFixed(2)} LPA</span> · Joins{" "}
-                            {ofr.joiningDate} (Expires {ofr.expiresAt})
-                          </div>
-                          {ofr.remarks && (
-                            <div className="text-[11px] text-slate-500 italic">{ofr.remarks}</div>
-                          )}
-                        </div>
-
-                        {user?.role === "STUDENT" && ofr.status === "ISSUED" && (
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              onClick={() => handleRespondToOffer(ofr.id, "ACCEPTED")}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
-                            >
-                              Accept Offer
-                            </button>
-                            <button
-                              onClick={() => handleRespondToOffer(ofr.id, "DECLINED")}
-                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 text-xs font-semibold transition"
-                            >
-                              Decline
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))
-                    )}
+                  <div className="field full">
+                    <label htmlFor="iv-link">{ivMode === "IN_PERSON" ? "Address" : "Meeting link"}</label>
+                    <input
+                      id="iv-link"
+                      className="input"
+                      value={ivMeetingLink}
+                      onChange={(e) => setIvMeetingLink(e.target.value)}
+                      placeholder={ivMode === "IN_PERSON" ? "Office address" : "https://meet.google.com/..."}
+                    />
                   </div>
                 </div>
-
-                {/* Recruiter / Admin Offer Issuance Form */}
-                <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Award className="w-4 h-4 text-amber-400" />
-                    Issue Formal Offer Letter
-                  </h3>
-                  <form onSubmit={handleIssueOfferLetter} className="space-y-3">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Target Application</label>
-                      <select
-                        value={ofrAppId}
-                        onChange={(e) => setOfrAppId(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      >
-                        {scopedAppsForPlacement.length === 0 ? (
-                          <option value="">No applicants for {myRecCompany || "your company"} drives yet</option>
-                        ) : (
-                          scopedAppsForPlacement.map((app: JobApplicationRecord) => (
-                            <option key={app.id} value={app.id}>
-                              {app.studentName} — {app.companyName} ({app.jobTitle})
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">Annualized CTC (LPA)</label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={ofrCtcLpa}
-                          onChange={(e) => setOfrCtcLpa(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">Joining Date</label>
-                        <input
-                          type="date"
-                          value={ofrJoiningDate}
-                          onChange={(e) => setOfrJoiningDate(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Offer Response Deadline</label>
-                      <input
-                        type="date"
-                        value={ofrExpiresAt}
-                        onChange={(e) => setOfrExpiresAt(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={user?.role === "STUDENT" || scopedAppsForPlacement.length === 0}
-                      className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold transition"
-                    >
-                      {user?.role === "STUDENT" ? "Switch to Recruiter / Admin to Issue Offers" : "Generate & Issue Offer Letter"}
-                    </button>
-                  </form>
-                </div>
-              </div>
-
-              {/* Interview Schedule & BRULE-31 Conflict-Free Slot Engine */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-sky-400" />
-                      Scheduled Interview Panels ({scopedInterviewsForPlacement.length})
-                    </h3>
-                    <span className="text-[11px] text-slate-400">BRULE-31 45-Min Conflict Guard</span>
+              ) : (
+                <div className="form-grid">
+                  <div className="field full">
+                    <label htmlFor="of-app">Candidate</label>
+                    <select id="of-app" className="select" value={ofrAppId} onChange={(e) => setOfrAppId(e.target.value)}>
+                      {offerable.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {appLabel(a)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-
-                  <div className="space-y-3">
-                    {scopedInterviewsForPlacement.length === 0 ? (
-                      <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 text-xs text-slate-400">
-                        No interview panels scheduled yet{user.role === "RECRUITER" && myRecCompany ? ` for ${myRecCompany}` : ""}.
-                      </div>
-                    ) : (
-                      scopedInterviewsForPlacement.map((iv: InterviewScheduleRecord) => (
-                      <div
-                        key={iv.id}
-                        className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-mono text-sky-300">{iv.id}</span>
-                            <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
-                              Round {iv.roundNumber} · {iv.roundType}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                iv.status === "PASSED" || iv.status === "CONFIRMED"
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : iv.status === "FAILED"
-                                  ? "bg-rose-500/20 text-rose-300"
-                                  : "bg-amber-500/20 text-amber-300"
-                              }`}
-                            >
-                              {iv.status}
-                            </span>
-                          </div>
-                          <div className="text-sm font-bold text-white">
-                            {iv.companyName} — {iv.jobTitle}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            Candidate: <span className="text-slate-200">{iv.studentName}</span> · Slot:{" "}
-                            <span className="text-sky-300 font-medium">{iv.scheduledAt.replace("T", " ")} IST</span> · Panelist:{" "}
-                            {iv.panelistName}
-                          </div>
-                          <div className="text-[11px] text-indigo-400 flex items-center gap-1.5">
-                            <Video className="w-3.5 h-3.5" />
-                            <span>{iv.meetingLink}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {user?.role === "STUDENT" && iv.status === "SCHEDULED" && (
-                            <button
-                              onClick={() => handleUpdateInterviewStatus(iv.id, "CONFIRMED")}
-                              className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition"
-                            >
-                              Confirm Slot
-                            </button>
-                          )}
-                          {user?.role !== "STUDENT" && (iv.status === "SCHEDULED" || iv.status === "CONFIRMED") && (
-                            <>
-                              <button
-                                onClick={() => handleUpdateInterviewStatus(iv.id, "PASSED")}
-                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
-                              >
-                                Pass Round
-                              </button>
-                              <button
-                                onClick={() => handleUpdateInterviewStatus(iv.id, "FAILED")}
-                                className="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold transition"
-                              >
-                                Fail
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                    )}
+                  <div className="field">
+                    <label htmlFor="of-ctc">Yearly pay (lakhs)</label>
+                    <input id="of-ctc" className="input num" inputMode="decimal" required value={ofrCtcLpa} onChange={(e) => setOfrCtcLpa(e.target.value)} placeholder="9.5" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="of-join">Joining date</label>
+                    <input id="of-join" className="input" type="date" required value={ofrJoiningDate} onChange={(e) => setOfrJoiningDate(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="of-exp">Reply by</label>
+                    <input id="of-exp" className="input" type="date" required value={ofrExpiresAt} onChange={(e) => setOfrExpiresAt(e.target.value)} />
                   </div>
                 </div>
-
-                {/* Recruiter / Admin Interview Slot Scheduler */}
-                <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-indigo-400" />
-                    Schedule Interview Slot
-                  </h3>
-                  <form onSubmit={handleScheduleInterview} className="space-y-3">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Candidate Application</label>
-                      <select
-                        value={ivAppId}
-                        onChange={(e) => setIvAppId(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      >
-                        {scopedAppsForPlacement.length === 0 ? (
-                          <option value="">No applicants for {myRecCompany || "your company"} drives yet</option>
-                        ) : (
-                          scopedAppsForPlacement.map((app: JobApplicationRecord) => (
-                            <option key={app.id} value={app.id}>
-                              {app.studentName} — {app.companyName} ({app.jobTitle})
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">Interview Round</label>
-                        <select
-                          value={ivRoundType}
-                          onChange={(e) => setIvRoundType(e.target.value as InterviewRoundOption)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                        >
-                          <option value="TECHNICAL_1">TECHNICAL_1</option>
-                          <option value="TECHNICAL_2">TECHNICAL_2</option>
-                          <option value="MANAGERIAL">MANAGERIAL</option>
-                          <option value="HR_FINAL">HR_FINAL</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-slate-400 mb-1">Mode</label>
-                        <select
-                          value={ivMode}
-                          onChange={(e) => setIvMode(e.target.value as "ONLINE_MEET" | "IN_PERSON")}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                        >
-                          <option value="ONLINE_MEET">ONLINE_MEET</option>
-                          <option value="IN_PERSON">IN_PERSON</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Date & Time (IST)</label>
-                      <input
-                        type="datetime-local"
-                        value={ivDateTime}
-                        onChange={(e) => setIvDateTime(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Panelist Name & Title</label>
-                      <input
-                        type="text"
-                        value={ivPanelist}
-                        onChange={(e) => setIvPanelist(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Meeting Link / Campus Room</label>
-                      <input
-                        type="text"
-                        value={ivMeetingLink}
-                        onChange={(e) => setIvMeetingLink(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={user?.role === "STUDENT" || scopedAppsForPlacement.length === 0}
-                      className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold transition"
-                    >
-                      {user?.role === "STUDENT" ? "Switch to Recruiter / Admin to Schedule" : "Schedule Interview Slot"}
-                    </button>
-                  </form>
-                </div>
-              </div>
+              )}
             </div>
-          );
+            <div className="modal-foot">
+              <button type="button" className="btn btn-secondary" onClick={() => setDialog(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary">
+                {dialog === "IV" ? "Schedule" : "Send offer"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }

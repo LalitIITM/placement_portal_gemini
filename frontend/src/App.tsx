@@ -4,7 +4,7 @@ import {
   normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
-import { evaluateDriveEligibility } from "./utils/eligibilityEngine";
+import { evaluateDriveEligibility, type EligibilityResult } from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
 import React, {
   lazy,
@@ -15,20 +15,31 @@ import React, {
   useState,
 } from "react";
 import {
-  ShieldCheck,
-  FileText,
-  AlertTriangle,
-  CheckCircle2,
-  LogOut,
-  Award,
   Bell,
-  BookOpen,
-  Database,
   Briefcase,
   Building2,
-  Calendar,
-  BarChart3,
+  CalendarCheck,
+  Check,
+  CloudOff,
+  KanbanSquare,
+  LayoutGrid,
+  Send,
+  ClipboardCheck,
+  GraduationCap,
+  LayoutDashboard,
+  Library,
+  LifeBuoy,
+  ListChecks,
+  ScrollText,
+  UserRound,
+  Users,
 } from "lucide-react";
+import AppShell, { type NavEntry, type SearchItem } from "./components/layout/AppShell";
+import StudentOverview from "./components/StudentOverview";
+import StudentJobs from "./components/StudentJobs";
+import StudentApplications from "./components/StudentApplications";
+import CandidateBoard from "./components/CandidateBoard";
+import QuestionBankExplorerCard from "./components/QuestionBankExplorerCard";
 import {
   fromBackendRole,
   toBackendRole,
@@ -115,7 +126,9 @@ const IdentityPortal = lazy(() => import("./components/IdentityPortal"));
 const AuthOnboardingPortal = lazy(
   () => import("./components/AuthOnboardingPortal"),
 );
+import ProfileDialog from "./components/ProfileDialog";
 import SharedModals from "./components/SharedModals";
+import { formatDate, formatDateTime, isJobClosed } from "./utils/statusLabels";
 import NotificationBell from "./components/NotificationBell";
 
 const isIitmStudentEmail = (email: string): boolean => {
@@ -137,7 +150,7 @@ function normalizeStudentTrack(value: unknown): StudentTrackOption {
 }
 
 export default function App() {
-  const [email, setEmail] = useState("22f3001234@ds.study.iitm.ac.in");
+  const [email, setEmail] = useState("");
   const [selectedRole, setSelectedRole] = useState<Role>("STUDENT");
   const [user, setUser] = useState<{
     email: string;
@@ -1124,7 +1137,7 @@ export default function App() {
   const isPersistedUuid = (val: string) =>
     val.includes("-") && val.length >= 32;
 
-  const handleAdminCreateUser = async (e: React.FormEvent) => {
+  const handleAdminCreateUser = async (e: React.FormEvent): Promise<boolean> => {
     e.preventDefault();
     if (
       !adminNewFullName.trim() ||
@@ -1135,9 +1148,9 @@ export default function App() {
     ) {
       setAdminCommandAlert({
         type: "ERR",
-        text: "Full Name, Email, and Department/Organization are required to create a stakeholder record.",
+        text: "Add a name, email and organisation.",
       });
-      return;
+      return false;
     }
     const cleanName = adminNewFullName.trim();
     const cleanEmail = adminNewEmail.trim().toLowerCase();
@@ -1167,9 +1180,9 @@ export default function App() {
             .catch(() => ({ detail: "Failed to persist stakeholder record." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL create failed.",
+            text: err.detail || "Could not create the account. Try again.",
           });
-          return;
+          return false;
         }
         const saved = await res.json();
         if (saved?.user_id) {
@@ -1205,8 +1218,9 @@ export default function App() {
     setAdminNewOrgOrDept("");
     setAdminCommandAlert({
       type: "OK",
-      text: `Created ${created.role} account ${created.fullName} (${finalId}).`,
+      text: `Account created for ${created.fullName}.`,
     });
+    return true;
   };
 
   const handleAdminStartEditUser = (reg: RegistrationRequestRecord) => {
@@ -1224,7 +1238,7 @@ export default function App() {
     if (!editRegDraft.fullName.trim() || !editRegDraft.email.trim()) {
       setAdminCommandAlert({
         type: "ERR",
-        text: "Name and Email cannot be empty.",
+        text: "Add a name and email.",
       });
       return;
     }
@@ -1257,7 +1271,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to update stakeholder record." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL update failed.",
+            text: err.detail || "Could not save the account. Try again.",
           });
           return;
         }
@@ -1378,7 +1392,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to update job drive." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL drive update failed.",
+            text: err.detail || "Could not save the drive. Try again.",
           });
           return;
         }
@@ -1410,7 +1424,7 @@ export default function App() {
       "SUCCESS",
     );
     setEditingJobId(null);
-    setAdminCommandAlert({ type: "OK", text: `Updated job drive ${jobId}.` });
+    setAdminCommandAlert({ type: "OK", text: "Drive updated." });
   };
 
   const handleAdminDeleteJob = async (job: JobDriveItem) => {
@@ -1429,7 +1443,7 @@ export default function App() {
             .catch(() => ({ detail: "Failed to delete job drive." }));
           setAdminCommandAlert({
             type: "ERR",
-            text: err.detail || "PostgreSQL drive delete failed.",
+            text: err.detail || "Could not remove the drive. Try again.",
           });
           return;
         }
@@ -1448,7 +1462,7 @@ export default function App() {
     );
     setAdminCommandAlert({
       type: "OK",
-      text: `Removed job drive ${job.jobCode} (${job.companyName}).`,
+      text: `Removed the ${job.companyName} drive.`,
     });
   };
 
@@ -1960,9 +1974,7 @@ export default function App() {
   } | null>(null);
 
   // Increment 2: Final Stage Examiner Interview Evaluation State
-  const [evalSkillsets, setEvalSkillsets] = useState(
-    "Python, SQL, FastAPI, Machine Learning",
-  );
+  const [evalSkillsets, setEvalSkillsets] = useState("");
   const [progRating, setProgRating] = useState<number>(4);
   const [dsRating, setDsRating] = useState<number>(4);
   const [commRating, setCommRating] = useState<number>(4);
@@ -2086,15 +2098,11 @@ export default function App() {
   const [newWorkMode, setNewWorkMode] = useState<
     "HYBRID" | "ONSITE" | "REMOTE"
   >("HYBRID");
-  const [newOpeningsCount, setNewOpeningsCount] = useState("4");
+  const [newOpeningsCount, setNewOpeningsCount] = useState("1");
   const [newApplicationDeadline, setNewApplicationDeadline] =
-    useState("2026-12-15");
-  const [newSelectionRounds, setNewSelectionRounds] = useState(
-    "Resume Shortlist → Online Coding/Aptitude Test → 2 Technical Rounds → HR",
-  );
-  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState(
-    "Python, SQL, Problem Solving",
-  );
+    useState("");
+  const [newSelectionRounds, setNewSelectionRounds] = useState("");
+  const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState("");
   const [newMaxBacklogs, setNewMaxBacklogs] = useState("0");
   const [newJdText, setNewJdText] = useState("");
   const [newJdPdfName, setNewJdPdfName] = useState("");
@@ -2103,17 +2111,17 @@ export default function App() {
     null,
   );
   const [opportunityTrackFilter, setOpportunityTrackFilter] = useState<
-    "ALL" | "INTERNSHIP" | "FULL_TIME"
+    "ALL" | "OPEN" | "CLOSED"
   >("ALL");
   const [opportunityDomainFilter, setOpportunityDomainFilter] = useState<
     "ALL" | QuizDomainOption
   >("ALL");
   const [opportunitySearchQuery, setOpportunitySearchQuery] = useState("");
-  const [_recruiterCandidateDossier, setRecruiterCandidateDossier] = useState<{
+  const [recruiterCandidateDossier, setRecruiterCandidateDossier] = useState<{
+    name: string;
     loading: boolean;
     error: string | null;
     data: any | null;
-    inlineDoc: { title: string; url: string } | null;
   } | null>(null);
 
   const handleOpenRecruiterCandidateDossier = async (
@@ -2121,35 +2129,26 @@ export default function App() {
     studentName: string,
   ) => {
     const cleanRoll = (studentRoll || "").trim().toUpperCase();
-    setRecruiterCandidateDossier({
-      loading: true,
-      error: null,
-      data: null,
-      inlineDoc: null,
-    });
+    const base = { name: studentName, loading: false, error: null, data: null };
+    setRecruiterCandidateDossier({ ...base, loading: true });
     try {
       const res = await apiFetch(
         `/api/v1/students/dossier/${encodeURIComponent(cleanRoll)}`,
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.detail || `HTTP ${res.status}`);
+        throw new Error(
+          res.status === 404
+            ? "This student has not filled in a profile yet."
+            : errBody.detail || "The profile could not be opened.",
+        );
       }
       const data = await res.json();
-      setRecruiterCandidateDossier({
-        loading: false,
-        error: null,
-        data,
-        inlineDoc: null,
-      });
+      setRecruiterCandidateDossier({ ...base, data });
     } catch (err: any) {
       setRecruiterCandidateDossier({
-        loading: false,
-        error:
-          err?.message ||
-          `Unable to load dossier for ${studentName} (${cleanRoll})`,
-        data: null,
-        inlineDoc: null,
+        ...base,
+        error: err?.message || `Could not open ${studentName}'s profile.`,
       });
     }
   };
@@ -2223,17 +2222,15 @@ export default function App() {
   } | null>(null);
 
   // Recruiter New Job Form
-  const [newJobCode, setNewJobCode] = useState("DRV-2026-SWIGGY");
-  const [newCompany, setNewCompany] = useState("Swiggy");
-  const [newJobTitle, setNewJobTitle] = useState(
-    "Data Science Intern — Logistics",
-  );
+  const [newJobCode, setNewJobCode] = useState("");
+  const [newCompany, setNewCompany] = useState("");
+  const [newJobTitle, setNewJobTitle] = useState("");
   const [newRoleType, setNewRoleType] =
     useState<JobRoleTypeOption>("INTERNSHIP");
   const [newJobDomain, setNewJobDomain] = useState<QuizDomainOption | "">("");
-  const [newLocation, setNewLocation] = useState("Bengaluru");
-  const [newCompensation, setNewCompensation] = useState("₹60,000 / month");
-  const [newMinCgpa, setNewMinCgpa] = useState("7.50");
+  const [newLocation, setNewLocation] = useState("");
+  const [newCompensation, setNewCompensation] = useState("");
+  const [newMinCgpa, setNewMinCgpa] = useState("7.0");
   const [newRequireReady, setNewRequireReady] = useState(false);
 
   // Immutable Audit Trail
@@ -2285,6 +2282,12 @@ export default function App() {
         }
         const data = await res.json();
         if (cancelled) return;
+        // Signed out (or switched account) while this was in flight: do not bring the session back.
+        const stored = window.localStorage.getItem(JWT_STORAGE_KEY);
+        if (stored !== authToken) {
+          setAuthToken(stored);
+          return;
+        }
         const mappedRole = fromBackendRole(data.active_role);
         if (data.access_token) {
           window.localStorage.setItem(JWT_STORAGE_KEY, data.access_token);
@@ -2349,8 +2352,8 @@ export default function App() {
               status:
                 (r.approval_status as RegistrationApprovalStatus) || "PENDING",
               submittedAt: r.created_at
-                ? new Date(String(r.created_at)).toLocaleString("en-IN")
-                : "PostgreSQL",
+                ? formatDate(r.created_at)
+                : "—",
               recruiterProfileDetails: r.recruiter_profile
                 ? (r.recruiter_profile as RecruiterOnboardingDetails)
                 : undefined,
@@ -2376,14 +2379,7 @@ export default function App() {
               setAuditLogs(
                 auditRows.map((a: Record<string, unknown>) => ({
                   id: String(a.id || `AUD-${Math.random()}`),
-                  timestamp: a.created_at
-                    ? new Date(String(a.created_at)).toLocaleTimeString(
-                        "en-IN",
-                        {
-                          hour12: false,
-                        },
-                      )
-                    : "PostgreSQL",
+                  timestamp: formatDateTime(a.created_at) || "—",
                   actor: String(a.actor_id || "system@iitm.ac.in"),
                   role: fromBackendRole(String(a.actor_role || "ADMIN")),
                   action: String(a.action || "AUDIT_EVENT"),
@@ -2947,7 +2943,7 @@ export default function App() {
         }
         setQuizBanner({
           type: "PASS",
-          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}%) — PASSED! Verified credential "${activeTrack.skillTag}" issued.`,
+          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}%): PASSED! Verified credential "${activeTrack.skillTag}" issued.`,
         });
       } else {
         const remaining = activeTrack.maxAttempts - nextAttemptNum;
@@ -3102,7 +3098,7 @@ export default function App() {
               : resolvedRole === "PLACEMENT_COORDINATOR" ||
                   resolvedRole === "EXAMINER"
                 ? "TRAINING"
-                : "IDENTITY",
+                : "OVERVIEW",
         );
         setUser({
           email: data.email,
@@ -3901,7 +3897,7 @@ export default function App() {
         }
         return {
           eligible: true,
-          message: `Eligible for Data Science Internship (${isBscOrBs ? `${draft.programLevel} — Both Diplomas Verified` : "Diploma in Data Science verified"}).`,
+          message: `Eligible for Data Science Internship (${isBscOrBs ? `${draft.programLevel}: Both Diplomas Verified` : "Diploma in Data Science verified"}).`,
         };
       }
       if (draft.targetDomain === "SOFTWARE_DEVELOPMENT") {
@@ -3914,7 +3910,7 @@ export default function App() {
         }
         return {
           eligible: true,
-          message: `Eligible for Software Development Internship (${isBscOrBs ? `${draft.programLevel} — Both Diplomas Verified` : "Diploma in Programming verified"}).`,
+          message: `Eligible for Software Development Internship (${isBscOrBs ? `${draft.programLevel}: Both Diplomas Verified` : "Diploma in Programming verified"}).`,
         };
       }
     }
@@ -3930,7 +3926,7 @@ export default function App() {
 
     return {
       eligible: true,
-      message: `Eligible for Full-Time Placement and Internship Applications (${draft.programLevel} — Both Diplomas automatically verified).`,
+      message: `Eligible for Full-Time Placement and Internship Applications (${draft.programLevel}: Both Diplomas automatically verified).`,
     };
   };
 
@@ -4538,26 +4534,24 @@ export default function App() {
   const [ofrJoiningDate, setOfrJoiningDate] = useState<string>("2027-06-15");
   const [ofrExpiresAt, setOfrExpiresAt] = useState<string>("2026-12-10");
 
-  const handleScheduleInterview = (e: React.FormEvent) => {
+  const handleScheduleInterview = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
-    const targetApp =
-      applications.find((a) => a.id === ivAppId) || applications[0];
-    const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
-    const studentName = targetApp ? targetApp.studentName : fullName;
-    const companyName = targetApp
-      ? targetApp.companyName
-      : "Google Research India";
-    const jobTitle = targetApp ? targetApp.jobTitle : "AI/ML Research Fellow";
-    const appId = targetApp ? targetApp.id : `APP-${Date.now()}`;
+    if (!user) return false;
+    const targetApp = applications.find((a) => a.id === ivAppId);
+    if (!targetApp) {
+      setPlacementAlert({ type: "ERR", text: "Pick a candidate first." });
+      return false;
+    }
+    const { studentRoll, studentName, companyName, jobTitle } = targetApp;
+    const appId = targetApp.id;
 
     const proposedMs = new Date(ivDateTime).getTime();
     if (Number.isNaN(proposedMs)) {
       setPlacementAlert({
         type: "ERR",
-        text: "Select a valid interview date and time.",
+        text: "Pick a date and time for the interview.",
       });
-      return;
+      return false;
     }
 
     // BRULE-31: 45-minute student conflict check
@@ -4569,7 +4563,7 @@ export default function App() {
           45 * 60 * 1000,
     );
     if (conflict) {
-      const msg = `BRULE-31 Conflict: ${studentName} already has an active interview (${conflict.companyName} at ${conflict.scheduledAt.replace("T", " ")}) within 45 minutes.`;
+      const msg = `BRULE-31: ${studentName} already has an interview with ${conflict.companyName} within 45 minutes of that time.`;
       setPlacementAlert({ type: "ERR", text: msg });
       appendAudit(
         user.email,
@@ -4578,7 +4572,7 @@ export default function App() {
         msg,
         "BLOCKED",
       );
-      return;
+      return false;
     }
 
     const existingForApp = interviews.filter(
@@ -4595,12 +4589,12 @@ export default function App() {
       roundType: ivRoundType,
       mode: ivMode,
       scheduledAt: ivDateTime,
-      meetingLink: ivMeetingLink.trim() || "https://meet.google.com/iitm-panel",
-      panelistName: ivPanelist.trim() || "Industry Panelist",
+      meetingLink: ivMeetingLink.trim(),
+      panelistName: ivPanelist.trim(),
       status: "SCHEDULED",
     };
     setInterviews((prev) => [created, ...prev]);
-    if (targetApp && targetApp.status === "APPLIED") {
+    if (targetApp.status === "APPLIED") {
       setApplications((prev) =>
         prev.map((a) =>
           a.id === targetApp.id ? { ...a, status: "SHORTLISTED" } : a,
@@ -4609,7 +4603,7 @@ export default function App() {
     }
     setPlacementAlert({
       type: "OK",
-      text: `Scheduled Round ${created.roundNumber} (${created.roundType}) for ${studentName} with ${companyName}.`,
+      text: `Interview round ${created.roundNumber} scheduled for ${studentName}.`,
     });
     appendAudit(
       user.email,
@@ -4618,6 +4612,7 @@ export default function App() {
       `${created.id} — ${companyName} (${created.roundType}) for ${studentRoll}`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleUpdateInterviewStatus = (
@@ -4630,7 +4625,12 @@ export default function App() {
     );
     setPlacementAlert({
       type: "OK",
-      text: `Interview ${ivId} updated to ${nextStatus}.`,
+      text:
+        nextStatus === "PASSED"
+          ? "Marked as passed."
+          : nextStatus === "FAILED"
+            ? "Marked as not selected."
+            : "Interview confirmed.",
     });
     appendAudit(
       user.email,
@@ -4641,29 +4641,26 @@ export default function App() {
     );
   };
 
-  const handleIssueOfferLetter = (e: React.FormEvent) => {
+  const handleIssueOfferLetter = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
-    const targetApp =
-      applications.find((a) => a.id === ofrAppId) || applications[0];
-    const studentRoll = targetApp ? targetApp.studentRoll : "22F3001234";
-    const studentName = targetApp ? targetApp.studentName : fullName;
-    const companyName = targetApp ? targetApp.companyName : "Fractal Analytics";
-    const roleTitle = targetApp
-      ? targetApp.jobTitle
-      : "Associate Data Scientist";
-    const roleType: JobRoleTypeOption = targetApp
-      ? targetApp.roleType
-      : "FULL_TIME";
-    const appId = targetApp ? targetApp.id : `APP-OFR-${Date.now()}`;
+    if (!user) return false;
+    const targetApp = applications.find((a) => a.id === ofrAppId);
+    if (!targetApp) {
+      setPlacementAlert({ type: "ERR", text: "Pick a candidate first." });
+      return false;
+    }
+    const { studentRoll, studentName, companyName } = targetApp;
+    const roleTitle = targetApp.jobTitle;
+    const roleType: JobRoleTypeOption = targetApp.roleType;
+    const appId = targetApp.id;
     const parsedCtc = parseFloat(ofrCtcLpa);
 
     if (Number.isNaN(parsedCtc) || parsedCtc <= 0) {
       setPlacementAlert({
         type: "ERR",
-        text: "Enter a valid positive CTC / Stipend annualized value in LPA.",
+        text: "Enter the yearly pay in lakhs, for example 9.5.",
       });
-      return;
+      return false;
     }
 
     const newOffer: OfferLetterRecord = {
@@ -4681,16 +4678,14 @@ export default function App() {
       status: "ISSUED",
     };
     setOffers((prev) => [newOffer, ...prev]);
-    if (targetApp) {
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === targetApp.id ? { ...a, status: "OFFERED" } : a,
-        ),
-      );
-    }
+    setApplications((prev) =>
+      prev.map((a) =>
+        a.id === targetApp.id ? { ...a, status: "OFFERED" } : a,
+      ),
+    );
     setPlacementAlert({
       type: "OK",
-      text: `Issued offer ${newOffer.offerCode} (${companyName} — ₹${parsedCtc.toFixed(2)} LPA) to ${studentName}.`,
+      text: `Offer sent to ${studentName}.`,
     });
     appendAudit(
       user.email,
@@ -4699,6 +4694,7 @@ export default function App() {
       `${newOffer.offerCode} (${companyName}, ₹${parsedCtc.toFixed(2)} LPA) -> ${studentRoll}`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleRespondToOffer = (
@@ -4718,7 +4714,7 @@ export default function App() {
           o.status === "ACCEPTED",
       );
       if (alreadyAcceptedFt) {
-        const msg = `BRULE-35 Lock: Already accepted full-time offer from ${alreadyAcceptedFt.companyName} (${alreadyAcceptedFt.offerCode}).`;
+        const msg = `BRULE-35: You already accepted a full-time offer from ${alreadyAcceptedFt.companyName}.`;
         setPlacementAlert({ type: "ERR", text: msg });
         appendAudit(
           user.email,
@@ -4765,8 +4761,8 @@ export default function App() {
       type: "OK",
       text:
         decision === "ACCEPTED"
-          ? `Offer ${target.offerCode} from ${target.companyName} ACCEPTED! Placement status updated.`
-          : `Offer ${target.offerCode} from ${target.companyName} declined.`,
+          ? `You accepted the offer from ${target.companyName}.`
+          : `You declined the offer from ${target.companyName}.`,
     });
     appendAudit(
       user.email,
@@ -4982,7 +4978,7 @@ export default function App() {
     if (skills.length === 0) {
       setEvalBanner({
         type: "ERR",
-        text: "Specify at least one observed skillset.",
+        text: "Add at least one skill you saw in the viva.",
       });
       return;
     }
@@ -4997,7 +4993,7 @@ export default function App() {
     if (!isPlacementReady && tasks.length === 0) {
       setEvalBanner({
         type: "ERR",
-        text: "BRULE-18: When student is marked Not Ready, please mention the list of tasks the student should do.",
+        text: "BRULE-18: List what the student should work on before marking them not ready.",
       });
       return;
     }
@@ -5009,7 +5005,7 @@ export default function App() {
     if (!activeSlot) {
       setEvalBanner({
         type: "ERR",
-        text: "Select an assigned one-on-one session before submitting the evaluation.",
+        text: "Pick a session first.",
       });
       return;
     }
@@ -5022,7 +5018,7 @@ export default function App() {
     ) {
       setEvalBanner({
         type: "ERR",
-        text: "This session is not approved and assigned to your examiner account.",
+        text: "This session isn't assigned to you.",
       });
       return;
     }
@@ -5037,7 +5033,7 @@ export default function App() {
     if (cleanRoll.length < 2) {
       setEvalBanner({
         type: "ERR",
-        text: "The assigned session has an invalid student roll number.",
+        text: "This session has no valid roll number. Ask the coordinator to check it.",
       });
       return;
     }
@@ -5052,7 +5048,7 @@ export default function App() {
 
     setEvalBanner({
       type: "OK",
-      text: "Submitting evaluation to the server...",
+      text: "Saving...",
     });
 
     try {
@@ -5886,6 +5882,7 @@ export default function App() {
       eligibleForOneOnOne,
       oneOnOneCleared,
       overallPlacementReady,
+      domainTrackQuizPassed,
     };
   };
 
@@ -6257,87 +6254,6 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  const handleAttemptTrainingStage = (stageId: string) => {
-    setActivityAlert(null);
-    setTrainingStages((prev) =>
-      prev.map((st) => {
-        if (st.id !== stageId) return st;
-        if (st.attemptsUsed >= st.maxAttempts) return st;
-        const nextAttempt = st.attemptsUsed + 1;
-        if (st.evaluationType === "MARKS") {
-          const improvedScore = Math.min(
-            st.maxMarks,
-            Math.max(st.minRequired + 1, st.obtainedMarks + 2),
-          );
-          return {
-            ...st,
-            attemptsUsed: nextAttempt,
-            obtainedMarks: improvedScore,
-            statusText:
-              improvedScore >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
-          };
-        }
-        return {
-          ...st,
-          attemptsUsed: nextAttempt,
-          statusText: "Hire",
-        };
-      }),
-    );
-  };
-
-  const handleSimulateOneOnOneSignoff = () => {
-    const progress = computeTrainingAndActivityProgress();
-    if (!progress.eligibleForOneOnOne) {
-      setActivityAlert(
-        `1-on-1 Session Blocked: Requires Level 1 (80%), Level 2 (60%), Level 3 Test + AI Mock Hire, and minimum ${progress.requiredTotalPoints} Activity Points (${progress.earnedPointsForTrack}/${progress.requiredTotalPoints} earned).`,
-      );
-      return;
-    }
-    setTrainingStages((prev) =>
-      prev.map((s) => (s.id === "L3-S3" ? { ...s, statusText: "Yes" } : s)),
-    );
-    const targetRoll =
-      normalizeStudentRoll(resolveActiveStudentRoll() || user?.email) ||
-      "22F3001234";
-    setEvaluations((prev) => {
-      const idx = prev.findIndex(
-        (e) => normalizeStudentRoll(e.studentRoll) === targetRoll,
-      );
-      if (idx >= 0) {
-        return prev.map((e, i) =>
-          i === idx ? { ...e, isPlacementReady: true } : e,
-        );
-      }
-      return [
-        {
-          id: `EVAL-${Date.now()}`,
-          studentRoll: targetRoll,
-          examinerEmail: user?.email || "examiner@iitm.ac.in",
-          skillsets: ["Core Domain", "Problem Solving"],
-          programmingRating: 4,
-          dataScienceRating: 4,
-          communicationRating: 4,
-          isPlacementReady: true,
-          performingExceptionallyGood: false,
-          remedialTasks: [],
-          notes: "Cleared 1-on-1 Examiner Readiness Viva.",
-          evaluatedAt: new Date().toLocaleTimeString("en-IN", {
-            hour12: false,
-          }),
-        },
-        ...prev,
-      ];
-    });
-    appendAudit(
-      "examiner@iitm.ac.in",
-      "EXAMINER",
-      "ONE_ON_ONE_READINESS_APPROVED",
-      `1-on-1 Session Readiness = Yes (${progress.earnedPointsForTrack} Activity Pts)`,
-      "SUCCESS",
-    );
-  };
-
   const getActiveStudentBadges = (): SkillBadgeItem[] => {
     const activeRoll = normalizeStudentRoll(
       resolveActiveStudentRoll() || user?.email,
@@ -6361,9 +6277,7 @@ export default function App() {
     );
   };
 
-  const evaluateEligibilityForDrive = (
-    job: JobDriveItem,
-  ): { eligible: boolean; reasons: string[] } =>
+  const evaluateEligibilityForDrive = (job: JobDriveItem): EligibilityResult =>
     evaluateDriveEligibility(job, {
       cgpa: parseFloat(cgpaInput) || 0,
       activeBacklogs,
@@ -6397,7 +6311,9 @@ export default function App() {
     if (!elig.eligible) {
       setJobAlert({
         type: "ERR",
-        text: `Application Blocked by Eligibility Engine: ${elig.reasons.join(" ")}`,
+        text: `You can't apply yet. ${elig.reasons
+          .map((r) => r.replace(/^BRULE-\d+:\s*/, ""))
+          .join(" ")}`,
       });
       appendAudit(
         user.email,
@@ -6414,7 +6330,7 @@ export default function App() {
     if (!chosenResume) {
       setJobAlert({
         type: "ERR",
-        text: "Upload at least one PDF resume in your vault before applying.",
+        text: "Add a resume under My profile before you apply.",
       });
       return;
     }
@@ -6458,7 +6374,7 @@ export default function App() {
     ) {
       setJobAlert({
         type: "ERR",
-        text: "Only PDF files (.pdf) are supported for JD upload.",
+        text: "Attach a PDF file.",
       });
       e.target.value = "";
       return;
@@ -6466,7 +6382,7 @@ export default function App() {
     if (file.size > 2.5 * 1024 * 1024) {
       setJobAlert({
         type: "ERR",
-        text: "JD PDF must be 2.5 MB or smaller. Compress the PDF or paste the plain-text JD.",
+        text: "The PDF has to be 2.5 MB or smaller. Compress it or paste the description instead.",
       });
       e.target.value = "";
       return;
@@ -6483,39 +6399,39 @@ export default function App() {
     e.target.value = "";
   };
 
-  const handleCreateNewDrive = (e: React.FormEvent) => {
+  const handleCreateNewDrive = (e: React.FormEvent): boolean => {
     e.preventDefault();
-    if (!user) return;
+    if (!user) return false;
     const code = newJobCode.trim().toUpperCase();
     if (!code || !newCompany.trim() || !newJobTitle.trim()) {
       setJobAlert({
         type: "ERR",
-        text: "Job Code, Company Name, and Title are required.",
+        text: "Add a drive code, company and role title.",
       });
-      return;
+      return false;
     }
     if (!newJobDomain) {
       setJobAlert({
         type: "ERR",
-        text: "Please select a Target Domain (Data Science or Software Development) before publishing.",
+        text: "Choose a domain for the drive.",
       });
-      return;
+      return false;
     }
     const minCg = parseFloat(newMinCgpa);
     if (isNaN(minCg) || minCg < 0 || minCg > 10) {
       setJobAlert({
         type: "ERR",
-        text: "Minimum CGPA must be between 0.00 and 10.00.",
+        text: "Minimum CGPA has to be between 0 and 10.",
       });
-      return;
+      return false;
     }
 
     if (!newJdText.trim() && !newJdPdfDataUrl) {
       setJobAlert({
         type: "ERR",
-        text: "Please either paste the Job Description (JD) text or upload a JD PDF before publishing.",
+        text: "Add a job description or attach a PDF.",
       });
-      return;
+      return false;
     }
 
     const parsedSkills = newRequiredSkillsInput
@@ -6560,13 +6476,17 @@ export default function App() {
 
     setJobs((prev) => [created, ...prev]);
     setNewJobDomain("");
-    setNewJobCode(`DRV-2026-${Math.floor(100 + Math.random() * 899)}`);
+    setNewJobCode("");
+    setNewJobTitle("");
+    setNewSelectionRounds("");
+    setNewRequiredSkillsInput("");
+    setNewApplicationDeadline("");
     setNewJdText("");
     setNewJdPdfName("");
     setNewJdPdfDataUrl("");
     setJobAlert({
       type: "OK",
-      text: `Published ${created.roleType === "INTERNSHIP" ? "Internship" : "Full-Time (FTE)"} Opportunity ${created.jobCode}: ${created.companyName} — ${created.title}. Live now on Student & Admin Opportunities tabs.`,
+      text: `${created.title} is live. Eligible students can apply now.`,
     });
     if (user.role === "RECRUITER") {
       setRecruiterWorkspaceView("MY_DRIVES");
@@ -6578,6 +6498,7 @@ export default function App() {
       `${created.jobCode} (${created.companyName} • Min CGPA ${created.minCgpa.toFixed(2)})`,
       "SUCCESS",
     );
+    return true;
   };
 
   const handleUpdateApplicationStatus = (
@@ -6621,8 +6542,8 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
-            Loading IITM Placement Portal...
+          <div className="min-h-screen bg-surface-2 text-muted flex items-center justify-center text-sm">
+            Loading IITM placement portal...
           </div>
         }
       >
@@ -6677,395 +6598,479 @@ export default function App() {
     (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
   ).length;
 
+  const handleSignOut = () => {
+    if (authToken) {
+      void apiFetch("/api/v1/auth/logout", {
+        method: "POST",
+      }).catch(() => undefined);
+    }
+    clearAccessToken();
+    setAuthToken(null);
+    setIsQuizActive(false);
+    setDbHydrated(false);
+    setResumes([]);
+    setMarksheet(null);
+    setRecruiterCandidateDossier(null);
+    setPassword("");
+    setUser(null);
+  };
+
+  const recruiterCompanyKey = (() => {
+    if (user.role !== "RECRUITER") return "";
+    const matchedReg = registrations.find(
+      (r) =>
+        r.email.toLowerCase() === user.email.toLowerCase() &&
+        r.role === "RECRUITER",
+    );
+    return (
+      matchedReg?.recruiterProfileDetails?.companyName ||
+      matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
+      newCompany ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+  })();
+  const recruiterJobCount = jobs.filter(
+    (j) =>
+      j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+      (recruiterCompanyKey &&
+        j.companyName.toLowerCase().includes(recruiterCompanyKey)),
+  ).length;
+  const openHelpdeskCount = helpdeskTickets.filter(
+    (t) => t.status !== "RESOLVED" &&
+      t.status !== "CLOSED" &&
+      (user.role === "ADMIN" ||
+        user.role === "PLACEMENT_COORDINATOR" ||
+        t.raisedByEmail.toLowerCase() === user.email.toLowerCase()),
+  ).length;
+  const pendingEvidenceCount = activitySubmissions.filter(
+    (s) => s.reviewStatus === "PENDING_COORDINATOR",
+  ).length;
+  const quizLockTitle = isQuizActive
+    ? "Finish or submit the quiz first"
+    : undefined;
+
+  const studentRollKey = normalizeStudentRoll(
+    resolveActiveStudentRoll() || user.email,
+  );
+  const myStudentApplications = applications.filter(
+    (a) =>
+      normalizeStudentRoll(a.studentRoll) === studentRollKey ||
+      a.studentRoll.toLowerCase() === user.name.toLowerCase(),
+  );
+  const myStudentInterviews = interviews.filter(
+    (iv) => normalizeStudentRoll(iv.studentRoll) === studentRollKey,
+  );
+  const myStudentOffers = offers.filter(
+    (o) => normalizeStudentRoll(o.studentRoll) === studentRollKey,
+  );
+  const studentMatchingJobs = jobs.filter(
+    (j) =>
+      j.domain === studentTargetDomain &&
+      j.roleType === studentApplyingTrack &&
+      !isJobClosed(j.applicationDeadline),
+  );
+  const recruiterScopedJobIds = new Set(
+    jobs
+      .filter(
+        (j) =>
+          j.postedByEmail?.toLowerCase() === user.email.toLowerCase() ||
+          (recruiterCompanyKey &&
+            j.companyName.toLowerCase().includes(recruiterCompanyKey)),
+      )
+      .map((j) => j.id),
+  );
+  const recruiterScopedApplications = applications.filter((a) =>
+    recruiterShowAllDrives ? true : recruiterScopedJobIds.has(a.jobId),
+  );
+
+  const shellSearchItems: SearchItem[] = (() => {
+    if (isQuizActive) return [];
+    const items: SearchItem[] = [];
+    const roleTypeLabel = (t: string) => (t === "FULL_TIME" ? "Full-time" : "Internship");
+    if (user.role !== "EXAMINER") {
+      const visibleJobs =
+        user.role === "RECRUITER"
+          ? jobs.filter((j) => recruiterScopedJobIds.has(j.id))
+          : jobs;
+      const jobTab: ActiveTab =
+        user.role === "RECRUITER" ? "RECRUITER_DRIVES" : "RECRUITMENT";
+      visibleJobs.forEach((j) =>
+        items.push({
+          id: `job-${j.id}`,
+          label: j.title,
+          sub: `${j.companyName} · ${roleTypeLabel(j.roleType)}`,
+          group: "Jobs",
+          onSelect: () => setActiveTab(jobTab),
+        }),
+      );
+    }
+    const visibleTickets =
+      user.role === "STUDENT" || user.role === "RECRUITER"
+        ? helpdeskTickets.filter(
+            (t) => t.raisedByEmail.toLowerCase() === user.email.toLowerCase(),
+          )
+        : helpdeskTickets;
+    visibleTickets.forEach((t) =>
+      items.push({
+        id: `ticket-${t.id}`,
+        label: t.subject,
+        sub: `${t.ticketNumber} · ${t.raisedByName}`,
+        group: "Tickets",
+        onSelect: () => setActiveTab("HELPDESK"),
+      }),
+    );
+    if (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") {
+      registrations.forEach((r) =>
+        items.push({
+          id: `person-${r.id}`,
+          label: r.fullName,
+          sub: `${r.email} · ${r.role.toLowerCase().replace(/_/g, " ")}`,
+          group: r.role === "STUDENT" ? "Students" : "People",
+          onSelect: () =>
+            setActiveTab(user.role === "ADMIN" ? "ACCOUNTS" : "TRAINING"),
+        }),
+      );
+    }
+    if (user.role === "RECRUITER") {
+      recruiterScopedApplications.forEach((a) =>
+        items.push({
+          id: `app-${a.id}`,
+          label: a.studentName || a.studentRoll,
+          sub: `${a.jobTitle} · ${a.status.toLowerCase().replace(/_/g, " ")}`,
+          group: "Candidates",
+          onSelect: () => setActiveTab("CANDIDATES"),
+        }),
+      );
+    }
+    return items;
+  })();
+  const shellSearchPlaceholder =
+    user.role === "STUDENT"
+      ? "Search jobs, pages, tickets"
+      : user.role === "RECRUITER"
+        ? "Search drives, candidates"
+        : user.role === "EXAMINER"
+          ? "Search pages, tickets"
+          : "Search jobs, students, tickets";
+
+  const navByRole: Record<Role, NavEntry[]> = {
+    STUDENT: [
+      { group: "Workspace" },
+      {
+        tab: "OVERVIEW",
+        label: "Overview",
+        icon: LayoutGrid,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      {
+        tab: "IDENTITY",
+        label: "My profile",
+        icon: UserRound,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      { tab: "TRAINING", label: "Training", icon: GraduationCap },
+      {
+        tab: "RECRUITMENT",
+        label: "Jobs",
+        icon: Briefcase,
+        count: studentMatchingJobs.length,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      {
+        tab: "APPLICATIONS",
+        label: "Applications",
+        icon: Send,
+        count: myStudentApplications.length,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+      { group: "Support" },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        disabled: isQuizActive,
+        title: quizLockTitle,
+      },
+    ],
+    RECRUITER: [
+      { group: "Hiring" },
+      { tab: "RECRUITER_COMPANY", label: "Company profile", icon: Building2 },
+      {
+        tab: "RECRUITER_DRIVES",
+        label: "Job drives",
+        icon: Briefcase,
+        count: recruiterJobCount,
+      },
+      {
+        tab: "CANDIDATES",
+        label: "Candidates",
+        icon: KanbanSquare,
+        count: recruiterScopedApplications.length,
+      },
+      { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+    EXAMINER: [
+      { group: "Evaluation" },
+      { tab: "TRAINING", label: "Viva sessions", icon: ClipboardCheck },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+    ],
+    PLACEMENT_COORDINATOR: [
+      { group: "Training" },
+      {
+        tab: "TRAINING",
+        label: "Training review",
+        icon: ListChecks,
+        count: pendingEvidenceCount,
+        todo: true,
+      },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
+      { group: "Communication" },
+      { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
+      { group: "Support" },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+    ],
+    ADMIN: [
+      { group: "Overview" },
+      { tab: "GOVERNANCE", label: "Dashboard", icon: LayoutDashboard },
+      {
+        tab: "ACCOUNTS",
+        label: "Accounts",
+        icon: Users,
+        count: registrations.filter((r) => r.status === "PENDING").length,
+        todo: true,
+      },
+      { group: "Placements" },
+      { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
+      { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
+      { group: "Training" },
+      {
+        tab: "TRAINING",
+        label: "Training review",
+        icon: ListChecks,
+        count: pendingEvidenceCount,
+        todo: true,
+      },
+      { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
+      { group: "Governance" },
+      { tab: "AUDIT", label: "Audit log", icon: ScrollText },
+      { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
+      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+    ],
+  };
+
+  const adminGovernanceCtx = {
+    helpdeskTickets,
+    questionBank,
+    handleCreateQuestionDirect,
+    handleUpdateQuestionInBank,
+    handleDeleteQuestionFromBank,
+    handleDownloadQuestionBankCsv,
+    registrations,
+    evaluations,
+    applications,
+    offers,
+    handleRegistrationDecision,
+    handleAdminDownloadRosterCsv,
+    handleDownloadFullTrainingReportCsv,
+    trainingStages,
+    trainingStagesByRoll,
+    activitySubmissions,
+    oneOnOneSlots,
+    badges,
+    setDriveDocPreview,
+    auditLogs,
+    jobs,
+    adminDirectoryRoleFilter,
+    setAdminDirectoryRoleFilter,
+    adminDirectorySearch,
+    setAdminDirectorySearch,
+    adminNewFullName,
+    setAdminNewFullName,
+    adminNewEmail,
+    setAdminNewEmail,
+    adminNewPassword,
+    setAdminNewPassword,
+    adminNewRole,
+    setAdminNewRole,
+    adminNewOrgOrDept,
+    setAdminNewOrgOrDept,
+    adminNewStatus,
+    setAdminNewStatus,
+    adminCommandAlert,
+    setAdminCommandAlert,
+    editingRegId,
+    setEditingRegId,
+    editRegDraft,
+    setEditRegDraft,
+    editingJobId,
+    setEditingJobId,
+    editJobDraft,
+    setEditJobDraft,
+    handleAdminCreateUser,
+    handleAdminStartEditUser,
+    handleAdminSaveEditUser,
+    handleAdminDeleteUser,
+    handleAdminStartEditJob,
+    handleAdminSaveEditJob,
+    handleAdminDeleteJob,
+    setActiveTab,
+  };
+
+  const isStaffRole =
+    user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR";
+  const pageHeads: Partial<Record<ActiveTab, { title: string; description: string }>> = {
+    IDENTITY: {
+      title: "My profile",
+      description:
+        "Your registration details, grade card, links and resumes. Recruiters see this profile when you apply.",
+    },
+    TRAINING:
+      user.role === "STUDENT"
+        ? {
+            title: "Training",
+            description:
+              "Work through the three readiness levels, earn activity points and book your viva.",
+          }
+        : user.role === "EXAMINER"
+          ? {
+              title: "Viva sessions",
+              description:
+                "Your allotted vivas. Read each student's record, then score the session.",
+            }
+          : {
+              title: "Training review",
+              description:
+                "Check activity evidence, update level marks, allot viva slots and read viva results.",
+            },
+    RECRUITMENT:
+      user.role === "STUDENT"
+        ? {
+            title: "Jobs",
+            description:
+              "Drives that match your domain and track. Each one shows whether you meet its CGPA, level and training requirements.",
+          }
+        : {
+            title: "Job drives",
+            description: "Every drive on the portal and the students who applied.",
+          },
+    RECRUITER_COMPANY: {
+      title: "Company profile",
+      description: "What students see about your company and how you hire.",
+    },
+    APPLICATIONS: {
+      title: "Applications",
+      description:
+        "Every application, interview and offer, with the next step for each.",
+    },
+    CANDIDATES: {
+      title: "Candidates",
+      description:
+        "Everyone who applied to your drives. Open a card to see the student's record.",
+    },
+    RECRUITER_DRIVES: {
+      title: "Job drives",
+      description:
+        "Each drive is one role. Students who don't meet its rules can't apply.",
+    },
+    PLACEMENT: {
+      title: "Interviews and offers",
+      description:
+        user.role === "RECRUITER"
+          ? "Schedule interviews and send offer letters to shortlisted candidates."
+          : "Interviews, offers and placement results across all drives.",
+    },
+    QUESTION_BANKS: {
+      title: "Question banks",
+      description:
+        user.role === "EXAMINER"
+          ? "The questions students see in the domain quizzes. You can browse them but not change them."
+          : "The questions used in the domain quizzes.",
+    },
+    NOTIFICATIONS: {
+      title: "Notifications",
+      description: "Send notices to students and staff, and see who has read them.",
+    },
+    GOVERNANCE: {
+      title: "Dashboard",
+      description:
+        "Placement numbers, directory exports and training progress across the programme.",
+    },
+    ACCOUNTS: {
+      title: "Accounts",
+      description:
+        "Approve recruiter and examiner registrations, create accounts and edit roles.",
+    },
+    AUDIT: {
+      title: "Audit log",
+      description:
+        "Every sign-in, approval, evaluation and eligibility decision. Entries cannot be edited or deleted.",
+    },
+    HELPDESK: {
+      title: "Helpdesk",
+      description: isStaffRole
+        ? "Answer questions from students, recruiters and examiners."
+        : "Ask the placement office a question and follow the replies.",
+    },
+  };
+  const pageHead = pageHeads[activeTab];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-600/20 border border-indigo-500/30 text-indigo-400">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-sm">
-                  IITM Career & Placement OS
-                </span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                  Inc 1 • Inc 2 • Inc 3 Live •{" "}
-                  {dbSyncStatus === "SYNCED"
-                    ? "PostgreSQL Synced"
-                    : dbSyncStatus === "SYNCING"
-                      ? "Syncing DB..."
-                      : "Local Mode"}
-                </span>
-                {isPlaced && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
-                    PLACED (BRULE-21)
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400">{user.email}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {user.role === "ADMIN" ? (
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-bold tracking-wide">
-                  ADMIN • FULL CRUD &amp; OVERSIGHT
-                </span>
-              </div>
-            ) : (
-              <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 border border-indigo-500/40 text-indigo-300">
-                {user.role} PORTAL
-              </span>
-            )}
-            <NotificationBell role={user.role} />
-            <button
-              onClick={() => {
-                if (authToken) {
-                  void apiFetch("/api/v1/auth/logout", {
-                    method: "POST",
-                  }).catch(() => undefined);
-                }
-                clearAccessToken();
-                setAuthToken(null);
-                setIsQuizActive(false);
-                setDbHydrated(false);
-                setResumes([]);
-                setMarksheet(null);
-                setRecruiterCandidateDossier({
-                  loading: false,
-                  error: null,
-                  data: null,
-                  inlineDoc: null,
-                });
-                setPassword("");
-                setUser(null);
-              }}
-              className="ml-2 p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Workspace Module Navigation */}
-        <div className="max-w-6xl mx-auto px-6 flex flex-wrap gap-2 border-t border-slate-800/70 pt-2 pb-2">
-          {user.role === "STUDENT" ? (
-            <>
-              <button
-                disabled={isQuizActive}
-                onClick={() => setActiveTab("IDENTITY")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "IDENTITY"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200 disabled:opacity-40"
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                My Profile, Scorecard & Resumes ({resumes.length}/3)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Training & Readiness Progress
-                {badges.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px]">
-                    {badges.length} Badges
-                  </span>
-                )}
-              </button>
-
-              <button
-                disabled={isQuizActive}
-                onClick={() => setActiveTab("RECRUITMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITMENT"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200 disabled:opacity-40"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                Opportunities (
-                {
-                  jobs.filter(
-                    (j) =>
-                      j.domain === studentTargetDomain &&
-                      (studentApplyingTrack === "FULL_TIME" ||
-                        j.roleType === "INTERNSHIP"),
-                  ).length
-                }{" "}
-                Open • {applications.length} Applied)
-              </button>
-            </>
-          ) : user.role === "PLACEMENT_COORDINATOR" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Activity Evidence Verification & 3-Level Progress (
-                {
-                  activitySubmissions.filter(
-                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
-                  ).length
-                }{" "}
-                Pending)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("QUESTION_BANKS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "QUESTION_BANKS"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                Training & Operations
-              </button>
-              <button
-                onClick={() => setActiveTab("NOTIFICATIONS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "NOTIFICATIONS"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Send Notifications
-              </button>
-            </>
-          ) : user.role === "EXAMINER" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Award className="w-3.5 h-3.5" />
-                1-on-1 Viva &amp; Student Readiness Evaluation
-              </button>
-            </>
-          ) : user.role === "RECRUITER" ? (
-            <>
-              <button
-                onClick={() => setActiveTab("RECRUITER_COMPANY")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITER_COMPANY"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                Company Profile &amp; Hiring Charter
-              </button>
-
-              <button
-                onClick={() => setActiveTab("RECRUITER_DRIVES")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITER_DRIVES"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                {(() => {
-                  if (user.role !== "RECRUITER") {
-                    return `Job Drives & Candidate Shortlisting (${jobs.length} Drives • ${applications.length} ${applications.length === 1 ? "Applicant" : "Applicants"})`;
-                  }
-                  const matchedReg = registrations.find(
-                    (r) =>
-                      r.email.toLowerCase() === user.email.toLowerCase() &&
-                      r.role === "RECRUITER",
-                  );
-                  const myCo = (
-                    matchedReg?.recruiterProfileDetails?.companyName ||
-                    matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
-                    newCompany ||
-                    ""
-                  )
-                    .trim()
-                    .toLowerCase();
-                  const myJobs = jobs.filter(
-                    (j) =>
-                      j.postedByEmail?.toLowerCase() ===
-                        user.email.toLowerCase() ||
-                      (myCo && j.companyName.toLowerCase().includes(myCo)),
-                  );
-                  const myJobIds = new Set(myJobs.map((j) => j.id));
-                  const myAppsCount = applications.filter((a) =>
-                    myJobIds.has(a.jobId),
-                  ).length;
-                  return `Job Drives & Candidate Shortlisting (${myJobs.length} ${myJobs.length === 1 ? "Drive" : "Drives"} • ${myAppsCount} ${myAppsCount === 1 ? "Applicant" : "Applicants"})`;
-                })()}
-              </button>
-
-              <button
-                onClick={() => setActiveTab("PLACEMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "PLACEMENT"
-                    ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                {(() => {
-                  if (user.role !== "RECRUITER") {
-                    return `Interviews & Offer Rollout (${interviews.length + offers.length})`;
-                  }
-                  const matchedReg = registrations.find(
-                    (r) =>
-                      r.email.toLowerCase() === user.email.toLowerCase() &&
-                      r.role === "RECRUITER",
-                  );
-                  const myCo = (
-                    matchedReg?.recruiterProfileDetails?.companyName ||
-                    matchedReg?.orgOrDept?.split("•")[0]?.split("(")[0] ||
-                    newCompany ||
-                    ""
-                  )
-                    .trim()
-                    .toLowerCase();
-                  const myIvCount = interviews.filter(
-                    (iv) => myCo && iv.companyName.toLowerCase().includes(myCo),
-                  ).length;
-                  const myOfferCount = offers.filter(
-                    (o) => myCo && o.companyName.toLowerCase().includes(myCo),
-                  ).length;
-                  return `Interviews & Offer Rollout (${myIvCount + myOfferCount})`;
-                })()}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => setActiveTab("GOVERNANCE")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "GOVERNANCE"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Executive Command, CRUD &amp; Exports ({
-                  registrations.length
-                }{" "}
-                Users)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("TRAINING")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "TRAINING"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Award className="w-3.5 h-3.5" />
-                Examiner Viva &amp; 3-Level Operations (
-                {
-                  activitySubmissions.filter(
-                    (s) => s.reviewStatus === "PENDING_COORDINATOR",
-                  ).length
-                }{" "}
-                Pending)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("QUESTION_BANKS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "QUESTION_BANKS"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                Training & Operations
-              </button>
-
-              <button
-                onClick={() => setActiveTab("RECRUITMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "RECRUITMENT"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                All Job Drives &amp; Shortlisting ({jobs.length} Drives •{" "}
-                {applications.length} Apps)
-              </button>
-
-              <button
-                onClick={() => setActiveTab("PLACEMENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "PLACEMENT"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                Interviews, Offers &amp; Analytics (
-                {interviews.length + offers.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("NOTIFICATIONS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-                  activeTab === "NOTIFICATIONS"
-                    ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Send Notifications
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => setActiveTab("HELPDESK")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition ${
-              activeTab === "HELPDESK"
-                ? "bg-indigo-600/25 text-indigo-200 border border-indigo-500/50"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
+    <AppShell
+      role={user.role}
+      userName={user.name || fullName}
+      userEmail={user.email}
+      nav={navByRole[user.role]}
+      activeTab={activeTab}
+      onNavigate={setActiveTab}
+      onSignOut={handleSignOut}
+      topbarExtras={<NotificationBell />}
+      searchItems={shellSearchItems}
+      searchPlaceholder={shellSearchPlaceholder}
+      status={
+        <>
+          <span
+            className={`sync${dbSyncStatus === "SYNCED" || dbSyncStatus === "SYNCING" ? "" : " fail"}`}
+            role="status"
           >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Helpdesk &amp; Support (
-            {
-              helpdeskTickets.filter(
-                (t) => t.status !== "RESOLVED" && t.status !== "CLOSED",
-              ).length
-            }{" "}
-            Open)
-          </button>
+            {dbSyncStatus === "SYNCED" ? <Check /> : dbSyncStatus === "SYNCING" ? null : <CloudOff />}
+            {dbSyncStatus === "SYNCED"
+              ? "Saved"
+              : dbSyncStatus === "SYNCING"
+                ? "Saving..."
+                : "Not saved"}
+          </span>
+          {isPlaced && (
+            <span className="badge badge-success" title="Placed students can't apply to more full-time drives">
+              Placed
+            </span>
+          )}
+        </>
+      }
+    >
+      {pageHead && (
+        <div className="page-head">
+          <div>
+            <h1>{pageHead.title}</h1>
+            <p>{pageHead.description}</p>
+          </div>
         </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      )}
         {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Company Profile...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
@@ -7080,21 +7085,92 @@ export default function App() {
                 setRecruiterEditDraft,
                 setActiveTab,
                 appendAudit,
+                jobs,
+                applications,
+                offers,
               }}
             />
           </Suspense>
         )}
 
-        {(activeTab === "RECRUITMENT" || activeTab === "RECRUITER_DRIVES") && (
+        {activeTab === "OVERVIEW" && user.role === "STUDENT" && (() => {
+          const prog = computeTrainingAndActivityProgress();
+          return (
+            <StudentOverview
+              name={user.name || fullName}
+              training={prog}
+              quizPassed={prog.domainTrackQuizPassed}
+              matchingJobs={studentMatchingJobs}
+              eligibleJobs={studentMatchingJobs.filter(
+                (j) => evaluateEligibilityForDrive(j).eligible,
+              )}
+              applications={myStudentApplications}
+              interviews={myStudentInterviews}
+              offers={myStudentOffers}
+              resumeCount={resumes.length}
+              hasGradeCard={Boolean(marksheet)}
+              onNavigate={setActiveTab}
+            />
+          );
+        })()}
+
+        {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
+          <div className="mb-6">
+            <CandidateBoard
+              applications={recruiterScopedApplications}
+              onMove={handleUpdateApplicationStatus}
+              onOpenCandidate={handleOpenRecruiterCandidateDossier}
+            />
+          </div>
+        )}
+
+        {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
+          <StudentApplications
+            applications={myStudentApplications}
+            interviews={myStudentInterviews}
+            offers={myStudentOffers}
+            onRespondToOffer={handleRespondToOffer}
+            alert={placementAlert}
+            onNavigate={setActiveTab}
+          />
+        )}
+
+        {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
+          <StudentJobs
+            jobs={studentMatchingJobs}
+            applications={myStudentApplications}
+            resumes={resumes}
+            selectedResumeId={selectedResumeIdForApply}
+            onSelectResume={setSelectedResumeIdForApply}
+            evaluate={evaluateEligibilityForDrive}
+            onApply={handleApplyToDrive}
+            alert={jobAlert}
+          />
+        )}
+
+        {(activeTab === "RECRUITER_DRIVES" ||
+          activeTab === "CANDIDATES" ||
+          (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Recruitment & Drives...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
             <RecruitmentPortal
               ctx={{
+                adminCommandAlert,
+                setAdminCommandAlert,
+                editingJobId,
+                setEditingJobId,
+                editJobDraft,
+                setEditJobDraft,
+                handleAdminStartEditJob,
+                handleAdminSaveEditJob,
+                handleAdminDeleteJob,
+                studentSection: "JOBS",
+                recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
                 activeBacklogs,
                 activeJdModalJob,
                 applications,
@@ -7135,7 +7211,13 @@ export default function App() {
                 opportunityTrackFilter,
                 programLevel,
                 recruiterShowAllDrives,
-                recruiterWorkspaceView,
+                recruiterWorkspaceView:
+                  activeTab === "CANDIDATES"
+                    ? "ATS_PIPELINE"
+                    : user.role === "RECRUITER" &&
+                        recruiterWorkspaceView === "ATS_PIPELINE"
+                      ? "MY_DRIVES"
+                      : recruiterWorkspaceView,
                 registrations,
                 resolveActiveStudentRoll,
                 resumes,
@@ -7177,8 +7259,8 @@ export default function App() {
         {activeTab === "IDENTITY" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Student Identity & Dossier...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
@@ -7252,11 +7334,25 @@ export default function App() {
           </Suspense>
         )}
 
-        {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
+        {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
+          <QuestionBankExplorerCard
+            questionBank={questionBank}
+            onUpdateQuestion={handleUpdateQuestionInBank}
+            onDeleteQuestion={handleDeleteQuestionFromBank}
+            onDownloadCsv={handleDownloadQuestionBankCsv}
+            title="Quiz question pools"
+            subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
+            showCreateButton={false}
+            readOnly
+          />
+        )}
+
+        {(activeTab === "TRAINING" ||
+          (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Training & Vetting Workspace...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
@@ -7299,7 +7395,6 @@ export default function App() {
                 handleDeleteQuestionFromBank,
                 handleDownloadQuestionBankCsv,
                 handleAddSingleSlot,
-                handleAttemptTrainingStage,
                 handleBatchTrainingCsvUpload,
                 handleCoordinatorReviewActivity,
                 handleCoordinatorUpdateStageScore,
@@ -7316,7 +7411,6 @@ export default function App() {
                 handleQuestionBankFileUpload,
                 handleQuestionBankSheetUrlImport,
                 handleSaveExaminerEvaluation,
-                handleSimulateOneOnOneSignoff,
                 handleSpreadsheetSlotFileUpload,
                 handleStartRandomQuiz,
                 handleSubmitQuiz,
@@ -7408,8 +7502,8 @@ export default function App() {
         {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Interviews & Offers...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
@@ -7453,81 +7547,35 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === "GOVERNANCE" && user.role === "ADMIN" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Executive Command Center...
-              </div>
-            }
-          >
-            <AdminGovernancePortal
-              ctx={{
-                questionBank,
-                handleCreateQuestionDirect,
-                handleUpdateQuestionInBank,
-                handleDeleteQuestionFromBank,
-                handleDownloadQuestionBankCsv,
-                registrations,
-                evaluations,
-                applications,
-                offers,
-                handleRegistrationDecision,
-                handleAdminDownloadRosterCsv,
-                handleDownloadFullTrainingReportCsv,
-                trainingStages,
-                trainingStagesByRoll,
-                activitySubmissions,
-                oneOnOneSlots,
-                badges,
-                setDriveDocPreview,
-                auditLogs,
-                jobs,
-                adminDirectoryRoleFilter,
-                setAdminDirectoryRoleFilter,
-                adminDirectorySearch,
-                setAdminDirectorySearch,
-                adminNewFullName,
-                setAdminNewFullName,
-                adminNewEmail,
-                setAdminNewEmail,
-                adminNewPassword,
-                setAdminNewPassword,
-                adminNewRole,
-                setAdminNewRole,
-                adminNewOrgOrDept,
-                setAdminNewOrgOrDept,
-                adminNewStatus,
-                setAdminNewStatus,
-                adminCommandAlert,
-                setAdminCommandAlert,
-                editingRegId,
-                setEditingRegId,
-                editRegDraft,
-                setEditRegDraft,
-                editingJobId,
-                setEditingJobId,
-                editJobDraft,
-                setEditJobDraft,
-                handleAdminCreateUser,
-                handleAdminStartEditUser,
-                handleAdminSaveEditUser,
-                handleAdminDeleteUser,
-                handleAdminStartEditJob,
-                handleAdminSaveEditJob,
-                handleAdminDeleteJob,
-                setActiveTab,
-              }}
-            />
-          </Suspense>
-        )}
+        {(activeTab === "GOVERNANCE" ||
+          activeTab === "ACCOUNTS" ||
+          activeTab === "AUDIT") &&
+          user.role === "ADMIN" && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">Loading...</div>
+              }
+            >
+              <AdminGovernancePortal
+                ctx={{
+                  ...adminGovernanceCtx,
+                  adminSection:
+                    activeTab === "ACCOUNTS"
+                      ? "ACCOUNTS"
+                      : activeTab === "AUDIT"
+                        ? "AUDIT"
+                        : "DASHBOARD",
+                }}
+              />
+            </Suspense>
+          )}
 
         {activeTab === "NOTIFICATIONS" &&
           (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
             <Suspense
               fallback={
-                <div className="p-8 text-center text-sm text-slate-400">
-                  Loading Notification Management...
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
                 </div>
               }
             >
@@ -7543,11 +7591,21 @@ export default function App() {
             setDriveDocPreview,
           }}
         />
+        {recruiterCandidateDossier && (
+          <ProfileDialog
+            name={recruiterCandidateDossier.name}
+            role="STUDENT"
+            loading={recruiterCandidateDossier.loading}
+            error={recruiterCandidateDossier.error}
+            student={recruiterCandidateDossier.data}
+            onClose={() => setRecruiterCandidateDossier(null)}
+          />
+        )}
         {activeTab === "HELPDESK" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
-                Loading Placement Support Helpdesk...
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
               </div>
             }
           >
@@ -7573,7 +7631,6 @@ export default function App() {
             />
           </Suspense>
         )}
-      </main>
-    </div>
+    </AppShell>
   );
 }

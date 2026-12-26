@@ -323,6 +323,7 @@ export const ACTIVITY_CATALOG: ActivityCatalogItem[] = [
   },
 ];
 
+// Blank template: used when a student has no saved marks, so it must never hold scores.
 export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
   // Level 1: Soft Skills Training (Overall Cutoff 80%, Stage Cutoff 70%, Max 2 Attempts/Stage)
   {
@@ -334,10 +335,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 20,
     minRequired: 14,
-    obtainedMarks: 17,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L1-S2",
@@ -348,10 +349,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 20,
     minRequired: 14,
-    obtainedMarks: 16,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L1-S3",
@@ -362,10 +363,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 20,
     minRequired: 14,
-    obtainedMarks: 16,
-    attemptsUsed: 2,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L1-S4",
@@ -376,10 +377,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 40,
     minRequired: 28,
-    obtainedMarks: 34,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L1-S5",
@@ -390,10 +391,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 20,
     minRequired: 14,
-    obtainedMarks: 17,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
 
   // Level 2: Focus Finder (Overall Cutoff 60%, Stage Cutoff 70%, Max 2 Attempts/Stage)
@@ -406,10 +407,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 20,
     minRequired: 14,
-    obtainedMarks: 15,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L2-S2",
@@ -420,10 +421,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 30,
     minRequired: 21,
-    obtainedMarks: 23,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L2-S3",
@@ -434,10 +435,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 30,
     minRequired: 21,
-    obtainedMarks: 22,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
 
   // Level 3: Hire Tracking (Overall Cutoff 60%, Stage Cutoff 60%, Max 2 Attempts/Stage)
@@ -450,10 +451,10 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     evaluationType: "MARKS",
     maxMarks: 25,
     minRequired: 15,
-    obtainedMarks: 18,
-    attemptsUsed: 1,
+    obtainedMarks: 0,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "PASSED",
+    statusText: "PENDING",
   },
   {
     id: "L3-S2",
@@ -465,9 +466,9 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     maxMarks: 0,
     minRequired: 0,
     obtainedMarks: 0,
-    attemptsUsed: 1,
+    attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "Hire",
+    statusText: "PENDING",
   },
   {
     id: "L3-S3",
@@ -481,7 +482,7 @@ export const INITIAL_TRAINING_STAGES: TrainingStageScore[] = [
     obtainedMarks: 0,
     attemptsUsed: 0,
     maxAttempts: 2,
-    statusText: "No",
+    statusText: "PENDING",
   },
 ];
 
@@ -1486,7 +1487,7 @@ export const INITIAL_TRACKS: TrainingTrack[] = [
         title: "SQL Analytics & Window Functions",
         durationMinutes: 25,
         summary: "Cohort queries, DENSE_RANK, and aggregation hygiene.",
-        completed: true,
+        completed: false,
       },
       {
         id: "m-2",
