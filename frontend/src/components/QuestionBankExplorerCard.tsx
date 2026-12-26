@@ -160,7 +160,7 @@ export default function QuestionBankExplorerCard({
           onSubmit={handleCreateSubmit}
           className="p-4 rounded-xl bg-white border border-maroon-100 space-y-3 text-xs"
         >
-          <div className="font-semibold text-maroon-700">Add New Question to Bank</div>
+          <div className="font-semibold text-maroon-700">Add new question to bank</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <select
               value={newDomain}
@@ -176,7 +176,7 @@ export default function QuestionBankExplorerCard({
               className="bg-surface-2 border border-line-strong rounded-lg px-2.5 py-2 text-ink"
             >
               <option value="INTERNSHIP">Internship</option>
-              <option value="SOFTWARE_DEVELOPMENT">Full-Time Placement</option>
+              <option value="SOFTWARE_DEVELOPMENT">Full-Time placement</option>
             </select>
             <select
               value={newCorrectIdx}
@@ -226,7 +226,7 @@ export default function QuestionBankExplorerCard({
               type="submit"
               className="px-4 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
             >
-              Save Question
+              Save question
             </button>
           </div>
         </form>
@@ -308,7 +308,7 @@ export default function QuestionBankExplorerCard({
                           className="bg-surface-2 border border-line-strong rounded px-2 py-1 text-ink"
                         >
                           <option value="INTERNSHIP">Internship</option>
-                          <option value="SOFTWARE_DEVELOPMENT">Full-Time Placement</option>
+                          <option value="SOFTWARE_DEVELOPMENT">Full-Time placement</option>
                         </select>
                         <select
                           value={editDraft.correctIndex}

@@ -89,14 +89,14 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left Column: Complete Student Registration Dossier */}
+      {/* Left Column: Complete Registration details */}
       <div className="lg:col-span-7 space-y-6">
         <div className="bg-white border border-line rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-maroon-700" />
               <h2 className="font-semibold text-ink">
-                Student Registration Dossier
+                Registration details
               </h2>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 text-maroon-700 border border-maroon-100 font-mono">
@@ -175,7 +175,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           <form onSubmit={handleSaveRegistration} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-muted mb-1">Full Name</label>
+                <label className="block text-muted mb-1">Full name</label>
                 <input
                   type="text"
                   value={fullName}
@@ -199,7 +199,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-muted mb-1">
-                  Personal Email ID
+                  Personal email ID
                 </label>
                 <input
                   type="email"
@@ -211,7 +211,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-muted mb-1">
-                  Mobile Number
+                  Mobile number
                 </label>
                 <input
                   type="tel"
@@ -240,7 +240,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-muted mb-1">
-                  Program Level
+                  Program level
                 </label>
                 <select
                   value={programLevel}
@@ -257,7 +257,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-muted mb-1">
-                  Active Backlogs
+                  Active backlogs
                 </label>
                 <input
                   type="number"
@@ -315,7 +315,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 </select>
               </div>
               <div>
-                <label className="block text-muted mb-1">Degree Type</label>
+                <label className="block text-muted mb-1">Degree type</label>
                 <select
                   value={degreeType}
                   onChange={(e) =>
@@ -324,7 +324,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="STANDALONE">Standalone</option>
-                  <option value="DUAL_DEGREE">Dual Degree</option>
+                  <option value="DUAL_DEGREE">Dual degree</option>
                 </select>
               </div>
             </div>
@@ -365,7 +365,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line">
                   <div>
                     <label className="block text-muted mb-1">
-                      Years of Experience
+                      Years of experience
                     </label>
                     <input
                       type="number"
@@ -396,7 +396,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div>
                     <label className="block text-muted mb-1">
-                      Present Company
+                      Present company
                     </label>
                     <input
                       type="text"
@@ -408,7 +408,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div>
                     <label className="block text-muted mb-1">
-                      Work Location
+                      Work location
                     </label>
                     <input
                       type="text"
@@ -441,14 +441,14 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               type="submit"
               className="w-full py-2.5 px-4 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
             >
-              Save Student Registration Dossier
+              Save registration details
             </button>
           </form>
         </div>
 
         <div className="bg-white border border-line rounded-2xl p-6">
           <h2 className="font-semibold text-ink mb-3">
-            LinkedIn, GitHub & Kaggle Handles
+            Profile links
           </h2>
           {handlesSavedBanner && (
             <div className="mb-3 p-3 rounded-lg bg-success-bg border border-[#bfe0cd] text-success text-xs flex items-center gap-2">
@@ -460,7 +460,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-muted mb-1">
-                  LinkedIn User ID
+                  LinkedIn user ID
                 </label>
                 <input
                   type="text"
@@ -474,7 +474,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-muted mb-1">
-                  GitHub Username
+                  GitHub username
                 </label>
                 <input
                   type="text"
@@ -488,7 +488,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-muted mb-1">
-                  Kaggle Username
+                  Kaggle username
                 </label>
                 <input
                   type="text"
@@ -505,7 +505,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               type="submit"
               className="w-full py-2 px-4 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold transition"
             >
-              Save Developer & LinkedIn Handles
+              Save developer & LinkedIn handles
             </button>
           </form>
         </div>
@@ -518,7 +518,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             <div className="flex items-center gap-2">
               <GraduationCap className="w-5 h-5 text-success" />
               <h2 className="font-semibold text-ink">
-                IITM BS Official Scorecard (Google Drive)
+                Grade card
               </h2>
             </div>
             <span
@@ -559,7 +559,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     }
                     className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold"
                   >
-                    Inline Preview
+                    Inline preview
                   </button>
                 )}
               </div>
@@ -591,7 +591,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 className="w-full py-2 px-3.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
               >
                 <Upload className="w-3.5 h-3.5" />
-                Save BS Scorecard Drive Link
+                Save BS scorecard Drive link
               </button>
             </form>
           )}
@@ -602,7 +602,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             <div className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-maroon-700" />
               <h2 className="font-semibold text-ink">
-                3-Resume Vault — Google Drive (BRULE-55)
+                Resumes (up to 3)
               </h2>
             </div>
             <span
@@ -650,7 +650,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                       }
                       className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-xs font-semibold"
                     >
-                      Inline Preview
+                      Inline preview
                     </button>
                   )}
                   {user.role === "STUDENT" && (
@@ -708,7 +708,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   className="px-3.5 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 >
                   <Plus className="w-4 h-4" />
-                  Add Drive Resume
+                  Add Drive resume
                 </button>
               </div>
             </form>

@@ -22,9 +22,14 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 function initialsOf(name: string, email: string) {
-  const source = name.trim() || email.split("@")[0];
-  const parts = source.split(/[\s._-]+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : source.slice(0, 2);
+  const cleaned = name.replace(/\([^)]*\)/g, " ").replace(/[^A-Za-z\s]/g, " ");
+  const parts = cleaned
+    .split(/\s+/)
+    .filter((p) => p && !/^(dr|prof|mr|mrs|ms)$/i.test(p));
+  if (parts.length === 0) {
+    return email.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "U";
+  }
+  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2);
   return letters.toUpperCase();
 }
 

@@ -135,20 +135,20 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                   <div>
                     <h2 className="text-base font-bold text-ink flex items-center gap-2">
                       <BarChart3 className="w-5 h-5 text-maroon-700" />
-                      {user.role === "RECRUITER" ? `${myRecCompany || "Company"} Hiring Funnel & Offer Telemetry` : "IITM BS Placement Analytics & Cohort Telemetry"}
+                      {user.role === "RECRUITER" ? `${myRecCompany || "Company"}: interviews and offers` : "Interviews, offers and placement results"}
                     </h2>
                     <p className="text-xs text-muted mt-0.5">
-                      Live conversion funnel across drives, interviews, issued offers, and BRULE-35 locked acceptances.
+                      How candidates move from application to interview, offer and acceptance.
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold">
-                    2026-27 Placement Season
+                    2026-27 Placement season
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <div className="bg-surface-2 border border-line rounded-xl p-3.5">
-                    <div className="text-[11px] text-muted">Active Drives</div>
+                    <div className="text-[11px] text-muted">Active drives</div>
                     <div className="text-xl font-bold text-ink mt-1">{scopedJobsForPlacement.length}</div>
                   </div>
                   <div className="bg-surface-2 border border-line rounded-xl p-3.5">
@@ -160,15 +160,15 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                     <div className="text-xl font-bold text-warning mt-1">{scopedInterviewsForPlacement.length}</div>
                   </div>
                   <div className="bg-surface-2 border border-line rounded-xl p-3.5">
-                    <div className="text-[11px] text-muted">Offers Issued</div>
+                    <div className="text-[11px] text-muted">Offers issued</div>
                     <div className="text-xl font-bold text-maroon-700 mt-1">{scopedOffersForPlacement.length}</div>
                   </div>
                   <div className="bg-surface-2 border border-line rounded-xl p-3.5">
-                    <div className="text-[11px] text-muted">Offers Accepted</div>
+                    <div className="text-[11px] text-muted">Offers accepted</div>
                     <div className="text-xl font-bold text-success mt-1">{acceptedOffers.length}</div>
                   </div>
                   <div className="bg-surface-2 border border-line rounded-xl p-3.5">
-                    <div className="text-[11px] text-muted">Avg / Max FT CTC</div>
+                    <div className="text-[11px] text-muted">Avg / max FT CTC</div>
                     <div className="text-base font-bold text-success mt-1">
                       ₹{avgCtc} / ₹{maxCtc} LPA
                     </div>
@@ -182,9 +182,9 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <BadgeCheck className="w-4 h-4 text-success" />
-                      Official Offer Letters ({scopedOffersForPlacement.length})
+                      Offer letters ({scopedOffersForPlacement.length})
                     </h3>
-                    <span className="text-[11px] text-muted">BRULE-35 Single FT Lock Active</span>
+                    <span className="text-[11px] text-muted">One full-time offer per student</span>
                   </div>
 
                   <div className="space-y-3">
@@ -217,7 +217,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                             </span>
                           </div>
                           <div className="text-sm font-bold text-ink">
-                            {ofr.companyName} — {ofr.roleTitle}
+                            {ofr.companyName} · {ofr.roleTitle}
                           </div>
                           <div className="text-xs text-muted">
                             Candidate: <span className="text-ink">{ofr.studentName}</span> ({ofr.studentRoll}) ·{" "}
@@ -235,7 +235,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                               onClick={() => handleRespondToOffer(ofr.id, "ACCEPTED")}
                               className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold transition"
                             >
-                              Accept Offer
+                              Accept offer
                             </button>
                             <button
                               onClick={() => handleRespondToOffer(ofr.id, "DECLINED")}
@@ -255,11 +255,11 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                 <div className="lg:col-span-5 bg-white border border-line rounded-2xl p-6 space-y-4">
                   <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                     <Award className="w-4 h-4 text-warning" />
-                    Issue Formal Offer Letter
+                    Issue an offer letter
                   </h3>
                   <form onSubmit={handleIssueOfferLetter} className="space-y-3">
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Target Application</label>
+                      <label className="block text-[11px] text-muted mb-1">Target application</label>
                       <select
                         value={ofrAppId}
                         onChange={(e) => setOfrAppId(e.target.value)}
@@ -270,7 +270,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                         ) : (
                           scopedAppsForPlacement.map((app: JobApplicationRecord) => (
                             <option key={app.id} value={app.id}>
-                              {app.studentName} — {app.companyName} ({app.jobTitle})
+                              {app.studentName} · {app.companyName} ({app.jobTitle})
                             </option>
                           ))
                         )}
@@ -288,7 +288,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted mb-1">Joining Date</label>
+                        <label className="block text-[11px] text-muted mb-1">Joining date</label>
                         <input
                           type="date"
                           value={ofrJoiningDate}
@@ -298,7 +298,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Offer Response Deadline</label>
+                      <label className="block text-[11px] text-muted mb-1">Offer response deadline</label>
                       <input
                         type="date"
                         value={ofrExpiresAt}
@@ -323,9 +323,9 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-info" />
-                      Scheduled Interview Panels ({scopedInterviewsForPlacement.length})
+                      Scheduled interviews ({scopedInterviewsForPlacement.length})
                     </h3>
-                    <span className="text-[11px] text-muted">BRULE-31 45-Min Conflict Guard</span>
+                    <span className="text-[11px] text-muted">Interviews need 45 minutes between them</span>
                   </div>
 
                   <div className="space-y-3">
@@ -358,7 +358,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                             </span>
                           </div>
                           <div className="text-sm font-bold text-ink">
-                            {iv.companyName} — {iv.jobTitle}
+                            {iv.companyName} · {iv.jobTitle}
                           </div>
                           <div className="text-xs text-muted">
                             Candidate: <span className="text-ink">{iv.studentName}</span> · Slot:{" "}
@@ -377,7 +377,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                               onClick={() => handleUpdateInterviewStatus(iv.id, "CONFIRMED")}
                               className="px-3 py-1.5 rounded-lg bg-info hover:bg-[#1d457f] text-white text-xs font-semibold transition"
                             >
-                              Confirm Slot
+                              Confirm slot
                             </button>
                           )}
                           {user?.role !== "STUDENT" && (iv.status === "SCHEDULED" || iv.status === "CONFIRMED") && (
@@ -386,7 +386,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                                 onClick={() => handleUpdateInterviewStatus(iv.id, "PASSED")}
                                 className="px-2.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold transition"
                               >
-                                Pass Round
+                                Pass round
                               </button>
                               <button
                                 onClick={() => handleUpdateInterviewStatus(iv.id, "FAILED")}
@@ -407,11 +407,11 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                 <div className="lg:col-span-5 bg-white border border-line rounded-2xl p-6 space-y-4">
                   <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                     <Clock className="w-4 h-4 text-maroon-700" />
-                    Schedule Interview Slot
+                    Schedule an interview
                   </h3>
                   <form onSubmit={handleScheduleInterview} className="space-y-3">
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Candidate Application</label>
+                      <label className="block text-[11px] text-muted mb-1">Candidate application</label>
                       <select
                         value={ivAppId}
                         onChange={(e) => setIvAppId(e.target.value)}
@@ -422,7 +422,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                         ) : (
                           scopedAppsForPlacement.map((app: JobApplicationRecord) => (
                             <option key={app.id} value={app.id}>
-                              {app.studentName} — {app.companyName} ({app.jobTitle})
+                              {app.studentName} · {app.companyName} ({app.jobTitle})
                             </option>
                           ))
                         )}
@@ -430,7 +430,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] text-muted mb-1">Interview Round</label>
+                        <label className="block text-[11px] text-muted mb-1">Interview round</label>
                         <select
                           value={ivRoundType}
                           onChange={(e) => setIvRoundType(e.target.value as InterviewRoundOption)}
@@ -455,7 +455,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Date & Time (IST)</label>
+                      <label className="block text-[11px] text-muted mb-1">Date & time (IST)</label>
                       <input
                         type="datetime-local"
                         value={ivDateTime}
@@ -464,7 +464,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Panelist Name & Title</label>
+                      <label className="block text-[11px] text-muted mb-1">Panelist name & title</label>
                       <input
                         type="text"
                         value={ivPanelist}
@@ -473,7 +473,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted mb-1">Meeting Link / Campus Room</label>
+                      <label className="block text-[11px] text-muted mb-1">Meeting link / campus room</label>
                       <input
                         type="text"
                         value={ivMeetingLink}
@@ -486,7 +486,7 @@ export default function PlacementOffersPortal({ ctx }: { ctx: any }) {
                       disabled={user?.role === "STUDENT" || scopedAppsForPlacement.length === 0}
                       className="w-full py-2.5 rounded-xl bg-info hover:bg-[#1d457f] disabled:opacity-40 text-white text-xs font-semibold transition"
                     >
-                      {user?.role === "STUDENT" ? "Switch to Recruiter / Admin to Schedule" : "Schedule Interview Slot"}
+                      {user?.role === "STUDENT" ? "Switch to Recruiter / Admin to Schedule" : "Schedule an interview"}
                     </button>
                   </form>
                 </div>

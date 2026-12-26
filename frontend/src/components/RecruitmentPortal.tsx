@@ -112,7 +112,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-faint block">CGPA / Backlogs</span>
+              <span className="text-faint block">CGPA / backlogs</span>
               <span className="font-semibold text-ink">
                 {parseFloat(cgpaInput || "0").toFixed(2)} / {activeBacklogs}{" "}
                 Backlogs
@@ -120,14 +120,14 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-faint block">Program Level</span>
+              <span className="text-faint block">Program level</span>
               <span className="font-semibold text-maroon-700">
                 {programLevel}
               </span>
             </div>
             <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-faint block">Examiner Readiness</span>
+              <span className="text-faint block">Examiner readiness</span>
               <span
                 className={`font-semibold ${
                   getActiveStudentEvaluation()?.isPlacementReady
@@ -142,7 +142,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-faint block">Verified Quiz Badges</span>
+              <span className="text-faint block">Verified quiz badges</span>
               <span className="font-semibold text-success">
                 {getActiveStudentBadges().length} Earned
               </span>
@@ -151,7 +151,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
           {user.role === "STUDENT" && resumes.length > 0 && (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted">Apply with Resume:</span>
+              <span className="text-muted">Apply with resume:</span>
               <select
                 value={selectedResumeIdForApply}
                 onChange={(e) => setSelectedResumeIdForApply(e.target.value)}
@@ -262,7 +262,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       : "bg-surface-2 border border-line text-info hover:bg-[#efecea]"
                   }`}
                 >
-                  Candidate ATS Pipeline ({scopedAppsCount})
+                  Candidates ({scopedAppsCount})
                 </button>
               </div>
             </div>
@@ -278,7 +278,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             <div className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-maroon-700" />
               <h2 className="font-semibold text-ink">
-                Recruiter Portal — Publish New Placement / Internship Drive
+                Post a new drive
               </h2>
             </div>
             {user.role === "RECRUITER" && (
@@ -313,7 +313,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
           >
             <div>
-              <label className="block text-muted mb-1">Drive Code</label>
+              <label className="block text-muted mb-1">Drive code</label>
               <input
                 type="text"
                 value={newJobCode}
@@ -322,7 +322,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               />
             </div>
             <div>
-              <label className="block text-muted mb-1">Company Name</label>
+              <label className="block text-muted mb-1">Company name</label>
               <input
                 type="text"
                 value={newCompany}
@@ -331,7 +331,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-muted mb-1">Role Title</label>
+              <label className="block text-muted mb-1">Role title</label>
               <input
                 type="text"
                 value={newJobTitle}
@@ -340,7 +340,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               />
             </div>
             <div>
-              <label className="block text-muted mb-1">Role Type</label>
+              <label className="block text-muted mb-1">Role type</label>
               <select
                 value={newRoleType}
                 onChange={(e) =>
@@ -364,7 +364,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 }
                 className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               >
-                <option value="">Select Domain (Required)...</option>
+                <option value="">Select domain (required)...</option>
                 <option value="DATA_SCIENCE">Data Science</option>
                 <option value="SOFTWARE_DEVELOPMENT">
                   Software Development
@@ -373,7 +373,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                Compensation / Stipend
+                Compensation / stipend
               </label>
               <input
                 type="text"
@@ -384,7 +384,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                Min CGPA Cutoff
+                Min CGPA cutoff
               </label>
               <input
                 type="number"
@@ -397,7 +397,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               />
             </div>
             <div>
-              <label className="block text-muted mb-1">Work Mode</label>
+              <label className="block text-muted mb-1">Work mode</label>
               <select
                 value={newWorkMode}
                 onChange={(e) =>
@@ -424,7 +424,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                No. of Openings
+                No. of openings
               </label>
               <input
                 type="number"
@@ -436,7 +436,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                Application Deadline
+                Application deadline
               </label>
               <input
                 type="date"
@@ -447,7 +447,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                Max Active Backlogs
+                Max active backlogs
               </label>
               <input
                 type="number"
@@ -472,7 +472,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             </div>
             <div>
               <label className="block text-muted mb-1">
-                Selection Rounds
+                Selection rounds
               </label>
               <input
                 type="text"
@@ -487,7 +487,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             <div className="sm:col-span-4 grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-line">
               <div className="lg:col-span-8">
                 <label className="block text-ink-2 font-semibold mb-1">
-                  Job Description (JD) — Paste Plain Text
+                  Job description (JD): Paste plain text
                 </label>
                 <textarea
                   rows={4}
@@ -500,10 +500,10 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               <div className="lg:col-span-4 flex flex-col justify-between p-3.5 rounded-xl bg-surface-2 border border-line">
                 <div className="space-y-1.5">
                   <span className="block text-ink-2 font-semibold">
-                    Or Upload Official JD PDF
+                    Or upload official JD PDF
                   </span>
                   <p className="text-[11px] text-muted">
-                    Attach a PDF brochure/JD (max 2.5 MB). Students and Admins
+                    Attach a PDF brochure/JD (max 2.5 MB). Students and admins
                     can view &amp; download it directly inside Opportunities.
                   </p>
                 </div>
@@ -545,7 +545,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 className="accent-maroon-700 w-4 h-4"
               />
               <label htmlFor="req-examiner-ready" className="text-ink-2">
-                Require Examiner Ready Sign-off (Recommended for IITM BS
+                Require examiner ready sign-off (recommended for IITM BS
                 Placement Drives)
               </label>
             </div>
@@ -671,7 +671,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         </span>
                       </div>
                       <h3 className="text-base font-bold text-ink mt-1">
-                        {job.companyName} — {job.title}
+                        {job.companyName} · {job.title}
                       </h3>
                     </div>
                     <span className="text-xs font-bold text-success bg-success-bg border border-[#bfe0cd] px-2.5 py-1 rounded-lg shrink-0">
@@ -707,7 +707,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     )}
                     {job.requireExaminerReady && (
                       <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700">
-                        Examiner Viva Ready Required
+                        Examiner viva ready required
                       </span>
                     )}
                   </div>
@@ -759,18 +759,18 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         <div className="flex items-center gap-2 font-semibold">
                           <CheckCircle2 className="w-4 h-4 shrink-0" />
                           <span>
-                            Eligible (All BRULE-21 to BRULE-25 Checks Passed)
+                            You meet every requirement for this drive
                           </span>
                         </div>
                       ) : (
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5 font-semibold">
                             <XCircle className="w-4 h-4 shrink-0" />
-                            <span>Not Eligible — Rule Guard Triggered:</span>
+                            <span>You cannot apply yet:</span>
                           </div>
                           <ul className="list-disc list-inside text-[11px] space-y-0.5 text-danger">
                             {elig.reasons.map((r: string, i: number) => (
-                              <li key={i}>{r}</li>
+                              <li key={i}>{r.replace(/^BRULE-\d+:\s*/, "")}</li>
                             ))}
                           </ul>
                         </div>
@@ -819,8 +819,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       >
                         <Send className="w-3.5 h-3.5" />
                         {elig.eligible
-                          ? "1-Click Apply with Selected Resume"
-                          : "Locked — Requires Examiner 1-on-1 'Placement Ready' Sign-Off"}
+                          ? "Apply with selected resume"
+                          : "Locked until an examiner marks you placement ready"}
                       </button>
                     )}
                   </div>
@@ -916,7 +916,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       }
                       className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink"
                     >
-                      <option value="ALL">All Domains</option>
+                      <option value="ALL">All domains</option>
                       <option value="DATA_SCIENCE">Data Science</option>
                       <option value="SOFTWARE_DEVELOPMENT">
                         Software Development
@@ -940,7 +940,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-info uppercase tracking-wider flex items-center gap-2">
                       <Briefcase className="w-4 h-4" />
-                      Internship Opportunities ({internshipJobs.length})
+                      Internships ({internshipJobs.length})
                     </h3>
                     <span className="text-[11px] text-muted">
                       6-Month &amp; Summer Industry Internships
@@ -948,7 +948,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   </div>
                   {internshipJobs.length === 0 ? (
                     <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
-                      No Internship opportunities match the current filter.
+                      No internship opportunities match the current filter.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -965,7 +965,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-success uppercase tracking-wider flex items-center gap-2">
                       <Building2 className="w-4 h-4" />
-                      Full-Time Employment (FTE) Opportunities ({fteJobs.length}
+                      Full-time roles ({fteJobs.length}
                       )
                     </h3>
                     <span className="text-[11px] text-muted">
@@ -974,7 +974,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   </div>
                   {fteJobs.length === 0 ? (
                     <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
-                      No Full-Time Employment (FTE) opportunities match the
+                      No Full-Time employment (FTE) opportunities match the
                       current filter.
                     </div>
                   ) : (
@@ -1008,7 +1008,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           </span>
                         </div>
                         <h3 className="text-lg font-bold text-ink mt-1">
-                          {activeJdModalJob.companyName} —{" "}
+                          {activeJdModalJob.companyName} ·{" "}
                           {activeJdModalJob.title}
                         </h3>
                         <p className="text-xs text-muted mt-0.5">
@@ -1055,7 +1055,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       </div>
                       <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
                         <span className="text-[11px] text-muted block">
-                          Allowed Levels
+                          Allowed levels
                         </span>
                         <span className="font-bold text-ink">
                           {activeJdModalJob.allowedLevels.join(", ")}
@@ -1077,7 +1077,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     {activeJdModalJob.jdText && (
                       <div className="space-y-1.5">
                         <span className="text-xs font-semibold uppercase tracking-wider text-maroon-700 block">
-                          Detailed Job Description
+                          Detailed job description
                         </span>
                         <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink whitespace-pre-wrap leading-relaxed">
                           {activeJdModalJob.jdText}
@@ -1163,13 +1163,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   <div>
                     <h2 className="font-semibold text-ink flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-maroon-700" />
-                      My Applications &amp; Live Recruitment Tracker (
+                      My applications (
                       {myApps.length})
                     </h2>
                     <p className="text-xs text-muted mt-0.5">
-                      Track every submitted Internship &amp; FTE application,
-                      the exact resume used, and real-time recruiter
-                      shortlisting, interview rounds, and offer updates.
+                      Every application you have sent, the resume you used, and where it stands with the recruiter.
                     </p>
                   </div>
 
@@ -1194,7 +1192,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     You have not applied to any Internship or Full-Time (FTE)
                     opportunities yet. Select your preferred resume at the top
                     and click{" "}
-                    <strong className="text-ink">1-Click Apply</strong> on
+                    <strong className="text-ink">1-Click apply</strong> on
                     any eligible opportunity above.
                   </div>
                 ) : (
@@ -1249,7 +1247,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                 </span>
                               </div>
                               <h3 className="text-sm font-bold text-ink mt-1">
-                                {app.companyName} — {app.jobTitle}
+                                {app.companyName} · {app.jobTitle}
                               </h3>
                             </div>
 
@@ -1279,7 +1277,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-line text-[11px]">
                             <div className="flex items-center gap-1.5 text-ink-2">
                               <FileText className="w-3.5 h-3.5 text-maroon-700 shrink-0" />
-                              <span>Resume Used:</span>
+                              <span>Resume used:</span>
                               <strong className="text-maroon-700">
                                 {app.resumeTitle}
                               </strong>
@@ -1358,7 +1356,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                         rel="noreferrer"
                                         className="px-2 py-0.5 rounded bg-warning-bg text-warning font-semibold hover:bg-warning-bg"
                                       >
-                                        Join Link ↗
+                                        Join link
                                       </a>
                                     )}
                                   </div>
@@ -1385,7 +1383,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                 onClick={() => setActiveTab("PLACEMENT")}
                                 className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-[11px] font-semibold"
                               >
-                                Review Offer →
+                                Review offer
                               </button>
                             </div>
                           )}
@@ -1416,7 +1414,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                 }
                                 className="text-danger hover:text-danger font-semibold"
                               >
-                                Withdraw Application
+                                Withdraw application
                               </button>
                             )}
                           </div>
@@ -1471,12 +1469,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     <div>
                       <h2 className="font-semibold text-ink">
                         {user.role === "RECRUITER" && !recruiterShowAllDrives
-                          ? `My Company Candidate ATS Pipeline (${visibleApplications.length})`
-                          : `Applications & Recruiter ATS Pipeline (${visibleApplications.length})`}
+                          ? `Candidates for my drives (${visibleApplications.length})`
+                          : `All applications (${visibleApplications.length})`}
                       </h2>
                       <p className="text-xs text-muted">
-                        Shortlist candidates, schedule interviews, extend
-                        offers, or trigger BRULE-21 placement lock.
+                        Shortlist candidates, schedule interviews and send offers. When a student accepts a full-time offer they are marked placed and their other applications close.
                       </p>
                     </div>
                   </div>
@@ -1493,10 +1490,10 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         <thead>
                           <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                             <th className="py-2.5 pr-3">App ID</th>
-                            <th className="py-2.5 px-3">Drive & Company</th>
-                            <th className="py-2.5 px-3">Candidate & Resume</th>
+                            <th className="py-2.5 px-3">Drive & company</th>
+                            <th className="py-2.5 px-3">Candidate & resume</th>
                             <th className="py-2.5 px-3">Stage</th>
-                            <th className="py-2.5 pl-3">Recruiter Action</th>
+                            <th className="py-2.5 pl-3">Recruiter action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">

@@ -2946,7 +2946,7 @@ export default function App() {
         }
         setQuizBanner({
           type: "PASS",
-          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}%) — PASSED! Verified credential "${activeTrack.skillTag}" issued.`,
+          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}%): PASSED! Verified credential "${activeTrack.skillTag}" issued.`,
         });
       } else {
         const remaining = activeTrack.maxAttempts - nextAttemptNum;
@@ -3900,7 +3900,7 @@ export default function App() {
         }
         return {
           eligible: true,
-          message: `Eligible for Data Science Internship (${isBscOrBs ? `${draft.programLevel} — Both Diplomas Verified` : "Diploma in Data Science verified"}).`,
+          message: `Eligible for Data Science Internship (${isBscOrBs ? `${draft.programLevel}: Both Diplomas Verified` : "Diploma in Data Science verified"}).`,
         };
       }
       if (draft.targetDomain === "SOFTWARE_DEVELOPMENT") {
@@ -3913,7 +3913,7 @@ export default function App() {
         }
         return {
           eligible: true,
-          message: `Eligible for Software Development Internship (${isBscOrBs ? `${draft.programLevel} — Both Diplomas Verified` : "Diploma in Programming verified"}).`,
+          message: `Eligible for Software Development Internship (${isBscOrBs ? `${draft.programLevel}: Both Diplomas Verified` : "Diploma in Programming verified"}).`,
         };
       }
     }
@@ -3929,7 +3929,7 @@ export default function App() {
 
     return {
       eligible: true,
-      message: `Eligible for Full-Time Placement and Internship Applications (${draft.programLevel} — Both Diplomas automatically verified).`,
+      message: `Eligible for Full-Time Placement and Internship Applications (${draft.programLevel}: Both Diplomas automatically verified).`,
     };
   };
 
@@ -4689,7 +4689,7 @@ export default function App() {
     }
     setPlacementAlert({
       type: "OK",
-      text: `Issued offer ${newOffer.offerCode} (${companyName} — ₹${parsedCtc.toFixed(2)} LPA) to ${studentName}.`,
+      text: `Issued offer ${newOffer.offerCode} (${companyName}: ₹${parsedCtc.toFixed(2)} LPA) to ${studentName}.`,
     });
     appendAudit(
       user.email,
@@ -6565,7 +6565,7 @@ export default function App() {
     setNewJdPdfDataUrl("");
     setJobAlert({
       type: "OK",
-      text: `Published ${created.roleType === "INTERNSHIP" ? "Internship" : "Full-Time (FTE)"} Opportunity ${created.jobCode}: ${created.companyName} — ${created.title}. Live now on Student & Admin Opportunities tabs.`,
+      text: `Published ${created.roleType === "INTERNSHIP" ? "Internship" : "Full-Time (FTE)"} Opportunity ${created.jobCode}: ${created.companyName}: ${created.title}. Live now on Student & Admin Opportunities tabs.`,
     });
     if (user.role === "RECRUITER") {
       setRecruiterWorkspaceView("MY_DRIVES");
@@ -6621,7 +6621,7 @@ export default function App() {
       <Suspense
         fallback={
           <div className="min-h-screen bg-surface-2 text-muted flex items-center justify-center text-sm">
-            Loading IITM Placement Portal...
+            Loading IITM placement portal...
           </div>
         }
       >
@@ -6813,6 +6813,80 @@ export default function App() {
     ],
   };
 
+  const isStaffRole = user.role !== "STUDENT";
+  const pageHeads: Partial<Record<ActiveTab, { title: string; description: string }>> = {
+    IDENTITY: {
+      title: "My profile",
+      description:
+        "Your registration details, grade card, links and resumes. Recruiters see this profile when you apply.",
+    },
+    TRAINING:
+      user.role === "STUDENT"
+        ? {
+            title: "Training",
+            description:
+              "Work through the three readiness levels, earn activity points and book your viva.",
+          }
+        : user.role === "EXAMINER"
+          ? {
+              title: "Viva sessions",
+              description:
+                "Your allotted vivas. Read each student's record, then score the session.",
+            }
+          : {
+              title: "Training review",
+              description:
+                "Check activity evidence, update level marks, allot viva slots and read viva results.",
+            },
+    RECRUITMENT:
+      user.role === "STUDENT"
+        ? {
+            title: "Jobs and applications",
+            description:
+              "Drives that match your CGPA, programme and training level, and the applications you have sent.",
+          }
+        : {
+            title: "Job drives",
+            description: "Every drive on the portal and the students who applied.",
+          },
+    RECRUITER_COMPANY: {
+      title: "Company profile",
+      description: "What students see about your company and how you hire.",
+    },
+    RECRUITER_DRIVES: {
+      title: "Job drives",
+      description:
+        "Post drives, review applicants and move candidates through your pipeline.",
+    },
+    PLACEMENT: {
+      title: "Interviews and offers",
+      description:
+        user.role === "RECRUITER"
+          ? "Schedule interviews and send offer letters to shortlisted candidates."
+          : "Interviews, offers and placement results across all drives.",
+    },
+    QUESTION_BANKS: {
+      title: "Question banks",
+      description: "The questions used in the domain quizzes.",
+    },
+    NOTIFICATIONS: {
+      title: "Notifications",
+      description: "Send notices to students and staff, and see who has read them.",
+    },
+    GOVERNANCE: {
+      title: "Dashboard",
+      description:
+        "Accounts, approvals, drives and the audit log for the whole programme.",
+    },
+    HELPDESK: {
+      title: "Helpdesk",
+      description: isStaffRole
+        ? "Answer questions from students, recruiters and examiners."
+        : "Ask the placement office a question and follow the replies.",
+    },
+  };
+  const pageHead = pageHeads[activeTab];
+
   return (
     <AppShell
       role={user.role}
@@ -6849,11 +6923,19 @@ export default function App() {
         </>
       }
     >
+      {pageHead && (
+        <div className="page-head">
+          <div>
+            <h1>{pageHead.title}</h1>
+            <p>{pageHead.description}</p>
+          </div>
+        </div>
+      )}
         {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Company Profile...
+                Loading company profile...
               </div>
             }
           >
@@ -6877,7 +6959,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Recruitment & Drives...
+                Loading recruitment & drives...
               </div>
             }
           >
@@ -6966,7 +7048,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Student Identity & Dossier...
+                Loading student identity & dossier...
               </div>
             }
           >
@@ -7044,7 +7126,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Training & Vetting Workspace...
+                Loading training & vetting workspace...
               </div>
             }
           >
@@ -7197,7 +7279,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Interviews & Offers...
+                Loading interviews & offers...
               </div>
             }
           >
@@ -7245,7 +7327,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Executive Command Center...
+                Loading executive command center...
               </div>
             }
           >
@@ -7315,7 +7397,7 @@ export default function App() {
             <Suspense
               fallback={
                 <div className="p-8 text-center text-sm text-muted">
-                  Loading Notification Management...
+                  Loading notification management...
                 </div>
               }
             >
@@ -7335,7 +7417,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
-                Loading Placement Support Helpdesk...
+                Loading placement support helpdesk...
               </div>
             }
           >

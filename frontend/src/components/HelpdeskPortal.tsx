@@ -120,10 +120,10 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                   <div>
                     <h2 className="text-lg font-bold text-ink flex items-center gap-2">
                       <AlertTriangle className="w-5 h-5 text-maroon-700" />
-                      Placement &amp; Training Helpdesk Desk
+                      Support tickets
                     </h2>
                     <p className="text-xs text-muted mt-1">
-                      Raise support queries, track coordinator resolutions, and sync ticket threads directly to PostgreSQL.
+                      Raise a question with the placement office and follow the replies here.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
@@ -146,11 +146,11 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                       onChange={(e) => setHdCategory(e.target.value)}
                       className="w-full bg-white border border-line-strong rounded-lg px-3 py-2 text-xs text-ink"
                     >
-                      <option value="PLACEMENT">Placement &amp; Drives</option>
-                      <option value="OFFER_VERIFICATION">Offer Letter Verification</option>
-                      <option value="TRAINING">Training &amp; Activity Points</option>
-                      <option value="EVALUATION">1-on-1 Viva &amp; Evaluation</option>
-                      <option value="TECHNICAL">Portal Technical Issue</option>
+                      <option value="PLACEMENT">Placement &amp; drives</option>
+                      <option value="OFFER_VERIFICATION">Offer letter verification</option>
+                      <option value="TRAINING">Training &amp; activity points</option>
+                      <option value="EVALUATION">One-on-one viva &amp; evaluation</option>
+                      <option value="TECHNICAL">Portal technical issue</option>
                     </select>
                   </div>
 
@@ -186,7 +186,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
 
                   <div className="md:col-span-3">
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">
-                      Detailed Description
+                      Detailed description
                     </label>
                     <input
                       type="text"
@@ -204,7 +204,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                       className="w-full px-4 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Raise Ticket
+                      Raise ticket
                     </button>
                   </div>
                 </form>
@@ -213,7 +213,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
               <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-sm font-bold text-ink">
-                    {isStaff ? "All Support Tickets Queue" : "My Support Tickets"}
+                    {isStaff ? "All tickets" : "My tickets"}
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
                     {["ALL", "OPEN", "IN_PROGRESS", "ESCALATED", "RESOLVED"].map((st) => (
@@ -296,7 +296,7 @@ export default function HelpdeskPortal({ ctx }: { ctx: any }) {
                                   onClick={() => handleResolveTicket(ticket.id)}
                                   className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                                 >
-                                  Mark Resolved
+                                  Mark resolved
                                 </button>
                               </>
                             )}

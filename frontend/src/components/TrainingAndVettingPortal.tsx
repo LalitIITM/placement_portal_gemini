@@ -563,16 +563,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       Operations
                     </span>
                     <h2 className="text-lg font-bold text-ink mt-0.5">
-                      1-on-1 Slot Bulk Scheduler (CSV / Excel) &amp; Master
-                      Progress Tracker
+                      Viva slots and progress
                     </h2>
                     <p className="text-xs text-muted mt-0.5">
-                      Upload your collected Examiner availability sheet (
+                      Upload the examiners' availability sheet (
                       <code className="text-maroon-700">
-                        Instructor, Date, Slot Time, Domain
+                        Instructor, date, slot time, domain
                       </code>
-                      ) so unlocked students can pick 1 slot for your final
-                      allotment.
+                      ) so eligible students can each pick one slot before you confirm the allotment.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -588,7 +586,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       onClick={handleDownloadSampleSlotsCsv}
                       className="px-3 py-2 rounded-xl bg-[#efecea] hover:bg-line-strong border border-line-strong text-xs font-semibold text-ink"
                     >
-                      Download Examiner Slots CSV Template
+                      Download examiner slots CSV template
                     </button>
                     <label className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-xs font-semibold text-white cursor-pointer">
                       Upload Examiner Slots (.xlsx, .xls, .csv)
@@ -625,7 +623,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                     <span className="text-[11px] text-muted block">
-                      Total 1-on-1 Slots
+                      Total one-on-one slots
                     </span>
                     <span className="text-xl font-bold text-ink mt-0.5 block">
                       {totalSlots}
@@ -633,7 +631,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                     <span className="text-[11px] text-muted block">
-                      Scheduled / Upcoming
+                      Scheduled / upcoming
                     </span>
                     <span className="text-xl font-bold text-warning mt-0.5 block">
                       {pendingSlots}
@@ -641,7 +639,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                     <span className="text-[11px] text-muted block">
-                      Completed 1-on-1s
+                      Completed one-on-ones
                     </span>
                     <span className="text-xl font-bold text-success mt-0.5 block">
                       {completedSlots}
@@ -649,7 +647,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                     <span className="text-[11px] text-muted block">
-                      Placement Ready Sign-offs
+                      Placement ready sign-offs
                     </span>
                     <span className="text-xl font-bold text-info mt-0.5 block">
                       {readySlots}
@@ -664,7 +662,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5"
                   >
                     <div className="font-semibold text-ink">
-                      Paste Rows Directly from Excel / Google Sheets
+                      Paste rows directly from Excel / Google Sheets
                     </div>
                     <textarea
                       rows={3}
@@ -679,7 +677,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       type="submit"
                       className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
                     >
-                      Import Pasted Rows
+                      Import pasted rows
                     </button>
                   </form>
 
@@ -688,7 +686,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5"
                   >
                     <div className="font-semibold text-ink">
-                      Quick Single-Slot Assignment
+                      Quick Single-Slot assignment
                     </div>
                     {approvedStudents.length > 0 && (
                       <select
@@ -705,7 +703,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
                       >
                         <option value="">
-                          Quick-fill Approved Student (optional)...
+                          Quick-fill approved student (optional)...
                         </option>
                         {approvedStudents.map((st: any) => (
                           <option key={st.email} value={st.email}>
@@ -765,14 +763,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         }}
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
                       >
-                        <option value="">Select Approved Examiner...</option>
+                        <option value="">Select approved examiner...</option>
                         {approvedExaminers.map((ex: any) => (
                           <option key={ex.email} value={ex.fullName}>
                             {ex.fullName} ({ex.email})
                           </option>
                         ))}
                         <option value="__CUSTOM__">
-                          Other / External Examiner...
+                          Other / external examiner...
                         </option>
                       </select>
                       {!approvedExaminers.some(
@@ -792,7 +790,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         type="submit"
                         className="px-3.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold shrink-0"
                       >
-                        Allot Slot
+                        Allot slot
                       </button>
                     </div>
                   </form>
@@ -804,12 +802,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <div>
                         <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                           <UserCheck className="w-4 h-4 text-maroon-700" />
-                          Approved Examiners Directory
+                          Approved examiners
                         </h3>
                         <p className="text-[11px] text-muted mt-1">
-                          Review examiner expertise, domain coverage, contact
-                          details and declared viva capacity before creating
-                          manual 1-on-1 slots.
+                          Check each examiner's expertise, domains, contact details and viva capacity before you create slots by hand.
                         </p>
                       </div>
                       <span className="px-3 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold">
@@ -833,10 +829,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
                             <th className="py-2.5 pr-3">Examiner</th>
                             <th className="py-2.5 pr-3">
-                              Organization / Designation
+                              Organization / designation
                             </th>
-                            <th className="py-2.5 pr-3">Evaluation Domain</th>
-                            <th className="py-2.5 pr-3">Viva Capacity</th>
+                            <th className="py-2.5 pr-3">Evaluation domain</th>
+                            <th className="py-2.5 pr-3">Viva capacity</th>
                             <th className="py-2.5 text-right">Profile</th>
                           </tr>
                         </thead>
@@ -901,7 +897,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     }
                                     className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
                                   >
-                                    View Profile
+                                    View profile
                                   </button>
                                 </td>
                               </tr>
@@ -959,7 +955,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <div className="sticky top-0 z-10 bg-white border-b border-line p-4 flex items-center justify-between gap-3">
                             <div className="min-w-0">
                               <h3 className="text-base font-bold text-ink">
-                                {reg.fullName} — Examiner Profile
+                                {reg.fullName} 
                               </h3>
                               <p className="text-xs text-muted mt-1">
                                 {reg.email} • User ID: {reg.id}
@@ -1037,7 +1033,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                             <div className="space-y-2">
                               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                                Professional Links
+                                Links
                               </h4>
                               {profileLinks.length > 0 ? (
                                 <div className="flex flex-wrap gap-2">
@@ -1070,7 +1066,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 }}
                                 className="px-3.5 py-2 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold"
                               >
-                                Use for Manual Slot
+                                Use for manual slot
                               </button>
                               <button
                                 type="button"
@@ -1099,13 +1095,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-bold text-ink text-sm">
-                        Examiner Availability Pool &amp; Student Single-Slot
-                        Allotment ({examinerSlots.length})
+                        Examiner slots and allotment ({examinerSlots.length})
                       </h3>
                       <p className="text-[11px] text-muted">
-                        1) Import collected Examiner slots from your Google Form
-                        sheet or add below → 2) Unlocked students pick 1
-                        preferred slot → 3) Confirm &amp; Allot here.
+                        Import examiner slots from the Google Form sheet or add them below. Eligible students pick one slot each, then you confirm the allotment here.
                       </p>
                     </div>
                     {examinerSlots.length > 0 && (
@@ -1147,7 +1140,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       onChange={(e: any) => setExPoolInstructor(e.target.value)}
                       className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
                     >
-                      <option value="">Choose Approved Examiner...</option>
+                      <option value="">Choose approved examiner...</option>
                       {approvedExaminers.map((ex: any) => (
                         <option key={ex.email} value={ex.fullName}>
                           {ex.fullName} ({ex.email})
@@ -1313,7 +1306,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">
-                      Entire 1-on-1 Progress &amp; Instructor Feedback Ledger (
+                      Viva progress and examiner feedback (
                       {filteredSlots.length})
                     </h3>
                     <div className="flex gap-1.5 text-[11px]">
@@ -1341,7 +1334,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <thead>
                         <tr className="bg-surface-2 border-b border-line text-[11px] uppercase text-muted">
                           <th className="py-2.5 px-3">Student</th>
-                          <th className="py-2.5 px-3">Date &amp; Slot Time</th>
+                          <th className="py-2.5 px-3">Date &amp; slot time</th>
                           <th className="py-2.5 px-3">Instructor</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3">
@@ -1402,7 +1395,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 </div>
                               ) : (
                                 <span className="text-[11px] text-faint">
-                                  Awaiting 1-on-1 session
+                                  Awaiting one-on-one session
                                 </span>
                               )}
                             </td>
@@ -1422,14 +1415,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
               <div>
                 <h2 className="text-base font-bold text-ink flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-maroon-700" />
-                  Training Coordinator — Activity Evidence (PDF/JPG)
-                  Verification Queue
+                  Activity evidence to review
                 </h2>
                 <p className="text-xs text-muted mt-0.5">
-                  Verify student-uploaded PDF/JPG certificates & screenshots
-                  (1-year validity). Approved points automatically unlock the
-                  1-on-1 Examiner Session (25 pts Internship / 50 pts
-                  Placement).
+                  Check the certificates and screenshots students upload. Points stay valid for one year. A student needs 25 points for internships or 50 for placements before booking a viva.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-warning-bg text-warning border border-[#f1d9a8]">
@@ -1438,7 +1427,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     (s: any) => s.reviewStatus === "PENDING_COORDINATOR",
                   ).length
                 }{" "}
-                Pending Verification
+                Pending verification
               </span>
             </div>
 
@@ -1448,10 +1437,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                     <th className="py-2.5 pr-3">ID</th>
                     <th className="py-2.5 px-3">Student</th>
-                    <th className="py-2.5 px-3">Activity & Points</th>
-                    <th className="py-2.5 px-3">Uploaded PDF / JPG Evidence</th>
+                    <th className="py-2.5 px-3">Activity & points</th>
+                    <th className="py-2.5 px-3">Uploaded PDF / JPG evidence</th>
                     <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 pl-3">Coordinator Action</th>
+                    <th className="py-2.5 pl-3">Coordinator action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -1493,7 +1482,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   onClick={() => setPreviewSubmission(sub)}
                                   className="px-2 py-0.5 rounded bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold"
                                 >
-                                  Inline Preview
+                                  Inline preview
                                 </button>
                                 <a
                                   href={sub.proofUrl}
@@ -1501,7 +1490,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="text-muted hover:text-ink underline"
                                 >
-                                  Open in Drive ↗
+                                  Open in Drive
                                 </a>
                               </>
                             )}
@@ -1569,14 +1558,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div>
                     <h2 className="text-base font-bold text-ink flex items-center gap-2">
                       <Award className="w-5 h-5 text-success" />
-                      Training Coordinator — 3-Level Marks & Batch CSV Updater
-                      (Single Source of Truth)
+                      Level marks
                     </h2>
                     <p className="text-xs text-muted mt-0.5">
-                      Update Level 1 (80% cutoff), Level 2 (60% cutoff), and
-                      Level 3 Stage 1–2 scores individually or via LMS CSV
-                      upload. Enforces max 2 attempts per stage and syncs
-                      directly to the Student Dashboard.
+                      Enter Level 1 (80% cutoff), Level 2 (60% cutoff) and Level 3 stage scores one at a time or from an LMS CSV file. Each stage allows two attempts, and saved marks appear on the student's dashboard.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1592,7 +1577,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       onClick={handleDownloadSampleTrainingCsv}
                       className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-xs font-semibold text-ink"
                     >
-                      Download Sample CSV
+                      Download sample CSV
                     </button>
                     <input
                       ref={coordCsvInputRef}
@@ -1607,7 +1592,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      Upload LMS Batch CSV
+                      Upload LMS batch CSV
                     </label>
                   </div>
                 </div>
@@ -1616,7 +1601,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-surface-2 border border-line p-4 rounded-xl text-xs">
                   <div>
                     <label className="block text-muted mb-1">
-                      Active Student Roll No.
+                      Active student roll no.
                     </label>
                     <input
                       type="text"
@@ -1653,7 +1638,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             }
                             className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
                           >
-                            Full Profile
+                            Full profile
                           </button>
                         </div>
                       );
@@ -1683,7 +1668,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                   <div className="flex flex-col justify-center">
                     <span className="text-muted">
-                      1-on-1 Examiner Gate Status
+                      One-on-one examiner gate status
                     </span>
                     <span
                       className={`font-bold mt-0.5 ${prog.eligibleForOneOnOne ? "text-success" : "text-warning"}`}
@@ -1713,11 +1698,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <thead>
                       <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                         <th className="py-2.5 pr-3">Stage ID</th>
-                        <th className="py-2.5 px-3">Level & Activity</th>
-                        <th className="py-2.5 px-3">Cutoff / Max</th>
-                        <th className="py-2.5 px-3">Attempts (Max 2)</th>
-                        <th className="py-2.5 px-3">Current Score</th>
-                        <th className="py-2.5 pl-3">Coordinator Update</th>
+                        <th className="py-2.5 px-3">Level & activity</th>
+                        <th className="py-2.5 px-3">Cutoff / max</th>
+                        <th className="py-2.5 px-3">Attempts (max 2)</th>
+                        <th className="py-2.5 px-3">Current score</th>
+                        <th className="py-2.5 pl-3">Coordinator update</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -1776,7 +1761,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             <td className="py-2.5 pl-3">
                               {st.evaluationType === "ONE_ON_ONE" ? (
                                 <span className="text-[11px] text-faint italic">
-                                  Examiner Portal Only
+                                  Examiner portal only
                                 </span>
                               ) : st.evaluationType === "MARKS" ? (
                                 <div className="flex items-center gap-1.5">
@@ -1873,20 +1858,18 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                  Level 3 • Stage 3 — 1-on-1 Viva Examiner Console
+                  Level 3 • Stage 3: one-on-one viva examiner console
                 </span>
                 <h2 className="text-lg font-bold text-ink mt-0.5">
-                  Candidate Verification &amp; Viva Readiness Dossier
+                  Student record for the viva
                 </h2>
                 <p className="text-xs text-muted">
-                  Select a student roll number to inspect their 3-level
-                  readiness, BS scorecard, and resumes before recording the
-                  final viva verdict.
+                  Pick a roll number to see the student's training levels, grade card and resumes before you record the viva result.
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <label className="text-xs text-muted font-medium">
-                  Candidate Roll:
+                  Candidate roll:
                 </label>
                 <input
                   type="text"
@@ -1923,7 +1906,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         rel="noreferrer"
                         className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-xs font-semibold"
                       >
-                        Scorecard Drive Link ↗
+                        Scorecard Drive link
                       </a>
                     )}
                     <button
@@ -1947,7 +1930,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </>
                 ) : (
                   <span className="px-3 py-1.5 rounded-lg bg-white text-faint border border-line text-xs">
-                    No BS Scorecard Linked
+                    No BS scorecard linked
                   </span>
                 )}
                 {resumes.length > 0 ? (
@@ -1988,7 +1971,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   ))
                 ) : (
                   <span className="px-3 py-1.5 rounded-lg bg-white text-faint border border-line text-xs">
-                    No Resumes Linked
+                    No resumes linked
                   </span>
                 )}
               </div>
@@ -1999,7 +1982,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 {marksheet?.driveUrl && (
                   <div className="flex items-center gap-2">
                     <span className="text-muted shrink-0">
-                      BS Scorecard Drive URL:
+                      BS scorecard Drive URL:
                     </span>
                     <a
                       href={marksheet.driveUrl}
@@ -2047,14 +2030,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       rel="noreferrer"
                       className="px-2 py-0.5 rounded bg-info-bg text-info text-[11px] font-semibold"
                     >
-                      Open in New Tab ↗
+                      Open in new tab
                     </a>
                     <button
                       type="button"
                       onClick={() => setInlineDocPreview(null)}
                       className="px-2 py-0.5 rounded bg-[#efecea] text-ink-2 text-[11px] font-semibold"
                     >
-                      Close Viewer ✕
+                      Close viewer ✕
                     </button>
                   </div>
                 </div>
@@ -2109,12 +2092,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div>
                     <h2 className="text-base font-bold text-ink flex items-center gap-2">
                       <Database className="w-5 h-5 text-maroon-700" />
-                      Quiz Question Bank Database (4 Domain & Track Pools)
+                      Quiz question pools
                     </h2>
                     <p className="text-xs text-muted mt-0.5">
-                      Training Coordinator repository — upload CSV/Excel
-                      spreadsheets, sync a Google Sheet link, or add questions
-                      manually across all 4 assessment pools.
+                      Four quiz pools: Data Science and Software Development, each for internships and full-time roles. Import a CSV or Excel file, sync a Google Sheet, or add questions one at a time.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -2123,7 +2104,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       onClick={handleDownloadSampleQuestionCsv}
                       className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-xs font-semibold text-maroon-700 transition"
                     >
-                      Download Sample CSV Template
+                      Download sample CSV template
                     </button>
                     <span className="text-xs px-2.5 py-1 rounded-lg bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
                       {questionBank.length} Total Qs
@@ -2208,17 +2189,17 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div className="lg:col-span-7 bg-surface-2 border border-line rounded-xl p-4 space-y-4 text-xs">
                     <div className="flex items-center justify-between">
                       <h3 className="font-bold text-ink">
-                        Bulk Import via CSV / Excel / Spreadsheet Link
+                        Import questions
                       </h3>
                       <span className="text-[11px] text-muted">
-                        Cols: Question, Option A–D, Correct Answer
+                        Cols: Question, option A–D, correct answer
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
                         <label className="block text-muted mb-1">
-                          Target Domain
+                          Target domain
                         </label>
                         <select
                           value={bulkQDomain}
@@ -2235,7 +2216,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       </div>
                       <div>
                         <label className="block text-muted mb-1">
-                          Target Track
+                          Target track
                         </label>
                         <select
                           value={bulkQTrack}
@@ -2246,13 +2227,13 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         >
                           <option value="INTERNSHIP">Internship</option>
                           <option value="SOFTWARE_DEVELOPMENT">
-                            Full-Time Placement
+                            Full-Time placement
                           </option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-muted mb-1">
-                          Import Mode
+                          Import mode
                         </label>
                         <select
                           value={bulkQMode}
@@ -2262,9 +2243,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           className="w-full bg-white border border-line-strong rounded-lg px-2.5 py-2 text-ink"
                         >
                           <option value="APPEND">
-                            Append to Selected Bank
+                            Append to selected bank
                           </option>
-                          <option value="REPLACE">Replace Selected Bank</option>
+                          <option value="REPLACE">Replace selected bank</option>
                         </select>
                       </div>
                     </div>
@@ -2287,7 +2268,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       className="space-y-1.5"
                     >
                       <label className="block text-ink-2 font-medium">
-                        2. Or Paste Google Sheets / Spreadsheet Share Link
+                        2. Or paste Google Sheets / spreadsheet share link
                       </label>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <input
@@ -2317,7 +2298,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   {/* Right 5 Cols: Single Question Manual Entry */}
                   <div className="lg:col-span-5 bg-surface-2 border border-line rounded-xl p-4 space-y-3 text-xs">
                     <h3 className="font-bold text-ink">
-                      Add Single Question Manually
+                      Add a question
                     </h3>
                     <form
                       onSubmit={handleAddQuestionToBank}
@@ -2354,7 +2335,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           >
                             <option value="INTERNSHIP">Internship</option>
                             <option value="SOFTWARE_DEVELOPMENT">
-                              Full-Time Placement
+                              Full-Time placement
                             </option>
                           </select>
                         </div>
@@ -2402,7 +2383,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                           <span className="text-muted">
-                            Correct Answer:
+                            Correct answer:
                           </span>
                           <select
                             value={qbCorrectIdx}
@@ -2423,7 +2404,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           className="px-4 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold flex items-center gap-1 transition"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          Add Question
+                          Add question
                         </button>
                       </div>
                     </form>
@@ -2457,11 +2438,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
               <div>
                 <h2 className="text-lg font-bold text-ink flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-maroon-700" />
-                  Students Directory
+                  Students
                 </h2>
                 <p className="text-xs text-muted mt-1">
-                  Search registered students and open their complete academic,
-                  personal, project and placement profile.
+                  Search registered students and open their full profile.
                 </p>
               </div>
 
@@ -2483,8 +2463,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <thead>
                   <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                     <th className="py-3 pr-4">Student</th>
-                    <th className="py-3 pr-4">Department / Organization</th>
-                    <th className="py-3 pr-4">Registration Status</th>
+                    <th className="py-3 pr-4">Department / organization</th>
+                    <th className="py-3 pr-4">Registration status</th>
                     <th className="py-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -2521,7 +2501,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           onClick={() => void handleOpenCoordinatorDossier(reg)}
                           className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
                         >
-                          Full Profile
+                          Full profile
                         </button>
                       </td>
                     </tr>
@@ -2557,12 +2537,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <Calendar className="w-5 h-5 text-maroon-700" />
                     <div>
                       <h3 className="text-sm font-bold text-ink">
-                        1-on-1 Viva &amp; Mentoring Slot — Schedule &amp;
-                        Instructor Feedback
+                        Viva slot and feedback
                       </h3>
                       <p className="text-xs text-muted">
-                        Assigned by the Training Coordinator and evaluated live
-                        by your IITM Examiner
+                        Set by the training coordinator and assessed live by your examiner.
                       </p>
                     </div>
                   </div>
@@ -2628,8 +2606,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         {myRequestedPoolSlot ? (
                           <div className="p-3 rounded-lg bg-maroon-50 border border-maroon-100 text-maroon-700 space-y-1">
                             <div className="font-semibold text-ink">
-                              Preferred Slot Selected — Awaiting Coordinator
-                              Allotment
+                              Preferred slot selected: Awaiting coordinator
+                              allotment
                             </div>
                             <div>
                               Date:{" "}
@@ -2646,22 +2624,22 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                               </strong>
                             </div>
                             <div className="text-[11px] text-muted">
-                              You may select only 1 slot. Once the Training
-                              Coordinator confirms your allotment, it will
-                              appear above as Scheduled.
+                              You may select only 1 slot. Once the training
+                              coordinator confirms your allotment, it will
+                              appear above as scheduled.
                             </div>
                           </div>
                         ) : !progCheck.eligibleForOneOnOne ? (
                           <div className="text-muted">
                             Complete Level 1, Level 2, and your required IIC
-                            Activity Points to unlock 1-on-1 Viva slot
+                            activity points to unlock one-on-one viva slot
                             selection.
                           </div>
                         ) : openPoolSlots.length === 0 ? (
                           <div className="text-muted">
-                            No open Examiner slots have been published by the
-                            Training Coordinator yet. Check back once the
-                            Examiner availability sheet is uploaded.
+                            No open examiner slots have been published by the
+                            training coordinator yet. Check back once the
+                            examiner availability sheet is uploaded.
                           </div>
                         ) : (
                           <div className="space-y-2.5">
@@ -2672,7 +2650,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             )}
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-success">
-                                Level 3 Unlocked — Pick Your Preferred 1-on-1
+                                Level 3 unlocked: Pick your preferred one-on-one
                                 Viva Slot (1 Choice Only)
                               </span>
                               <span className="text-[11px] text-muted">
@@ -2725,7 +2703,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                       <div className="p-3 rounded-xl bg-surface-2 border border-line">
                         <span className="text-[11px] text-muted block">
-                          Scheduled Date
+                          Scheduled date
                         </span>
                         <span className="font-semibold text-ink mt-0.5 block">
                           {latestSlot.date}
@@ -2733,7 +2711,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       </div>
                       <div className="p-3 rounded-xl bg-surface-2 border border-line">
                         <span className="text-[11px] text-muted block">
-                          Slot Time
+                          Slot time
                         </span>
                         <span className="font-semibold text-info mt-0.5 block">
                           {latestSlot.slotTime}
@@ -2741,7 +2719,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       </div>
                       <div className="p-3 rounded-xl bg-surface-2 border border-line">
                         <span className="text-[11px] text-muted block">
-                          Assigned Instructor
+                          Assigned instructor
                         </span>
                         <span className="font-semibold text-maroon-700 mt-0.5 block">
                           {latestSlot.instructor}
@@ -2841,7 +2819,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           !latestSlot.isPlacementReady && (
                             <div className="p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning">
                               <span className="font-semibold block mb-1">
-                                Recommended Next Steps from Instructor:
+                                Recommended next steps from instructor:
                               </span>
                               <ul className="list-disc list-inside space-y-0.5">
                                 {latestSlot.remedialTasks.map(
@@ -2883,7 +2861,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <div>
                       <h2 className="text-base font-bold text-ink flex items-center gap-2">
                         <Award className="w-5 h-5 text-maroon-700" />
-                        3-Level Placement Training & IIC Activity Points Tracker
+                        Training progress
                       </h2>
                       <p className="text-xs text-muted mt-0.5">
                         Domain:{" "}
@@ -2912,7 +2890,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       }`}
                     >
                       {prog.overallPlacementReady
-                        ? "PLACEMENT READY — OPPORTUNITIES UNLOCKED"
+                        ? "Placement ready: jobs unlocked"
                         : prog.eligibleForOneOnOne
                           ? "ELIGIBLE FOR 1-ON-1 EXAMINER SESSION"
                           : `TRAINING & ACTIVITY POINTS IN PROGRESS (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} PTS)`}
@@ -2945,7 +2923,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </div>
                     <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                       <span className="text-muted block">
-                        Parallel IIC Activity Points
+                        Parallel IIC activity points
                       </span>
                       <span
                         className={`font-bold mt-1 block ${prog.meetsTableMinimums ? "text-success" : "text-warning"}`}
@@ -2960,7 +2938,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     </div>
                     <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                       <span className="text-muted block">
-                        Level 3 • 1-on-1 Examiner Session
+                        Level 3 • one-on-one examiner session
                       </span>
                       <span
                         className={`font-bold mt-1 block ${prog.oneOnOneCleared ? "text-success" : prog.eligibleForOneOnOne ? "text-maroon-700" : "text-muted"}`}
@@ -2968,7 +2946,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         {prog.oneOnOneCleared
                           ? "Readiness: Yes (Cleared)"
                           : prog.eligibleForOneOnOne
-                            ? "Unlocked — Ready for 1-on-1"
+                            ? "Unlocked: ready for the viva"
                             : `Locked (Need ${prog.requiredTotalPoints} Pts)`}
                       </span>
                     </div>
@@ -3104,7 +3082,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         </button>
                                       ) : (
                                         <span className="text-faint font-semibold">
-                                          Max 2 Attempts Used
+                                          Max 2 attempts used
                                         </span>
                                       )}
                                     </div>
@@ -3141,7 +3119,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-base font-bold text-ink">
-                        IIC Placement Activity Points Portal (1-Year Validity)
+                        Activity points (valid for one year)
                       </h3>
                       <p className="text-xs text-muted mt-0.5">
                         Table 1 (Common):{" "}
@@ -3192,7 +3170,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-maroon-700 bg-maroon-50 border border-maroon-100 px-3 py-2 rounded-lg">
                       <span>
-                        <strong>Google Drive Submission Rule:</strong> Upload
+                        <strong>Google Drive submission rule:</strong> Upload
                         your PDF certificate or JPG screenshot to your{" "}
                         <code className="text-ink">@ds.study.iitm.ac.in</code>{" "}
                         Google Drive, set sharing to{" "}
@@ -3239,7 +3217,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       </div>
                       <div className="md:col-span-2">
                         <label className="block text-muted mb-1">
-                          Completion Date
+                          Completion date
                         </label>
                         <input
                           type="date"
@@ -3256,7 +3234,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           type="submit"
                           className="w-full py-2 px-3 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
                         >
-                          Submit Drive Link
+                          Submit Drive link
                         </button>
                       </div>
                     </div>
@@ -3268,12 +3246,12 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <thead>
                         <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                           <th className="py-2 pr-3">Table</th>
-                          <th className="py-2 px-3">Topic & Activity</th>
+                          <th className="py-2 px-3">Topic & activity</th>
                           <th className="py-2 px-3">Points</th>
                           <th className="py-2 px-3">
-                            Submitted PDF / JPG Evidence
+                            Submitted PDF / JPG evidence
                           </th>
-                          <th className="py-2 pl-3">Coordinator Status</th>
+                          <th className="py-2 pl-3">Coordinator status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -3318,7 +3296,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                           }
                                           className="text-maroon-700 hover:underline font-semibold"
                                         >
-                                          Preview Drive File
+                                          Preview Drive file
                                         </button>
                                       )}
                                       <span className="text-faint">
@@ -3341,16 +3319,16 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   ) : sub.reviewStatus ===
                                     "PENDING_COORDINATOR" ? (
                                     <span className="px-2 py-0.5 rounded-full bg-warning-bg text-warning font-semibold">
-                                      Awaiting Coordinator
+                                      Awaiting coordinator
                                     </span>
                                   ) : (
                                     <span className="px-2 py-0.5 rounded-full bg-danger-bg text-danger font-semibold">
-                                      Rejected — Re-upload
+                                      Rejected: Re-upload
                                     </span>
                                   )
                                 ) : (
                                   <span className="px-2 py-0.5 rounded-full bg-[#efecea] text-muted">
-                                    Not Submitted
+                                    Not submitted
                                   </span>
                                 )}
                               </td>
@@ -3373,11 +3351,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div className="flex items-center gap-2">
                     <BookOpen className="w-5 h-5 text-maroon-700" />
                     <h2 className="font-semibold text-ink">
-                      Domain & Track Assessments
+                      Domain quizzes
                     </h2>
                   </div>
                   <span className="text-[11px] px-2 py-0.5 rounded bg-surface-2 border border-line text-muted">
-                    15 Random Qs • 30m
+                    15 Random qs • 30m
                   </span>
                 </div>
 
@@ -3448,14 +3426,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="flex items-center gap-2 mb-4">
                   <Award className="w-5 h-5 text-success" />
                   <h2 className="font-semibold text-ink">
-                    Verified Skill Credentials
+                    Verified skills
                   </h2>
                 </div>
 
                 {badges.length === 0 ? (
                   <p className="text-xs text-muted bg-surface-2 border border-line rounded-xl p-4">
                     Score ≥ 75% on any 15-question randomized assessment to mint
-                    a verified IITM Skill Badge.
+                    a verified IITM skill badge.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -3504,7 +3482,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 {!isQuizActive && (
                   <>
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mt-4 mb-2.5">
-                      1. Learning Modules (Click to mark complete)
+                      Learning modules
                     </h3>
                     <div className="space-y-2">
                       {activeTrack.modules.map((m: any) => (
@@ -3549,8 +3527,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
                     <PlayCircle className="w-4 h-4 text-maroon-700" />
-                    2. Proctored 15-Question Random Quiz (Pass ≥{" "}
-                    {activeTrack.passThresholdPct}%)
+                    Quiz: 15 questions, pass mark{" "}
+                    {activeTrack.passThresholdPct}%
                   </h3>
                   <div className="flex items-center gap-2">
                     {isQuizActive && (
@@ -3582,8 +3560,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <EyeOff className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold text-warning">
-                      Randomized 15-Question Draw • 30:00 Timer • Zero
-                      Tab-Switch Tolerance:
+                      Randomized 15-question draw • 30:00 timer • zero
+                      Tab-Switch tolerance:
                     </span>{" "}
                     {Math.min(15, activePoolSize)} questions are randomly drawn
                     from the{" "}
@@ -3691,18 +3669,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
               <div>
                 <h2 className="font-semibold text-ink">
                   {user.role === "EXAMINER"
-                    ? "1-on-1 Viva & Placement Readiness Evaluation"
-                    : "3. Final Stage: Examiner Interview & Placement Readiness Evaluation"}
+                    ? "Viva evaluation"
+                    : "Viva evaluation"}
                 </h2>
                 <p className="text-xs text-muted">
-                  Examiner panel evaluates observed skillsets, 1–5 competency
-                  ratings, readiness, and remedial action tasks
+                  Examiners rate each skill from 1 to 5, record a readiness verdict and set follow-up tasks.
                 </p>
               </div>
             </div>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-surface-2 border border-line text-ink-2">
-              Active Role: {user.role}
-            </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -3711,8 +3685,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 space-y-2">
                   <p className="font-semibold text-maroon-700">
                     {user.role === "STUDENT"
-                      ? "Student View — Examiner Interview Rubric Locked"
-                      : "Coordinator Governance View — Examiner Rubric Restricted to Approved Examiners"}
+                      ? "Only your examiner can fill in this form"
+                      : "Only approved examiners can submit viva scores"}
                   </p>
                   <p className="text-muted">
                     {user.role === "STUDENT"
@@ -3726,7 +3700,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold text-maroon-700 block">
-                          Scheduled 1-on-1 Viva Slots (Synced from Training
+                          Scheduled one-on-one viva slots (synced from training
                           Coordinator)
                         </span>
                         <span className="text-[11px] text-muted">
@@ -3745,7 +3719,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 : "bg-white text-muted"
                             }`}
                           >
-                            My Slots
+                            My slots
                           </button>
                           <button
                             type="button"
@@ -3785,7 +3759,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       const listToRender = visibleSlots;
                       return listToRender.length === 0 ? (
                         <p className="text-muted text-[11px]">
-                          No 1-on-1 slots scheduled yet.
+                          No one-on-one slots scheduled yet.
                         </p>
                       ) : (
                         <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
@@ -3976,7 +3950,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="p-3 rounded-xl bg-surface-2 border border-line flex items-center justify-between">
                         <span className="text-ink-2 font-medium">
-                          Readiness for Placement
+                          Readiness for placement
                         </span>
                         <div className="flex gap-1.5">
                           <button
@@ -3999,7 +3973,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                 : "bg-white text-muted"
                             }`}
                           >
-                            Not Ready
+                            Not ready
                           </button>
                         </div>
                       </div>
@@ -4007,7 +3981,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       <div className="p-3 rounded-xl bg-surface-2 border border-line flex items-center justify-between">
                         <span className="text-ink-2 font-medium flex items-center gap-1">
                           <Star className="w-3.5 h-3.5 text-warning" />
-                          Performing Exceptionally Good
+                          Performing exceptionally good
                         </span>
                         <input
                           type="checkbox"
@@ -4023,7 +3997,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     {!isPlacementReady && (
                       <div>
                         <label className="block text-warning font-semibold mb-1">
-                          Mandatory Remedial Tasks for Student (one task per
+                          Mandatory remedial tasks for student (one task per
                           line)
                         </label>
                         <textarea
@@ -4039,7 +4013,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                     <div>
                       <label className="block text-muted mb-1">
-                        Examiner Remarks
+                        Examiner remarks
                       </label>
                       <input
                         type="text"
@@ -4054,7 +4028,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       type="submit"
                       className="w-full py-2.5 px-4 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
                     >
-                      Record Final Examiner Interview Evaluation
+                      Record final examiner interview evaluation
                     </button>
                   </form>
                 </>
@@ -4103,10 +4077,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <>
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                       {user.role === "STUDENT"
-                        ? `Your Recorded Examiner Viva Evaluations (${visibleEvaluations.length})`
+                        ? `Your viva evaluations (${visibleEvaluations.length})`
                         : user.role === "EXAMINER"
-                          ? `Your Recorded Examiner Viva Evaluations (${visibleEvaluations.length})`
-                          : `Recorded Examiner Viva Evaluations (${visibleEvaluations.length})`}
+                          ? `Your viva evaluations (${visibleEvaluations.length})`
+                          : `Viva evaluations (${visibleEvaluations.length})`}
                     </h3>
 
                     {visibleEvaluations.length === 0 ? (
@@ -4224,7 +4198,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             ev.remedialTasks.length > 0 && (
                               <div className="p-3 rounded-lg bg-warning-bg border border-[#f1d9a8]">
                                 <p className="font-semibold text-warning mb-1">
-                                  Assigned Tasks Before Placement Readiness:
+                                  Assigned tasks before placement readiness:
                                 </p>
                                 <ul className="list-disc list-inside text-warning space-y-0.5">
                                   {ev.remedialTasks.map((t: any, i: any) => (
@@ -4243,8 +4217,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-base font-bold text-ink">
-                                  {coordinatorDossier.reg.fullName} — Student
-                                  Dossier
+                                  {coordinatorDossier.reg.fullName} 
                                 </h2>
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
@@ -4281,7 +4254,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <div className="p-5 space-y-4">
                             {coordinatorDossier.loading && (
                               <p className="text-sm text-muted">
-                                Loading canonical Student Dossier...
+                                Loading canonical student dossier...
                               </p>
                             )}
 
@@ -4350,7 +4323,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                       <div className="space-y-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                           <h4 className="text-[11px] font-semibold text-maroon-700">
-                                            Official Academic Scorecard
+                                            Grade card
                                           </h4>
                                           {p.marksheet_drive_url ||
                                           p.marksheet_file_name ? (
@@ -4362,7 +4335,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                                   rel="noreferrer"
                                                   className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                                                 >
-                                                  Open Scorecard Drive Link ↗
+                                                  Open scorecard Drive link
                                                 </a>
                                               )}
                                               <button
@@ -4393,7 +4366,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                             </div>
                                           ) : (
                                             <span className="text-[11px] text-warning">
-                                              No BS Scorecard Drive link saved
+                                              No BS scorecard Drive link saved
                                               yet
                                             </span>
                                           )}
@@ -4426,7 +4399,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                           </div>
                                           <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
                                             <div className="text-[10px] text-muted">
-                                              Roll Number
+                                              Roll number
                                             </div>
                                             <div className="text-sm font-semibold text-ink mt-0.5 font-mono">
                                               {d.roll_number || "—"}
@@ -4443,7 +4416,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                           </div>
                                           <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
                                             <div className="text-[10px] text-muted">
-                                              Standing / Backlogs
+                                              Standing / backlogs
                                             </div>
                                             <div className="text-xs font-semibold text-ink mt-0.5">
                                               {d.academic_standing || "—"} (
@@ -4537,7 +4510,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                                     rel="noreferrer"
                                                     className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                                                   >
-                                                    Open Drive Link ↗
+                                                    Open Drive link
                                                   </a>
                                                 )}
                                                 <button
@@ -4674,7 +4647,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               rel="noreferrer"
                                               className="px-2.5 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink text-[11px] font-semibold"
                                             >
-                                              GitHub ↗
+                                              GitHub
                                             </a>
                                           )}
                                           {p.linkedin_url && (
@@ -4684,7 +4657,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               rel="noreferrer"
                                               className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                             >
-                                              LinkedIn ↗
+                                              LinkedIn
                                             </a>
                                           )}
                                           {p.kaggle_url && (
@@ -4694,7 +4667,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               rel="noreferrer"
                                               className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                             >
-                                              Kaggle ↗
+                                              Kaggle
                                             </a>
                                           )}
                                           {p.portfolio_url && (
@@ -4704,7 +4677,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               rel="noreferrer"
                                               className="px-2.5 py-1 rounded bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                                             >
-                                              Portfolio ↗
+                                              Portfolio
                                             </a>
                                           )}
                                         </div>
@@ -4781,7 +4754,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                                     rel="noreferrer"
                                                     className="text-info hover:underline"
                                                   >
-                                                    Repository ↗
+                                                    Repository
                                                   </a>
                                                 )}
                                                 {project.live_url && (
@@ -4791,7 +4764,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                                     rel="noreferrer"
                                                     className="text-success hover:underline"
                                                   >
-                                                    Live Project ↗
+                                                    Live project
                                                   </a>
                                                 )}
                                               </div>
@@ -4848,11 +4821,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     content: (
                                       <div className="space-y-2.5">
                                         <div className="text-[11px] text-maroon-700">
-                                          Stage 3 Vetting Record
+                                          Stage 3 vetting record
                                         </div>
                                         {studentEvals.length === 0 ? (
                                           <p className="text-muted">
-                                            No 1-on-1 Examiner Viva evaluations
+                                            No one-on-one examiner viva evaluations
                                             recorded for this candidate yet.
                                           </p>
                                         ) : (
@@ -4948,8 +4921,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                                     0 && (
                                                     <div className="p-2.5 rounded-lg bg-warning-bg border border-[#f1d9a8]">
                                                       <p className="font-semibold text-warning mb-1">
-                                                        Assigned Tasks Before
-                                                        Placement Readiness:
+                                                        Assigned tasks before
+                                                        placement readiness:
                                                       </p>
                                                       <ul className="list-disc list-inside text-warning space-y-0.5">
                                                         {ev.remedialTasks.map(
@@ -5002,7 +4975,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               rel="noreferrer"
                                               className="px-2 py-1 rounded bg-info-bg text-info text-[10px] font-semibold"
                                             >
-                                              Pop Out ↗
+                                              Pop out
                                             </a>
                                             <button
                                               type="button"
@@ -5011,7 +4984,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               }
                                               className="px-2 py-1 rounded bg-[#efecea] text-ink-2 text-[10px] font-semibold"
                                             >
-                                              Close Viewer ✕
+                                              Close viewer ✕
                                             </button>
                                           </div>
                                         </div>

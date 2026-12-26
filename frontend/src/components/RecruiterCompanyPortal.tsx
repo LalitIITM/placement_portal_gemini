@@ -54,7 +54,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                Verified Employer Dossier • IITM BS Placement Cell
+                Verified employer dossier • IITM BS placement cell
               </span>
               <span className="px-2 py-0.5 rounded-full bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
                 {matchedRecReg?.status === "APPROVED"
@@ -111,7 +111,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
                 <span className="text-[11px] text-muted block">
-                  Hiring / Job Locations
+                  Hiring / job locations
                 </span>
                 <span className="font-semibold text-info mt-0.5 block">
                   {companyInfo.hiringLocations}
@@ -172,7 +172,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                   rel="noreferrer"
                   className="text-maroon-700 hover:text-maroon-700 underline"
                 >
-                  Company Website ↗
+                  Company website
                 </a>
                 {companyInfo.companyLinkedinUrl && (
                   <a
@@ -181,7 +181,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                     rel="noreferrer"
                     className="text-info hover:text-info underline"
                   >
-                    Company LinkedIn ↗
+                    Company LinkedIn
                   </a>
                 )}
               </div>
@@ -218,7 +218,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Company Name
+                  Company name
                 </label>
                 <input
                   type="text"
@@ -235,7 +235,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Headquarters City
+                  Headquarters city
                 </label>
                 <input
                   type="text"
@@ -252,7 +252,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Hiring / Job Locations
+                  Hiring / job locations
                 </label>
                 <input
                   type="text"
@@ -272,7 +272,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Work Mode
+                  Work mode
                 </label>
                 <select
                   value={activeDraft.workMode}
@@ -293,7 +293,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Target Roles
+                  Target roles
                 </label>
                 <input
                   type="text"
@@ -310,7 +310,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
               </div>
               <div>
                 <label className="block text-[11px] text-muted mb-1">
-                  Compensation / Stipend Band
+                  Compensation / stipend band
                 </label>
                 <input
                   type="text"
@@ -329,7 +329,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
 
             <div>
               <label className="block text-[11px] text-muted mb-1">
-                About the Company
+                About the company
               </label>
               <textarea
                 rows={2}
@@ -350,7 +350,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-success hover:bg-[#17643f] text-white font-semibold"
               >
-                Save Company Profile
+                Save company profile
               </button>
             </div>
           </form>

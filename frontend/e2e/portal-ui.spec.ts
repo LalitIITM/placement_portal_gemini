@@ -541,15 +541,15 @@ test.describe("Multi-Role Dashboard UI Verification", () => {
     await govTab.click();
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     await expect(page.locator("body")).toContainText(
-      /Quiz Question Bank Database/i,
+      /Four quiz pools/i,
     );
 
     const createForm = page

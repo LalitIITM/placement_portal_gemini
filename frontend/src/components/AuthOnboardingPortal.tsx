@@ -254,8 +254,8 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
             <h1 className="text-xl font-bold text-ink">
               {googleCredential
-                ? "Complete Your Student Profile"
-                : "New Student Registration"}
+                ? "Complete your profile"
+                : "Student registration"}
             </h1>
 
             <p className="text-xs text-muted mt-0.5">
@@ -293,11 +293,11 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             <div className="p-4 rounded-xl bg-warning-bg border border-[#f1d9a8] text-warning text-xs space-y-1.5">
               <div className="font-semibold flex items-center gap-2 text-warning">
                 <XCircle className="w-4 h-4 shrink-0" />
-                Eligibility Requirement Not Met
+                Eligibility requirement not met
               </div>
               <p>{eligibilityVerdict.message}</p>
               <p className="text-[11px] text-warning">
-                Rule: Internship requires minimum 1 Diploma in the exact chosen
+                Rule: Internship requires minimum 1 diploma in the exact chosen
                 domain (Diploma in Data Science for Data Science; Diploma in
                 Programming for Software Development). Full-Time placement
                 requires minimum BSc Pass.
@@ -579,7 +579,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   }
                   className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
-                  <option value="">Select Gender</option>
+                  <option value="">Select gender</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
@@ -601,7 +601,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   }
                   className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
-                  <option value="">Select State</option>
+                  <option value="">Select state</option>
                   {INDIAN_STATES.map((st) => (
                     <option key={st} value={st}>
                       {st}
@@ -650,7 +650,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="STANDALONE">Standalone</option>
-                  <option value="DUAL_DEGREE">Dual Degree</option>
+                  <option value="DUAL_DEGREE">Dual degree</option>
                 </select>
               </div>
             </div>
@@ -682,11 +682,11 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   >
                     <option value="BS_DATA_SCIENCE">BS Data Science</option>
                     <option value="BS_ELECTRONIC_SYSTEMS">
-                      BS Electronic Systems
+                      BS electronic systems
                     </option>
-                    <option value="BS_AEROSPACE">BS Aerospace</option>
+                    <option value="BS_AEROSPACE">BS aerospace</option>
                     <option value="BS_DATA_SCIENCE_MANAGEMENT">
-                      BS Data Science in Management
+                      BS Data Science in management
                     </option>
                   </select>
                 </div>
@@ -725,8 +725,8 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   >
                     <option value="FOUNDATION">Foundation</option>
                     <option value="DIPLOMA">Diploma</option>
-                    <option value="BSC">BSc Pass</option>
-                    <option value="BS">BS Level</option>
+                    <option value="BSC">BSc pass</option>
+                    <option value="BS">BS level</option>
                   </select>
                 </div>
 
@@ -788,7 +788,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="p-3 rounded-lg bg-success-bg border border-[#bfe0cd] text-success text-xs flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
-                    <strong>Both IITM Diplomas Automatically Verified:</strong>{" "}
+                    <strong>Both IITM diplomas automatically verified:</strong>{" "}
                     {studentDraft.programLevel} level confirms completion of
                     both Diploma in Data Science and Diploma in Programming
                     (eligible for Internship, Full-Time, or Both).
@@ -814,7 +814,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         className="rounded border-line-strong text-maroon-700 focus:ring-maroon-700/25"
                       />
                       <span className="text-ink">
-                        Diploma in Data Science Completed
+                        Diploma in Data Science completed
                       </span>
                     </label>
                     <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white border border-line cursor-pointer hover:border-maroon-100">
@@ -830,7 +830,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         className="rounded border-line-strong text-maroon-700 focus:ring-maroon-700/25"
                       />
                       <span className="text-ink">
-                        Diploma in Programming Completed
+                        Diploma in programming completed
                       </span>
                     </label>
                   </div>
@@ -1086,10 +1086,10 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold mb-2">
                 <BadgeCheck className="w-4 h-4" />
-                Step 2 of 2 • Eligibility Verified
+                Step 2 of 2 • eligibility verified
               </div>
               <h1 className="text-xl font-bold text-ink">
-                Placement Portal Registration Fee
+                Registration fee
               </h1>
             </div>
             <button
@@ -1106,7 +1106,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-success">
-                  Eligibility Check Passed
+                  Eligibility check passed
                 </p>
                 <p className="mt-0.5">{eligibilityVerdict.message}</p>
               </div>
@@ -1115,17 +1115,17 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
           <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-muted">Candidate Name</span>
+              <span className="text-muted">Candidate name</span>
               <span className="text-ink font-semibold">
                 {studentDraft.fullName}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">IITM Email</span>
+              <span className="text-muted">IITM email</span>
               <span className="text-ink">{studentDraft.email}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">Selected Track & Domain</span>
+              <span className="text-muted">Selected track & domain</span>
               <span className="text-maroon-700 font-semibold">
                 {studentDraft.applyingTrack} •{" "}
                 {studentDraft.targetDomain === "DATA_SCIENCE"
@@ -1134,7 +1134,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">Program Level / CGPA</span>
+              <span className="text-muted">Program level / CGPA</span>
               <span className="text-ink">
                 {studentDraft.programLevel} • {studentDraft.cgpa} CGPA
               </span>
@@ -1144,12 +1144,12 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
           {/* Payment Gateway Placeholder */}
           <div className="p-5 rounded-xl bg-maroon-50 border border-dashed border-maroon-100 text-center space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-maroon-700">
-              Payment Gateway Integration Placeholder
+              Payment gateway integration placeholder
             </p>
             <p className="text-xs text-muted">
-              Official IITM Payment Gateway link will be embedded here. Click
+              Official IITM payment gateway link will be embedded here. Click
               below to confirm payment and submit your verified registration for
-              Placement Admin approval.
+              placement admin approval.
             </p>
           </div>
 
@@ -1361,14 +1361,14 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                     Examiner Credentials &amp; Viva Calibration
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-100">
-                    Level 3 Stage 3 Panel
+                    Level 3 Stage 3 panel
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Examiner Category *
+                      Examiner category *
                     </label>
                     <select
                       value={examinerDraft.category}
@@ -1382,10 +1382,10 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs text-ink focus:outline-none focus:border-maroon-700"
                     >
                       <option value="INDUSTRY_MENTOR">
-                        Industry Mentor / Senior Engineer
+                        Industry mentor / senior engineer
                       </option>
                       <option value="IITM_FACULTY">
-                        IITM Faculty / Instructor
+                        IITM faculty / instructor
                       </option>
                       <option value="IITM_RESEARCH_TA">
                         IITM PhD / MS Scholar / TA
@@ -1398,7 +1398,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Mobile / WhatsApp Number *
+                      Mobile / WhatsApp number *
                     </label>
                     <input
                       type="tel"
@@ -1419,7 +1419,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Current Organization / Institution *
+                      Current organization / institution *
                     </label>
                     <input
                       type="text"
@@ -1438,7 +1438,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Current Designation / Role *
+                      Current designation / role *
                     </label>
                     <input
                       type="text"
@@ -1459,7 +1459,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Total Experience (Years) *
+                      Total experience (years) *
                     </label>
                     <input
                       type="number"
@@ -1481,7 +1481,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Primary Evaluation Domain *
+                      Primary evaluation domain *
                     </label>
                     <select
                       value={examinerDraft.evaluationDomain}
@@ -1509,7 +1509,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                 <div>
                   <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                    Core Technical Specializations *
+                    Core technical specializations *
                   </label>
                   <input
                     type="text"
@@ -1529,7 +1529,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      LinkedIn Profile URL *
+                      LinkedIn profile URL *
                     </label>
                     <input
                       type="url"
@@ -1568,7 +1568,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Weekly 1-on-1 Viva Capacity *
+                      Weekly one-on-one viva capacity *
                     </label>
                     <select
                       value={examinerDraft.weeklyVivaCapacity}
@@ -1589,7 +1589,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Preferred Viva Window *
+                      Preferred viva window *
                     </label>
                     <select
                       value={examinerDraft.preferredTimeWindow}
@@ -1645,7 +1645,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                     className="mt-0.5 rounded border-line-strong bg-white text-maroon-700"
                   />
                   <span>
-                    I confirm objectivity in 1-on-1 viva evaluations, agree to
+                    I confirm objectivity in one-on-one viva evaluations, agree to
                     maintain strict confidentiality of student
                     resumes/scorecards, and will disclose any conflict of
                     interest. *
@@ -1661,14 +1661,14 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                     Corporate Organization &amp; Recruiter Verification
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
-                    Employer Onboarding
+                    Employer onboarding
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Company / Organization Legal Name *
+                      Company / organization legal name *
                     </label>
                     <input
                       type="text"
@@ -1689,7 +1689,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Organization Category *
+                      Organization category *
                     </label>
                     <select
                       value={recruiterDraft.companyType}
@@ -1705,12 +1705,12 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs text-ink focus:outline-none focus:border-maroon-700"
                     >
                       <option value="PRODUCT">
-                        Product Engineering Company
+                        Product engineering company
                       </option>
                       <option value="MNC_ENTERPRISE">
-                        MNC / Global Enterprise
+                        MNC / global enterprise
                       </option>
-                      <option value="STARTUP">High-Growth Startup</option>
+                      <option value="STARTUP">High-Growth startup</option>
                       <option value="CONSULTING_ANALYTICS">
                         Consulting &amp; Data Analytics
                       </option>
@@ -1724,7 +1724,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Company Size *
+                      Company size *
                     </label>
                     <select
                       value={recruiterDraft.companySize}
@@ -1738,13 +1738,13 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       }
                       className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs text-ink focus:outline-none focus:border-maroon-700"
                     >
-                      <option value="1–50 employees">1–50 employees</option>
-                      <option value="51–250 employees">51–250 employees</option>
+                      <option value="1–50 employees">1 to 50 employees</option>
+                      <option value="51–250 employees">51 to 250 employees</option>
                       <option value="251–1,000 employees">
-                        251–1,000 employees
+                        251 to 1,000 employees
                       </option>
                       <option value="1,001–10,000 employees">
-                        1,001–10,000 employees
+                        1,001 to 10,000 employees
                       </option>
                       <option value="10,000+ Enterprise">
                         10,000+ Enterprise
@@ -1774,7 +1774,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Work Mode Policy *
+                      Work mode policy *
                     </label>
                     <select
                       value={recruiterDraft.workMode}
@@ -1789,9 +1789,9 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       }
                       className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs text-ink focus:outline-none focus:border-maroon-700"
                     >
-                      <option value="HYBRID">Hybrid (Office + WFH)</option>
+                      <option value="HYBRID">Hybrid (office + WFH)</option>
                       <option value="ONSITE">On-Site / In-Office</option>
-                      <option value="REMOTE">Remote (India-wide)</option>
+                      <option value="REMOTE">Remote (india-wide)</option>
                       <option value="FLEXIBLE">
                         Flexible / Role-Dependent
                       </option>
@@ -1823,7 +1823,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Hiring / Job Location(s) *
+                      Hiring / job location(s) *
                     </label>
                     <input
                       type="text"
@@ -1846,7 +1846,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Corporate Website URL *
+                      Corporate website URL *
                     </label>
                     <input
                       type="url"
@@ -1908,7 +1908,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Your Designation / Title *
+                      Your designation / title *
                     </label>
                     <input
                       type="text"
@@ -1929,7 +1929,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Direct Mobile Number *
+                      Direct mobile number *
                     </label>
                     <input
                       type="tel"
@@ -1952,7 +1952,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Recruiter LinkedIn Profile URL *
+                      Recruiter LinkedIn profile URL *
                     </label>
                     <input
                       type="url"
@@ -1995,7 +1995,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Hiring Engagement Track *
+                      Hiring engagement track *
                     </label>
                     <select
                       value={recruiterDraft.hiringMode}
@@ -2015,14 +2015,14 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                         Full-Time Roles Only (FTE)
                       </option>
                       <option value="INTERNSHIP">
-                        Summer / Term Internships Only
+                        Summer / term internships only
                       </option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Expected Hiring Volume *
+                      Expected hiring volume *
                     </label>
                     <select
                       value={recruiterDraft.expectedHeadcount}
@@ -2036,9 +2036,9 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                       }
                       className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs text-ink focus:outline-none focus:border-maroon-700"
                     >
-                      <option value="1–5 hires">1–5 hires</option>
-                      <option value="5–15 hires">5–15 hires</option>
-                      <option value="15–30 hires">15–30 hires</option>
+                      <option value="1–5 hires">1 to 5 hires</option>
+                      <option value="5–15 hires">5 to 15 hires</option>
+                      <option value="15–30 hires">15 to 30 hires</option>
                       <option value="30+ hires">30+ hires</option>
                     </select>
                   </div>
@@ -2047,7 +2047,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      Target Roles *
+                      Target roles *
                     </label>
                     <input
                       type="text"
@@ -2068,7 +2068,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
 
                   <div>
                     <label className="block text-[11px] font-medium text-ink-2 mb-1">
-                      CTC / Monthly Stipend Band *
+                      CTC / monthly stipend band *
                     </label>
                     <input
                       type="text"
@@ -2102,7 +2102,7 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
                   />
                   <span>
                     I confirm I am an authorized hiring representative of this
-                    organization and agree to abide by IITM BS Placement Cell
+                    organization and agree to abide by IITM BS placement cell
                     offer-letter, compensation, and interview schedule policies.
                     *
                   </span>

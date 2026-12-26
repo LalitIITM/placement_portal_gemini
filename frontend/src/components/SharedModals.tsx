@@ -14,7 +14,7 @@ export default function SharedModals({ ctx }: { ctx: any }) {
             <div className="bg-white border border-line-strong rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-lg">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-ink">Activity Submission Evidence ({previewSubmission.id})</h3>
+                  <h3 className="text-base font-bold text-ink">Activity evidence ({previewSubmission.id})</h3>
                   <p className="text-xs text-muted">{previewSubmission.studentName}</p>
                 </div>
                 <button
@@ -77,7 +77,7 @@ export default function SharedModals({ ctx }: { ctx: any }) {
                 </button>
               </div>
               <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 space-y-2">
-                <p className="text-muted">Verified Document Link:</p>
+                <p className="text-muted">Verified document link:</p>
                 <a
                   href={driveDocPreview.url}
                   target="_blank"

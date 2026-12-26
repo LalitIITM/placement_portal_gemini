@@ -347,10 +347,10 @@ export default function StudentDossierRecords() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">
-            Student Professional Dossier
+            Projects and experience
           </h2>
           <p className="text-xs text-muted mt-1">
-            Manage your projects and professional experience.
+            Add the projects and work experience recruiters will see on your profile.
           </p>
         </div>
         <div className="flex gap-2 text-xs text-ink-2">
@@ -447,7 +447,7 @@ export default function StudentDossierRecords() {
                         rel="noreferrer"
                         className="text-info hover:underline"
                       >
-                        Live Project
+                        Live project
                       </a>
                     )}
                     {(project.start_date || project.end_date) && (
@@ -467,7 +467,7 @@ export default function StudentDossierRecords() {
             className="p-4 rounded-xl bg-surface-2 border border-line space-y-3"
           >
             <h4 className="text-sm font-medium text-ink">
-              {editingProjectId ? "Edit Project" : "Add Project"}
+              {editingProjectId ? "Edit project" : "Add project"}
             </h4>
 
             <input
@@ -589,7 +589,7 @@ export default function StudentDossierRecords() {
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <Briefcase className="w-5 h-5 text-success" />
-            <h3 className="font-semibold text-ink">Work Experience</h3>
+            <h3 className="font-semibold text-ink">Work experience</h3>
           </div>
 
           {experiences.length === 0 ? (
@@ -655,7 +655,7 @@ export default function StudentDossierRecords() {
             className="p-4 rounded-xl bg-surface-2 border border-line space-y-3"
           >
             <h4 className="text-sm font-medium text-ink">
-              {editingExperienceId ? "Edit Experience" : "Add Experience"}
+              {editingExperienceId ? "Edit experience" : "Add experience"}
             </h4>
 
             <input
@@ -697,8 +697,8 @@ export default function StudentDossierRecords() {
               className={inputClass}
             >
               <option value="INTERNSHIP">Internship</option>
-              <option value="FULL_TIME">Full Time</option>
-              <option value="PART_TIME">Part Time</option>
+              <option value="FULL_TIME">Full time</option>
+              <option value="PART_TIME">Part time</option>
               <option value="CONTRACT">Contract</option>
               <option value="RESEARCH">Research</option>
               <option value="VOLUNTEERING">Volunteering</option>

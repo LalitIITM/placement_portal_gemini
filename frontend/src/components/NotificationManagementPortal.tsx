@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Bell,
   CheckCircle2,
   Clock,
   LoaderCircle,
@@ -202,40 +201,27 @@ export default function NotificationManagementPortal() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-ink flex items-center gap-2">
-            <Bell className="w-5 h-5 text-maroon-700" />
-            Notification Management
-          </h2>
-          <p className="text-xs text-muted mt-1">
-            Create and review placement-cell notifications.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => {
-                setError("");
-                setSuccess("");
-                setView(tab.value);
-              }}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border ${
-                view === tab.value
-                  ? "bg-maroon-50 border-maroon-100 text-maroon-700"
-                  : "bg-white border-line-strong text-muted hover:text-ink"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="tabs" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={view === tab.value}
+            onClick={() => {
+              setError("");
+              setSuccess("");
+              setView(tab.value);
+            }}
+            className={`tab${view === tab.value ? " active" : ""}`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {error && (
-        <div className="rounded-lg border border-[#f2c4bf] bg-danger-bg p-3 text-sm text-danger">
+        <div className="alert alert-danger">
           {error}
         </div>
       )}

@@ -216,11 +216,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <div>
             <h2 className="text-lg font-bold text-ink flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-maroon-700" />
-              Placement Admin Executive Command Center
+              Placement overview
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Platform-wide governance, stakeholder CRUD, direct Examiner &amp;
-              Coordinator execution, and master CSV exports.
+              Accounts, drives and training across the programme. Export any directory as a CSV file.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -267,7 +266,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             </div>
           </div>
           <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Open Drives</div>
+            <div className="text-[11px] text-muted">Open drives</div>
             <div className="text-xl font-bold text-warning mt-0.5">
               {jobs.length}
             </div>
@@ -279,13 +278,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             </div>
           </div>
           <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Viva Cleared</div>
+            <div className="text-[11px] text-muted">Viva cleared</div>
             <div className="text-xl font-bold text-success mt-0.5">
               {vivaReadyCount}
             </div>
           </div>
           <div className="bg-surface-2 border border-line rounded-xl p-3">
-            <div className="text-[11px] text-muted">Offers Rolled</div>
+            <div className="text-[11px] text-muted">Offers rolled</div>
             <div className="text-xl font-bold text-maroon-700 mt-0.5">
               {offers.length}
             </div>
@@ -296,7 +295,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-semibold text-ink-2 flex items-center gap-2">
             <Upload className="w-4 h-4 text-success" />
-            Export Stakeholder Directories (Excel-Ready CSV):
+            Export stakeholder directories (Excel-Ready CSV):
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
@@ -378,7 +377,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       <div className="bg-white border border-line rounded-2xl p-6">
         <h3 className="text-sm font-bold text-ink mb-3 flex items-center gap-2">
           <Plus className="w-4 h-4 text-maroon-700" />
-          Provision New Stakeholder Account (Create User)
+          Create an account
         </h3>
         <form
           onSubmit={handleAdminCreateUser}
@@ -437,7 +436,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             }
             className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           >
-            <option value="APPROVED">APPROVED (Active)</option>
+            <option value="APPROVED">APPROVED (active)</option>
             <option value="PENDING">PENDING</option>
             <option value="REJECTED">REJECTED</option>
           </select>
@@ -457,11 +456,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <UserCheck className="w-5 h-5 text-maroon-700" />
             <div>
               <h2 className="font-semibold text-ink">
-                Master Stakeholder Directory &amp; Approval Gate (Full CRUD)
+                Accounts and approvals
               </h2>
               <p className="text-xs text-muted">
-                Inspect profiles, approve/reject registrations, edit
-                roles/departments inline, or remove accounts.
+                Review registrations, approve or reject them, edit roles and departments, or remove accounts.
               </p>
             </div>
           </div>
@@ -505,9 +503,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 <th className="py-2.5 pr-3">Reg ID</th>
                 <th className="py-2.5 pr-3">Applicant</th>
                 <th className="py-2.5 pr-3">Role</th>
-                <th className="py-2.5 pr-3">Department / Organization</th>
+                <th className="py-2.5 pr-3">Department / organization</th>
                 <th className="py-2.5 pr-3">Status</th>
-                <th className="py-2.5 text-right">Admin CRUD Actions</th>
+                <th className="py-2.5 text-right">Admin CRUD actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line text-xs">
@@ -662,7 +660,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 rel="noreferrer"
                                 className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                               >
-                                Verify LinkedIn ↗
+                                Verify LinkedIn
                               </a>
                               {reg.examinerProfileDetails.cvDriveUrl && (
                                 <button
@@ -677,7 +675,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   }
                                   className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold"
                                 >
-                                  Inline Preview CV / ID
+                                  Inline preview CV / ID
                                 </button>
                               )}
                             </div>
@@ -709,7 +707,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 rel="noreferrer"
                                 className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                               >
-                                Verify LinkedIn ↗
+                                Verify LinkedIn
                               </a>
                               <a
                                 href={
@@ -719,7 +717,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 rel="noreferrer"
                                 className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                               >
-                                Company Website ↗
+                                Company website
                               </a>
                             </div>
                           </div>
@@ -782,7 +780,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               onClick={() => handleOpenUserDossier(reg)}
                               className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold text-[11px] transition"
                             >
-                              Full Profile
+                              Full profile
                             </button>
                             {reg.status !== "APPROVED" && (
                               <button
@@ -848,11 +846,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <div>
             <h3 className="font-semibold text-ink flex items-center gap-2">
               <Briefcase className="w-4 h-4 text-success" />
-              Master Recruitment Drives Registry (Edit / Remove Any Drive)
+              All job drives
             </h3>
             <p className="text-xs text-muted">
-              Modify compensation, minimum CGPA, target domain, or remove drives
-              across all recruiters.
+              Change pay, minimum CGPA or target domain on any recruiter's drive, or remove it.
             </p>
           </div>
           <button
@@ -869,8 +866,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <thead>
               <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2 pr-3">Code</th>
-                <th className="py-2 pr-3">Company &amp; Role</th>
-                <th className="py-2 pr-3">Domain &amp; Track</th>
+                <th className="py-2 pr-3">Company &amp; role</th>
+                <th className="py-2 pr-3">Domain &amp; track</th>
                 <th className="py-2 pr-3">Compensation</th>
                 <th className="py-2 pr-3">Min CGPA</th>
                 <th className="py-2 text-right">Drive CRUD</th>
@@ -1054,11 +1051,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <div>
             <h2 className="font-semibold text-ink flex items-center gap-2">
               <Activity className="w-5 h-5 text-maroon-700" />
-              Immutable Governance &amp; Audit Trail
+              Audit log
             </h2>
             <p className="text-xs text-muted">
-              Append-only ledger capturing Registration, Assessments, Examiner
-              Evaluations &amp; Recruitment Eligibility Decisions
+              A permanent record of registrations, assessments, viva evaluations and eligibility decisions. Entries cannot be edited or deleted.
             </p>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
@@ -1070,9 +1066,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                <th className="py-2 pr-3">ID / Time</th>
-                <th className="py-2 pr-3">Actor &amp; Role</th>
-                <th className="py-2 pr-3">Action &amp; Details</th>
+                <th className="py-2 pr-3">ID / time</th>
+                <th className="py-2 pr-3">Actor &amp; role</th>
+                <th className="py-2 pr-3">Action &amp; details</th>
                 <th className="py-2 text-right">Status</th>
               </tr>
             </thead>
@@ -1190,7 +1186,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                   <div className="space-y-4 text-xs">
                     <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                       <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                        1. Account &amp; Institutional Overview
+                        Account
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="p-2.5 rounded-lg bg-white border border-line">
@@ -1224,7 +1220,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-line">
                           <div className="text-[10px] text-muted">
-                            Submitted / Registered
+                            Submitted / registered
                           </div>
                           <div className="text-xs font-semibold text-ink mt-0.5">
                             {r.submittedAt || "Active"}
@@ -1236,7 +1232,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     {r.role === "RECRUITER" && (
                       <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                         <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                          2. Corporate Recruiter Full Profile &amp; Drives (
+                          Recruiter profile and drives (
                           {postedDrives.length})
                         </h4>
                         {rec ? (
@@ -1244,7 +1240,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                               <div>
                                 <span className="text-muted">
-                                  Company Name:
+                                  Company name:
                                 </span>{" "}
                                 <span className="text-ink font-semibold">
                                   {rec.companyName}
@@ -1260,7 +1256,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Recruiter Designation:
+                                  Recruiter designation:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.designation}
@@ -1268,7 +1264,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Mobile Number:
+                                  Mobile number:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.mobileNumber || "—"}
@@ -1284,7 +1280,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Hiring Locations:
+                                  Hiring locations:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.hiringLocations || "—"}
@@ -1300,7 +1296,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Compensation Range:
+                                  Compensation range:
                                 </span>{" "}
                                 <span className="text-success font-semibold">
                                   {rec.compensationRange}
@@ -1308,7 +1304,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Target Roles:
+                                  Target roles:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.targetRoles || "—"}
@@ -1316,7 +1312,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Expected Headcount:
+                                  Expected headcount:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.expectedHeadcount || "—"}
@@ -1324,7 +1320,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Founded Year:
+                                  Founded year:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.foundedYear || "—"}
@@ -1332,7 +1328,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  CIN / GST Number:
+                                  CIN / GST number:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {rec.cinOrGstNumber || "—"}
@@ -1355,7 +1351,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
-                                  Recruiter LinkedIn ↗
+                                  Recruiter LinkedIn
                                 </a>
                               )}
                               {rec.companyLinkedinUrl && (
@@ -1365,7 +1361,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold"
                                 >
-                                  Company LinkedIn ↗
+                                  Company LinkedIn
                                 </a>
                               )}
                               {rec.companyWebsite && (
@@ -1375,14 +1371,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                                 >
-                                  Company Website ↗
+                                  Company website
                                 </a>
                               )}
                             </div>
                             {postedDrives.length > 0 && (
                               <div className="pt-2 border-t border-line space-y-1.5">
                                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                                  Posted Job Drives
+                                  Posted job drives
                                 </div>
                                 {postedDrives.map((j: any) => (
                                   <div
@@ -1411,7 +1407,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     {r.role === "EXAMINER" && (
                       <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                         <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                          2. Examiner Full Profile &amp; Evaluations (
+                          Examiner profile and evaluations (
                           {conductedEvals.length})
                         </h4>
                         {exa ? (
@@ -1427,7 +1423,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Mobile Number:
+                                  Mobile number:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {exa.mobileNumber || "—"}
@@ -1459,7 +1455,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Evaluation Domain:
+                                  Evaluation domain:
                                 </span>{" "}
                                 <span className="text-success font-semibold">
                                   {exa.evaluationDomain}
@@ -1467,7 +1463,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Weekly Viva Capacity:
+                                  Weekly viva capacity:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {exa.weeklyVivaCapacity} slots / week
@@ -1475,7 +1471,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Preferred Time Window:
+                                  Preferred time window:
                                 </span>{" "}
                                 <span className="text-ink">
                                   {exa.preferredTimeWindow || "—"}
@@ -1491,7 +1487,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               </div>
                               <div>
                                 <span className="text-muted">
-                                  Conflict of Interest Policy:
+                                  Conflict of interest policy:
                                 </span>{" "}
                                 <span className="text-success">
                                   {exa.coiAccepted ? "Accepted ✓" : "Pending"}
@@ -1506,7 +1502,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
-                                  Verify LinkedIn ↗
+                                  Verify LinkedIn
                                 </a>
                               )}
                               {exa.portfolioOrScholarUrl && (
@@ -1516,7 +1512,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   rel="noreferrer"
                                   className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
-                                  Portfolio / Scholar ↗
+                                  Portfolio / Scholar
                                 </a>
                               )}
                               {exa.cvDriveUrl && (
@@ -1531,14 +1527,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   }
                                   className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
                                 >
-                                  Preview Examiner CV / ID
+                                  Preview examiner CV / ID
                                 </button>
                               )}
                             </div>
                             {conductedEvals.length > 0 && (
                               <div className="pt-2 border-t border-line space-y-1.5">
                                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                                  1-on-1 Viva Evaluations Conducted
+                                  One-on-one viva evaluations conducted
                                 </div>
                                 {conductedEvals.map((ev: any, i: number) => (
                                   <div
@@ -1575,25 +1571,24 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     {r.role === "PLACEMENT_COORDINATOR" && (
                       <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                         <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                          2. Training Coordinator Full Profile &amp; Governance
-                          Scope
+                          Coordinator profile
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                           <div>
-                            <span className="text-muted">Full Name:</span>{" "}
+                            <span className="text-muted">Full name:</span>{" "}
                             <span className="text-ink font-semibold">
                               {r.fullName}
                             </span>
                           </div>
                           <div>
                             <span className="text-muted">
-                              Official Email:
+                              Official email:
                             </span>{" "}
                             <span className="text-ink">{r.email}</span>
                           </div>
                           <div>
                             <span className="text-muted">
-                              Department / Unit:
+                              Department / unit:
                             </span>{" "}
                             <span className="text-ink">
                               {r.orgOrDept || "IITM BS Placement Training Cell"}
@@ -1601,14 +1596,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           </div>
                           <div>
                             <span className="text-muted">
-                              Approval Status:
+                              Approval status:
                             </span>{" "}
                             <span className="text-success font-semibold">
                               {r.status}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted">Reviewed By:</span>{" "}
+                            <span className="text-muted">Reviewed by:</span>{" "}
                             <span className="text-ink">
                               {r.reviewedBy || "placement.admin@iitm.ac.in"}
                             </span>
@@ -1624,7 +1619,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <p className="text-ink-2 text-[11px] pt-1">
                           Authorized to publish Level 1–3 stage scores via CSV,
-                          schedule 1-on-1 examiner viva slots, verify student
+                          schedule one-on-one examiner viva slots, verify student
                           activity point Google Drive evidence, and certify
                           placement readiness across IITM BS tracks.
                         </p>
@@ -1651,7 +1646,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                          1. Academic Scorecard &amp; Standing
+                          Academic record
                         </h4>
                         {p.marksheet_drive_url || p.marksheet_file_name ? (
                           <div className="flex flex-wrap items-center gap-2">
@@ -1662,7 +1657,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 rel="noreferrer"
                                 className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                               >
-                                Open Scorecard Drive Link ↗
+                                Open scorecard Drive link
                               </a>
                             )}
                             <button
@@ -1690,7 +1685,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           </div>
                         ) : (
                           <span className="text-[11px] text-warning">
-                            No BS Scorecard Drive link saved yet
+                            No BS scorecard Drive link saved yet
                           </span>
                         )}
                       </div>
@@ -1719,7 +1714,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-line">
                           <div className="text-[10px] text-muted">
-                            Roll Number
+                            Roll number
                           </div>
                           <div className="text-sm font-semibold text-ink mt-0.5 font-mono">
                             {d.roll_number}
@@ -1735,7 +1730,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white border border-line">
                           <div className="text-[10px] text-muted">
-                            Standing / Backlogs
+                            Standing / backlogs
                           </div>
                           <div className="text-xs font-semibold text-ink mt-0.5">
                             {d.academic_standing} ({d.active_backlogs} backlogs)
@@ -1777,7 +1772,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     {/* Uploaded Resumes */}
                     <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5">
                       <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                        2. Uploaded Resumes ({(d.resumes || []).length} Active)
+                        Resumes ({(d.resumes || []).length} Active)
                       </h4>
                       {(d.resumes || []).length === 0 ? (
                         <div className="text-muted text-xs">
@@ -1814,7 +1809,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                     rel="noreferrer"
                                     className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                                   >
-                                    Open Drive Link ↗
+                                    Open Drive link
                                   </a>
                                 )}
                                 <button
@@ -1873,14 +1868,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 rel="noreferrer"
                                 className="px-2 py-0.5 rounded bg-info-bg text-info text-[10px] font-semibold"
                               >
-                                Pop Out ↗
+                                Pop out
                               </a>
                               <button
                                 type="button"
                                 onClick={() => setInlinePreviewDoc(null)}
                                 className="px-2 py-0.5 rounded bg-[#efecea] text-ink-2 text-[10px] font-semibold"
                               >
-                                Close Viewer ✕
+                                Close viewer ✕
                               </button>
                             </div>
                           </div>
@@ -1897,7 +1892,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     {/* Personal, Professional & Links */}
                     <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                       <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                        3. Personal Details, Skills &amp; Portfolio Links
+                        Personal details, skills and links
                       </h4>
                       {p.headline && (
                         <div className="text-ink font-semibold">
@@ -1913,7 +1908,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                         <div>
                           <span className="text-muted">
-                            Personal Email:
+                            Personal email:
                           </span>{" "}
                           <span className="text-ink">
                             {p.personal_email || "—"}
@@ -1939,14 +1934,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           </span>
                         </div>
                         <div>
-                          <span className="text-muted">Degree Type:</span>{" "}
+                          <span className="text-muted">Degree type:</span>{" "}
                           <span className="text-ink">
                             {d.degree_type}
                           </span>
                         </div>
                         <div>
                           <span className="text-muted">
-                            Preferred Roles:
+                            Preferred roles:
                           </span>{" "}
                           <span className="text-ink">
                             {p.preferred_roles || "—"}
@@ -1971,7 +1966,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             rel="noreferrer"
                             className="px-2.5 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink text-[11px] font-semibold"
                           >
-                            GitHub ↗
+                            GitHub
                           </a>
                         )}
                         {p.linkedin_url && (
@@ -1981,7 +1976,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             rel="noreferrer"
                             className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                           >
-                            LinkedIn ↗
+                            LinkedIn
                           </a>
                         )}
                         {p.kaggle_url && (
@@ -1991,7 +1986,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             rel="noreferrer"
                             className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                           >
-                            Kaggle ↗
+                            Kaggle
                           </a>
                         )}
                         {p.portfolio_url && (
@@ -2001,7 +1996,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             rel="noreferrer"
                             className="px-2.5 py-1 rounded bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                           >
-                            Portfolio ↗
+                            Portfolio
                           </a>
                         )}
                       </div>
@@ -2029,7 +2024,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 {/* 4. Student Projects */}
 <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
   <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-    4. Projects ({(d.projects || []).length})
+    Projects ({(d.projects || []).length})
   </h4>
 
   {(d.projects || []).length === 0 ? (
@@ -2067,7 +2062,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 rel="noreferrer"
                 className="text-info hover:underline"
               >
-                Repository ↗
+                Repository
               </a>
             )}
             {project.live_url && (
@@ -2077,7 +2072,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 rel="noreferrer"
                 className="text-success hover:underline"
               >
-                Live Project ↗
+                Live project
               </a>
             )}
           </div>
@@ -2090,7 +2085,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 {/* 5. Student Work Experience */}
 <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
   <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-    5. Work Experience ({(d.experiences || []).length})
+    Work experience ({(d.experiences || []).length})
   </h4>
 
   {(d.experiences || []).length === 0 ? (
@@ -2155,16 +2150,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5">
                           <div className="flex items-center justify-between">
                             <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
-                              6. 1-on-1 Viva &amp; Examiner Evaluation Outcomes
-                              ({studentEvals.length})
+                              Viva evaluations ({studentEvals.length})
                             </h4>
                             <span className="text-[11px] text-maroon-700">
-                              Stage 3 Vetting Record
+                              Stage 3 vetting record
                             </span>
                           </div>
                           {studentEvals.length === 0 ? (
                             <div className="text-xs text-muted">
-                              No 1-on-1 Examiner Viva evaluations recorded for
+                              No one-on-one examiner viva evaluations recorded for
                               this candidate yet.
                             </div>
                           ) : (
@@ -2263,13 +2257,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-ink">
-              Student Training &amp; Readiness Matrix (L1–L3, IIC Activity
-              Points &amp; Viva)
+              Training progress by student
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Real-time per-student progression across Level 1 Soft Skills
-              (80%), Level 2 Focus Finder (60%), Level 3 Hire Tracking, IIC
-              Activity Points, and Examiner Viva Sign-off.
+              Each student's progress through Level 1 soft skills (80%), Level 2 focus finder (60%), Level 3 hire tracking, activity points and the viva.
             </p>
           </div>
           <button
@@ -2297,13 +2288,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 text-muted border-b border-line">
                   <tr>
-                    <th className="py-2.5 px-3">Student &amp; Roll</th>
-                    <th className="py-2.5 px-3">Level 1 (80% Cutoff)</th>
-                    <th className="py-2.5 px-3">Level 2 (60% Cutoff)</th>
-                    <th className="py-2.5 px-3">Level 3 (Test / AI Mock)</th>
-                    <th className="py-2.5 px-3">IIC Activity Pts</th>
-                    <th className="py-2.5 px-3">Quiz Badges</th>
-                    <th className="py-2.5 px-3">1-on-1 Viva Verdict</th>
+                    <th className="py-2.5 px-3">Student &amp; roll</th>
+                    <th className="py-2.5 px-3">Level 1 (80% cutoff)</th>
+                    <th className="py-2.5 px-3">Level 2 (60% cutoff)</th>
+                    <th className="py-2.5 px-3">Level 3 (test / AI mock)</th>
+                    <th className="py-2.5 px-3">IIC activity pts</th>
+                    <th className="py-2.5 px-3">Quiz badges</th>
+                    <th className="py-2.5 px-3">One-on-one viva verdict</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line bg-surface-2">
