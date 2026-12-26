@@ -102,37 +102,37 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
     <div className="space-y-8">
       {/* Live Student Eligibility Context Strip (Student View Only) */}
       {user.role === "STUDENT" && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white border border-line rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <div>
-              <span className="text-slate-500 block">Candidate</span>
-              <span className="font-semibold text-white">
+              <span className="text-faint block">Candidate</span>
+              <span className="font-semibold text-ink">
                 {fullName} ({user.name})
               </span>
             </div>
-            <div className="h-7 w-px bg-slate-800" />
+            <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-slate-500 block">CGPA / Backlogs</span>
-              <span className="font-semibold text-white">
+              <span className="text-faint block">CGPA / Backlogs</span>
+              <span className="font-semibold text-ink">
                 {parseFloat(cgpaInput || "0").toFixed(2)} / {activeBacklogs}{" "}
                 Backlogs
               </span>
             </div>
-            <div className="h-7 w-px bg-slate-800" />
+            <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-slate-500 block">Program Level</span>
-              <span className="font-semibold text-indigo-300">
+              <span className="text-faint block">Program Level</span>
+              <span className="font-semibold text-maroon-700">
                 {programLevel}
               </span>
             </div>
-            <div className="h-7 w-px bg-slate-800" />
+            <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-slate-500 block">Examiner Readiness</span>
+              <span className="text-faint block">Examiner Readiness</span>
               <span
                 className={`font-semibold ${
                   getActiveStudentEvaluation()?.isPlacementReady
-                    ? "text-emerald-400"
-                    : "text-amber-400"
+                    ? "text-success"
+                    : "text-warning"
                 }`}
               >
                 {getActiveStudentEvaluation()?.isPlacementReady
@@ -140,10 +140,10 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   : "Pending Viva Sign-off"}
               </span>
             </div>
-            <div className="h-7 w-px bg-slate-800" />
+            <div className="h-7 w-px bg-[#efecea]" />
             <div>
-              <span className="text-slate-500 block">Verified Quiz Badges</span>
-              <span className="font-semibold text-emerald-300">
+              <span className="text-faint block">Verified Quiz Badges</span>
+              <span className="font-semibold text-success">
                 {getActiveStudentBadges().length} Earned
               </span>
             </div>
@@ -151,11 +151,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
           {user.role === "STUDENT" && resumes.length > 0 && (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-400">Apply with Resume:</span>
+              <span className="text-muted">Apply with Resume:</span>
               <select
                 value={selectedResumeIdForApply}
                 onChange={(e) => setSelectedResumeIdForApply(e.target.value)}
-                className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="px-3 py-1.5 rounded-lg bg-surface-2 border border-line text-ink"
               >
                 {resumes.map((r: ResumeItem) => (
                   <option key={r.id} value={r.id}>
@@ -172,8 +172,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
         <div
           className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
             jobAlert.type === "OK"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+              ? "bg-success-bg border-[#bfe0cd] text-success"
+              : "bg-danger-bg border-[#f2c4bf] text-danger"
           }`}
         >
           <div className="flex items-start gap-2">
@@ -187,7 +187,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => setJobAlert(null)}
-            className="px-2 py-0.5 rounded bg-slate-900/70 hover:bg-slate-800 text-slate-300 text-[11px] shrink-0"
+            className="px-2 py-0.5 rounded bg-white hover:bg-[#efecea] text-ink-2 text-[11px] shrink-0"
           >
             Dismiss
           </button>
@@ -229,15 +229,15 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           ).length;
 
           return (
-            <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white border border-maroon-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setRecruiterWorkspaceView("MY_DRIVES")}
                   className={`px-3.5 py-2 rounded-xl font-semibold transition ${
                     recruiterWorkspaceView === "MY_DRIVES"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-slate-950 border border-slate-800 text-slate-300 hover:text-white"
+                      ? "bg-maroon-700 text-white"
+                      : "bg-surface-2 border border-line text-ink-2 hover:text-ink"
                   }`}
                 >
                   My Posted Drives ({scopedJobsCount})
@@ -247,8 +247,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   onClick={() => setRecruiterWorkspaceView("POST_DRIVE")}
                   className={`px-3.5 py-2 rounded-xl font-semibold transition ${
                     recruiterWorkspaceView === "POST_DRIVE"
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-950 border border-slate-800 text-emerald-300 hover:bg-slate-800"
+                      ? "bg-success text-white"
+                      : "bg-surface-2 border border-line text-success hover:bg-[#efecea]"
                   }`}
                 >
                   + Post New Drive
@@ -258,8 +258,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   onClick={() => setRecruiterWorkspaceView("ATS_PIPELINE")}
                   className={`px-3.5 py-2 rounded-xl font-semibold transition ${
                     recruiterWorkspaceView === "ATS_PIPELINE"
-                      ? "bg-cyan-600 text-white"
-                      : "bg-slate-950 border border-slate-800 text-cyan-300 hover:bg-slate-800"
+                      ? "bg-info text-white"
+                      : "bg-surface-2 border border-line text-info hover:bg-[#efecea]"
                   }`}
                 >
                   Candidate ATS Pipeline ({scopedAppsCount})
@@ -273,11 +273,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
       {(user.role === "ADMIN" ||
         (user.role === "RECRUITER" &&
           recruiterWorkspaceView === "POST_DRIVE")) && (
-        <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6">
+        <div className="bg-white border border-maroon-100 rounded-2xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-indigo-400" />
-              <h2 className="font-semibold text-white">
+              <Building2 className="w-5 h-5 text-maroon-700" />
+              <h2 className="font-semibold text-ink">
                 Recruiter Portal — Publish New Placement / Internship Drive
               </h2>
             </div>
@@ -302,7 +302,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     setNewCompany(matched.orgOrDept.split("(")[0].trim());
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-[11px] font-semibold text-indigo-200"
+                className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-[11px] font-semibold text-maroon-700"
               >
                 Auto-Fill My Company &amp; Locations
               </button>
@@ -313,48 +313,48 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
           >
             <div>
-              <label className="block text-slate-400 mb-1">Drive Code</label>
+              <label className="block text-muted mb-1">Drive Code</label>
               <input
                 type="text"
                 value={newJobCode}
                 onChange={(e) => setNewJobCode(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">Company Name</label>
+              <label className="block text-muted mb-1">Company Name</label>
               <input
                 type="text"
                 value={newCompany}
                 onChange={(e) => setNewCompany(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-slate-400 mb-1">Role Title</label>
+              <label className="block text-muted mb-1">Role Title</label>
               <input
                 type="text"
                 value={newJobTitle}
                 onChange={(e) => setNewJobTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">Role Type</label>
+              <label className="block text-muted mb-1">Role Type</label>
               <select
                 value={newRoleType}
                 onChange={(e) =>
                   setNewRoleType(e.target.value as JobRoleTypeOption)
                 }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               >
                 <option value="INTERNSHIP">Internship</option>
                 <option value="FULL_TIME">Full-Time</option>
               </select>
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
-                Target Domain <span className="text-rose-400">*</span>
+              <label className="block text-muted mb-1">
+                Target Domain <span className="text-danger">*</span>
               </label>
               <select
                 required
@@ -362,7 +362,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 onChange={(e) =>
                   setNewJobDomain(e.target.value as QuizDomainOption | "")
                 }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               >
                 <option value="">Select Domain (Required)...</option>
                 <option value="DATA_SCIENCE">Data Science</option>
@@ -372,18 +372,18 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               </select>
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Compensation / Stipend
               </label>
               <input
                 type="text"
                 value={newCompensation}
                 onChange={(e) => setNewCompensation(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Min CGPA Cutoff
               </label>
               <input
@@ -393,11 +393,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 max="10"
                 value={newMinCgpa}
                 onChange={(e) => setNewMinCgpa(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">Work Mode</label>
+              <label className="block text-muted mb-1">Work Mode</label>
               <select
                 value={newWorkMode}
                 onChange={(e) =>
@@ -405,7 +405,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     e.target.value as "HYBRID" | "ONSITE" | "REMOTE",
                   )
                 }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               >
                 <option value="HYBRID">Hybrid</option>
                 <option value="ONSITE">On-Site</option>
@@ -413,17 +413,17 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
               </select>
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">Location(s)</label>
+              <label className="block text-muted mb-1">Location(s)</label>
               <input
                 type="text"
                 value={newLocation}
                 onChange={(e) => setNewLocation(e.target.value)}
                 placeholder="Bengaluru / Chennai / Remote"
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 No. of Openings
               </label>
               <input
@@ -431,22 +431,22 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 min="1"
                 value={newOpeningsCount}
                 onChange={(e) => setNewOpeningsCount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Application Deadline
               </label>
               <input
                 type="date"
                 value={newApplicationDeadline}
                 onChange={(e) => setNewApplicationDeadline(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Max Active Backlogs
               </label>
               <input
@@ -455,11 +455,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 max="10"
                 value={newMaxBacklogs}
                 onChange={(e) => setNewMaxBacklogs(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Required Skillsets (comma-separated)
               </label>
               <input
@@ -467,11 +467,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 value={newRequiredSkillsInput}
                 onChange={(e) => setNewRequiredSkillsInput(e.target.value)}
                 placeholder="Python, SQL, Machine Learning, React"
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-400 mb-1">
+              <label className="block text-muted mb-1">
                 Selection Rounds
               </label>
               <input
@@ -479,14 +479,14 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 value={newSelectionRounds}
                 onChange={(e) => setNewSelectionRounds(e.target.value)}
                 placeholder="OA → Tech Round → HR"
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
 
             {/* Dual-Mode Job Description: Plain Text OR PDF Upload */}
-            <div className="sm:col-span-4 grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-800/80">
+            <div className="sm:col-span-4 grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-line">
               <div className="lg:col-span-8">
-                <label className="block text-slate-300 font-semibold mb-1">
+                <label className="block text-ink-2 font-semibold mb-1">
                   Job Description (JD) — Paste Plain Text
                 </label>
                 <textarea
@@ -494,21 +494,21 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   value={newJdText}
                   onChange={(e) => setNewJdText(e.target.value)}
                   placeholder="Paste complete role responsibilities, required qualifications, stipend/CTC breakdown, and bond/duration details..."
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 leading-relaxed"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink leading-relaxed"
                 />
               </div>
-              <div className="lg:col-span-4 flex flex-col justify-between p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="lg:col-span-4 flex flex-col justify-between p-3.5 rounded-xl bg-surface-2 border border-line">
                 <div className="space-y-1.5">
-                  <span className="block text-slate-300 font-semibold">
+                  <span className="block text-ink-2 font-semibold">
                     Or Upload Official JD PDF
                   </span>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-muted">
                     Attach a PDF brochure/JD (max 2.5 MB). Students and Admins
                     can view &amp; download it directly inside Opportunities.
                   </p>
                 </div>
                 <div className="space-y-2 pt-3">
-                  <label className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-indigo-500/40 text-indigo-300 font-semibold text-center cursor-pointer block">
+                  <label className="w-full py-2 px-3 rounded-lg bg-white hover:bg-[#efecea] border border-maroon-100 text-maroon-700 font-semibold text-center cursor-pointer block">
                     {newJdPdfName ? "Replace JD PDF" : "Upload JD PDF (.pdf)"}
                     <input
                       type="file"
@@ -518,7 +518,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     />
                   </label>
                   {newJdPdfName && (
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300">
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-success-bg border border-[#bfe0cd] text-[11px] text-success">
                       <span className="truncate">{newJdPdfName}</span>
                       <button
                         type="button"
@@ -526,7 +526,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           setNewJdPdfName("");
                           setNewJdPdfDataUrl("");
                         }}
-                        className="text-rose-300 hover:text-rose-200 font-semibold shrink-0"
+                        className="text-danger hover:text-danger font-semibold shrink-0"
                       >
                         Remove
                       </button>
@@ -542,9 +542,9 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 id="req-examiner-ready"
                 checked={newRequireReady}
                 onChange={(e) => setNewRequireReady(e.target.checked)}
-                className="accent-indigo-500 w-4 h-4"
+                className="accent-maroon-700 w-4 h-4"
               />
-              <label htmlFor="req-examiner-ready" className="text-slate-300">
+              <label htmlFor="req-examiner-ready" className="text-ink-2">
                 Require Examiner Ready Sign-off (Recommended for IITM BS
                 Placement Drives)
               </label>
@@ -552,7 +552,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                className="w-full py-2.5 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
               >
                 Publish Opportunity &amp; JD
               </button>
@@ -655,58 +655,58 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             return (
               <div
                 key={job.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4"
+                className="bg-white border border-line rounded-2xl p-6 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-indigo-400">
+                        <span className="text-xs font-mono text-maroon-700">
                           {job.jobCode}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
                           {job.roleType === "INTERNSHIP"
                             ? "INTERNSHIP"
                             : "FULL-TIME"}
                         </span>
                       </div>
-                      <h3 className="text-base font-bold text-white mt-1">
+                      <h3 className="text-base font-bold text-ink mt-1">
                         {job.companyName} — {job.title}
                       </h3>
                     </div>
-                    <span className="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg shrink-0">
+                    <span className="text-xs font-bold text-success bg-success-bg border border-[#bfe0cd] px-2.5 py-1 rounded-lg shrink-0">
                       {job.compensation}
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-400">{job.description}</p>
+                  <p className="text-xs text-muted">{job.description}</p>
 
                   <div className="flex flex-wrap gap-2 text-[11px]">
-                    <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
                       Domain:{" "}
                       {job.domain === "DATA_SCIENCE"
                         ? "Data Science"
                         : "Software Dev"}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
                       Min CGPA: {job.minCgpa.toFixed(2)}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                    <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
                       {job.location}
                       {job.workMode ? ` (${job.workMode})` : ""}
                     </span>
                     {job.openingsCount && (
-                      <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300">
+                      <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-info">
                         {job.openingsCount} Openings
                       </span>
                     )}
                     {job.applicationDeadline && (
-                      <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-amber-300">
+                      <span className="px-2 py-0.5 rounded bg-surface-2 border border-line text-warning">
                         Deadline: {job.applicationDeadline}
                       </span>
                     )}
                     {job.requireExaminerReady && (
-                      <span className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
+                      <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700">
                         Examiner Viva Ready Required
                       </span>
                     )}
@@ -717,7 +717,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       {job.requiredSkillTags.map((tag, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-200"
+                          className="px-2 py-0.5 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700"
                         >
                           {tag}
                         </span>
@@ -729,7 +729,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setActiveJdModalJob(job)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-indigo-300 flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong border border-line-strong text-xs font-semibold text-maroon-700 flex items-center gap-1.5"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       View Full JD{" "}
@@ -739,7 +739,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       <a
                         href={job.jdPdfDataUrl}
                         download={job.jdPdfName || `${job.jobCode}_JD.pdf`}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300"
+                        className="px-2.5 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-[11px] font-semibold text-success"
                       >
                         Download JD PDF
                       </a>
@@ -751,8 +751,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     <div
                       className={`p-3 rounded-xl border text-xs ${
                         elig.eligible
-                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                          : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                          ? "bg-success-bg border-[#bfe0cd] text-success"
+                          : "bg-danger-bg border-[#f2c4bf] text-danger"
                       }`}
                     >
                       {elig.eligible ? (
@@ -768,7 +768,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                             <XCircle className="w-4 h-4 shrink-0" />
                             <span>Not Eligible — Rule Guard Triggered:</span>
                           </div>
-                          <ul className="list-disc list-inside text-[11px] space-y-0.5 text-rose-200/90">
+                          <ul className="list-disc list-inside text-[11px] space-y-0.5 text-danger">
                             {elig.reasons.map((r: string, i: number) => (
                               <li key={i}>{r}</li>
                             ))}
@@ -778,14 +778,14 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     </div>
                   ) : (
                     /* Employer / Admin Drive Pipeline Summary */
-                    <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-xs flex items-center justify-between gap-2">
-                      <span className="text-slate-400">
+                    <div className="p-3 rounded-xl bg-surface-2 border border-line text-xs flex items-center justify-between gap-2">
+                      <span className="text-muted">
                         Drive Status:{" "}
-                        <strong className="text-emerald-300">
+                        <strong className="text-success">
                           Active &amp; Open to Verified IITM BS Talent
                         </strong>
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
                         {
                           applications.filter(
                             (a: JobApplicationRecord) => a.jobId === job.id,
@@ -800,9 +800,9 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 {user.role === "STUDENT" && (
                   <div className="pt-2">
                     {existingApp ? (
-                      <div className="w-full py-2.5 px-4 rounded-xl bg-slate-950 border border-indigo-500/40 text-indigo-300 text-xs font-semibold flex items-center justify-between">
+                      <div className="w-full py-2.5 px-4 rounded-xl bg-surface-2 border border-maroon-100 text-maroon-700 text-xs font-semibold flex items-center justify-between">
                         <span>Applied ({existingApp.id})</span>
-                        <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200">
+                        <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700">
                           {existingApp.status}
                         </span>
                       </div>
@@ -813,8 +813,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         onClick={() => elig.eligible && handleApplyToDrive(job)}
                         className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
                           elig.eligible
-                            ? "bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
-                            : "bg-slate-800/70 border border-slate-700 text-slate-500 cursor-not-allowed"
+                            ? "bg-maroon-700 hover:bg-maroon-800 text-white cursor-pointer"
+                            : "bg-[#efecea] border border-line-strong text-faint cursor-not-allowed"
                         }`}
                       >
                         <Send className="w-3.5 h-3.5" />
@@ -832,10 +832,10 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
           return (
             <div className="space-y-6">
               {/* Segregated Track Filter Header (Internships vs Full-Time FTE) */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-white border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 {user.role === "STUDENT" ? (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-semibold">
+                    <span className="px-3 py-1.5 rounded-xl bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
                       Registered Cohort:{" "}
                       {studentTargetDomain === "DATA_SCIENCE"
                         ? "Data Science"
@@ -847,7 +847,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           ? "Internship Plan"
                           : "Full-Time Placement Plan"}
                     </span>
-                    <span className="text-slate-400">
+                    <span className="text-muted">
                       Showing {baseJobs.length} matching{" "}
                       {studentApplyingTrack === "INTERNSHIP"
                         ? "Internship"
@@ -862,8 +862,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       onClick={() => setOpportunityTrackFilter("ALL")}
                       className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
                         opportunityTrackFilter === "ALL"
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-950 border border-slate-800 text-slate-300 hover:text-white"
+                          ? "bg-maroon-700 text-white"
+                          : "bg-surface-2 border border-line text-ink-2 hover:text-ink"
                       }`}
                     >
                       All Opportunities ({baseJobs.length})
@@ -873,8 +873,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       onClick={() => setOpportunityTrackFilter("INTERNSHIP")}
                       className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
                         opportunityTrackFilter === "INTERNSHIP"
-                          ? "bg-cyan-600 text-white"
-                          : "bg-slate-950 border border-slate-800 text-cyan-300 hover:bg-slate-800"
+                          ? "bg-info text-white"
+                          : "bg-surface-2 border border-line text-info hover:bg-[#efecea]"
                       }`}
                     >
                       Internships (
@@ -890,8 +890,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       onClick={() => setOpportunityTrackFilter("FULL_TIME")}
                       className={`px-3.5 py-1.5 rounded-xl font-semibold transition ${
                         opportunityTrackFilter === "FULL_TIME"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-950 border border-slate-800 text-emerald-300 hover:bg-slate-800"
+                          ? "bg-success text-white"
+                          : "bg-surface-2 border border-line text-success hover:bg-[#efecea]"
                       }`}
                     >
                       Full-Time Employment / FTE (
@@ -914,7 +914,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           e.target.value as "ALL" | QuizDomainOption,
                         )
                       }
-                      className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-200"
+                      className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink"
                     >
                       <option value="ALL">All Domains</option>
                       <option value="DATA_SCIENCE">Data Science</option>
@@ -928,7 +928,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     value={opportunitySearchQuery}
                     onChange={(e) => setOpportunitySearchQuery(e.target.value)}
                     placeholder="Search company, role, skill..."
-                    className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 w-52"
+                    className="px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-ink w-52"
                   />
                 </div>
               </div>
@@ -938,16 +938,16 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 effectiveTrackFilter === "INTERNSHIP") && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-info uppercase tracking-wider flex items-center gap-2">
                       <Briefcase className="w-4 h-4" />
                       Internship Opportunities ({internshipJobs.length})
                     </h3>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-muted">
                       6-Month &amp; Summer Industry Internships
                     </span>
                   </div>
                   {internshipJobs.length === 0 ? (
-                    <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">
+                    <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
                       No Internship opportunities match the current filter.
                     </div>
                   ) : (
@@ -963,17 +963,17 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                 effectiveTrackFilter === "FULL_TIME") && (
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-success uppercase tracking-wider flex items-center gap-2">
                       <Building2 className="w-4 h-4" />
                       Full-Time Employment (FTE) Opportunities ({fteJobs.length}
                       )
                     </h3>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-muted">
                       Graduate Full-Time Roles (BSc / BS)
                     </span>
                   </div>
                   {fteJobs.length === 0 ? (
-                    <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">
+                    <div className="p-5 rounded-2xl bg-white border border-line text-xs text-muted">
                       No Full-Time Employment (FTE) opportunities match the
                       current filter.
                     </div>
@@ -987,19 +987,19 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
               {/* Full Job Description (Plain Text + Embedded PDF Viewer) Modal */}
               {activeJdModalJob && (
-                <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-                  <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
-                    <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="fixed inset-0 z-50 bg-surface-2  flex items-center justify-center p-4">
+                  <div className="bg-white border border-maroon-100 rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-4 shadow-lg">
+                    <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-indigo-400">
+                          <span className="text-xs font-mono text-maroon-700">
                             {activeJdModalJob.jobCode}
                           </span>
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
                               activeJdModalJob.roleType === "INTERNSHIP"
-                                ? "bg-cyan-500/20 text-cyan-300"
-                                : "bg-emerald-500/20 text-emerald-300"
+                                ? "bg-info-bg text-info"
+                                : "bg-success-bg text-success"
                             }`}
                           >
                             {activeJdModalJob.roleType === "INTERNSHIP"
@@ -1007,11 +1007,11 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                               : "FULL-TIME (FTE)"}
                           </span>
                         </div>
-                        <h3 className="text-lg font-bold text-white mt-1">
+                        <h3 className="text-lg font-bold text-ink mt-1">
                           {activeJdModalJob.companyName} —{" "}
                           {activeJdModalJob.title}
                         </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-muted mt-0.5">
                           {activeJdModalJob.location}{" "}
                           {activeJdModalJob.workMode
                             ? `• ${activeJdModalJob.workMode}`
@@ -1022,53 +1022,53 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={() => setActiveJdModalJob(null)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                        className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong text-xs font-semibold text-ink"
                       >
                         Close ✕
                       </button>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                      <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                        <span className="text-[11px] text-muted block">
                           Min CGPA
                         </span>
-                        <span className="font-bold text-white">
+                        <span className="font-bold text-ink">
                           {activeJdModalJob.minCgpa.toFixed(2)}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                        <span className="text-[11px] text-muted block">
                           Openings
                         </span>
-                        <span className="font-bold text-cyan-300">
+                        <span className="font-bold text-info">
                           {activeJdModalJob.openingsCount || "Multiple"}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                        <span className="text-[11px] text-muted block">
                           Deadline
                         </span>
-                        <span className="font-bold text-amber-300">
+                        <span className="font-bold text-warning">
                           {activeJdModalJob.applicationDeadline || "Rolling"}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <span className="text-[11px] text-slate-400 block">
+                      <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                        <span className="text-[11px] text-muted block">
                           Allowed Levels
                         </span>
-                        <span className="font-bold text-slate-200">
+                        <span className="font-bold text-ink">
                           {activeJdModalJob.allowedLevels.join(", ")}
                         </span>
                       </div>
                     </div>
 
                     {activeJdModalJob.selectionRounds && (
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-                        <span className="text-slate-400 font-semibold">
+                      <div className="p-3 rounded-xl bg-surface-2 border border-line text-xs">
+                        <span className="text-muted font-semibold">
                           Selection Process:{" "}
                         </span>
-                        <span className="text-slate-200">
+                        <span className="text-ink">
                           {activeJdModalJob.selectionRounds}
                         </span>
                       </div>
@@ -1076,10 +1076,10 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
                     {activeJdModalJob.jdText && (
                       <div className="space-y-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300 block">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-maroon-700 block">
                           Detailed Job Description
                         </span>
-                        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                        <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink whitespace-pre-wrap leading-relaxed">
                           {activeJdModalJob.jdText}
                         </div>
                       </div>
@@ -1088,7 +1088,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     {activeJdModalJob.jdPdfDataUrl && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-success">
                             Attached JD Document (
                             {activeJdModalJob.jdPdfName || "JD.pdf"})
                           </span>
@@ -1098,7 +1098,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                               activeJdModalJob.jdPdfName ||
                               `${activeJdModalJob.jobCode}_JD.pdf`
                             }
-                            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                            className="px-3 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold"
                           >
                             Download PDF
                           </a>
@@ -1106,7 +1106,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                         <iframe
                           src={activeJdModalJob.jdPdfDataUrl}
                           title="Job Description PDF Preview"
-                          className="w-full h-96 rounded-xl border border-slate-800 bg-white"
+                          className="w-full h-96 rounded-xl border border-line bg-white"
                         />
                       </div>
                     )}
@@ -1158,15 +1158,15 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
             };
 
             return (
-              <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-5">
+              <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-semibold text-white flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-indigo-400" />
+                    <h2 className="font-semibold text-ink flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-maroon-700" />
                       My Applications &amp; Live Recruitment Tracker (
                       {myApps.length})
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-muted mt-0.5">
                       Track every submitted Internship &amp; FTE application,
                       the exact resume used, and real-time recruiter
                       shortlisting, interview rounds, and offer updates.
@@ -1174,27 +1174,27 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="px-3 py-1 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 font-semibold">
+                    <span className="px-3 py-1 rounded-xl bg-surface-2 border border-line text-ink font-semibold">
                       Applied: {myApps.length}
                     </span>
-                    <span className="px-3 py-1 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-semibold">
+                    <span className="px-3 py-1 rounded-xl bg-info-bg border border-[#c9daf3] text-info font-semibold">
                       Shortlisted: {shortlistedCount}
                     </span>
-                    <span className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold">
+                    <span className="px-3 py-1 rounded-xl bg-warning-bg border border-[#f1d9a8] text-warning font-semibold">
                       Interviews: {interviewCount}
                     </span>
-                    <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
+                    <span className="px-3 py-1 rounded-xl bg-success-bg border border-[#bfe0cd] text-success font-semibold">
                       Offers: {offeredCount}
                     </span>
                   </div>
                 </div>
 
                 {myApps.length === 0 ? (
-                  <div className="p-5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400">
+                  <div className="p-5 rounded-xl bg-surface-2 border border-line text-xs text-muted">
                     You have not applied to any Internship or Full-Time (FTE)
                     opportunities yet. Select your preferred resume at the top
                     and click{" "}
-                    <strong className="text-slate-200">1-Click Apply</strong> on
+                    <strong className="text-ink">1-Click Apply</strong> on
                     any eligible opportunity above.
                   </div>
                 ) : (
@@ -1228,19 +1228,19 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                       return (
                         <div
                           key={app.id}
-                          className="p-4 rounded-2xl bg-slate-950 border border-slate-800 hover:border-indigo-500/40 transition space-y-3.5"
+                          className="p-4 rounded-2xl bg-surface-2 border border-line hover:border-maroon-100 transition space-y-3.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-mono text-indigo-400">
+                                <span className="text-[11px] font-mono text-maroon-700">
                                   {app.id} • {app.jobCode}
                                 </span>
                                 <span
                                   className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
                                     app.roleType === "INTERNSHIP"
-                                      ? "bg-cyan-500/20 text-cyan-300"
-                                      : "bg-emerald-500/20 text-emerald-300"
+                                      ? "bg-info-bg text-info"
+                                      : "bg-success-bg text-success"
                                   }`}
                                 >
                                   {app.roleType === "INTERNSHIP"
@@ -1248,7 +1248,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                     : "FULL-TIME (FTE)"}
                                 </span>
                               </div>
-                              <h3 className="text-sm font-bold text-white mt-1">
+                              <h3 className="text-sm font-bold text-ink mt-1">
                                 {app.companyName} — {app.jobTitle}
                               </h3>
                             </div>
@@ -1256,17 +1256,17 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                             <span
                               className={`text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0 ${
                                 app.status === "OFFERED" || appOffer
-                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                  ? "bg-success-bg text-success border border-[#bfe0cd]"
                                   : app.status === "INTERVIEW_SCHEDULED" ||
                                       appInterviews.length > 0
-                                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                    ? "bg-warning-bg text-warning border border-[#f1d9a8]"
                                     : app.status === "SHORTLISTED"
-                                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                                      ? "bg-info-bg text-info border border-[#c9daf3]"
                                       : isRejected
-                                        ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                        ? "bg-danger-bg text-danger border border-[#f2c4bf]"
                                         : isWithdrawn
-                                          ? "bg-slate-800 text-slate-400 border border-slate-700"
-                                          : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                                          ? "bg-[#efecea] text-muted border border-line-strong"
+                                          : "bg-maroon-50 text-maroon-700 border border-maroon-100"
                               }`}
                             >
                               {appOffer
@@ -1276,15 +1276,15 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           </div>
 
                           {/* Resume Used & Submission Metadata */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/90 text-[11px]">
-                            <div className="flex items-center gap-1.5 text-slate-300">
-                              <FileText className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-line text-[11px]">
+                            <div className="flex items-center gap-1.5 text-ink-2">
+                              <FileText className="w-3.5 h-3.5 text-maroon-700 shrink-0" />
                               <span>Resume Used:</span>
-                              <strong className="text-indigo-200">
+                              <strong className="text-maroon-700">
                                 {app.resumeTitle}
                               </strong>
                             </div>
-                            <span className="text-slate-400">
+                            <span className="text-muted">
                               Submitted: {app.appliedAt}
                             </span>
                           </div>
@@ -1294,8 +1294,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                             <div
                               className={`p-2.5 rounded-xl border text-xs font-medium ${
                                 isRejected
-                                  ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
-                                  : "bg-slate-900 border-slate-700 text-slate-400"
+                                  ? "bg-danger-bg border-[#f2c4bf] text-danger"
+                                  : "bg-white border-line-strong text-muted"
                               }`}
                             >
                               {isRejected
@@ -1311,8 +1311,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                     key={st.num}
                                     className={`p-2 rounded-lg border text-center transition ${
                                       reached
-                                        ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-200"
-                                        : "bg-slate-900/60 border-slate-800 text-slate-500"
+                                        ? "bg-maroon-50 border-maroon-100 text-maroon-700"
+                                        : "bg-white border-line text-faint"
                                     }`}
                                   >
                                     <span className="block text-[10px] font-bold">
@@ -1329,8 +1329,8 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
                           {/* Live Scheduled Interview Round Details (Synced from Recruiter/Admin Scheduler) */}
                           {appInterviews.length > 0 && (
-                            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-xs">
-                              <div className="font-semibold text-amber-300 flex items-center justify-between">
+                            <div className="p-3 rounded-xl bg-warning-bg border border-[#f1d9a8] space-y-1.5 text-xs">
+                              <div className="font-semibold text-warning flex items-center justify-between">
                                 <span>
                                   Scheduled Interview Round (
                                   {appInterviews.length})
@@ -1343,7 +1343,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                 (iv: InterviewScheduleRecord) => (
                                   <div
                                     key={iv.id}
-                                    className="text-[11px] text-slate-200 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-500/20"
+                                    className="text-[11px] text-ink flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#f1d9a8]"
                                   >
                                     <span>
                                       <strong>Round {iv.roundNumber}</strong> (
@@ -1356,7 +1356,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                         href={iv.meetingLink}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-semibold hover:bg-amber-500/30"
+                                        className="px-2 py-0.5 rounded bg-warning-bg text-warning font-semibold hover:bg-warning-bg"
                                       >
                                         Join Link ↗
                                       </a>
@@ -1369,13 +1369,13 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
 
                           {/* Live Offer Letter Callout */}
                           {appOffer && (
-                            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs flex flex-wrap items-center justify-between gap-2">
+                            <div className="p-3 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <span className="font-bold text-emerald-300 block">
+                                <span className="font-bold text-success block">
                                   Offer Issued ({appOffer.offerCode}) — ₹
                                   {appOffer.ctcLpa} LPA
                                 </span>
-                                <span className="text-[11px] text-slate-300">
+                                <span className="text-[11px] text-ink-2">
                                   Joining: {appOffer.joiningDate} • Expires:{" "}
                                   {appOffer.expiresAt}
                                 </span>
@@ -1383,7 +1383,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                               <button
                                 type="button"
                                 onClick={() => setActiveTab("PLACEMENT")}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold"
+                                className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-[11px] font-semibold"
                               >
                                 Review Offer →
                               </button>
@@ -1391,17 +1391,17 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                           )}
 
                           {/* Card Footer Actions */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line text-[11px]">
                             {matchedJob ? (
                               <button
                                 type="button"
                                 onClick={() => setActiveJdModalJob(matchedJob)}
-                                className="text-indigo-300 hover:text-indigo-200 font-semibold"
+                                className="text-maroon-700 hover:text-maroon-700 font-semibold"
                               >
                                 View Job Description (JD)
                               </button>
                             ) : (
-                              <span className="text-slate-500">
+                              <span className="text-faint">
                                 Drive ID: {app.jobId}
                               </span>
                             )}
@@ -1414,7 +1414,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                     "WITHDRAWN",
                                   )
                                 }
-                                className="text-rose-300 hover:text-rose-200 font-semibold"
+                                className="text-danger hover:text-danger font-semibold"
                               >
                                 Withdraw Application
                               </button>
@@ -1466,15 +1466,15 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   : applications;
 
               return (
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div className="bg-white border border-line rounded-2xl p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div>
-                      <h2 className="font-semibold text-white">
+                      <h2 className="font-semibold text-ink">
                         {user.role === "RECRUITER" && !recruiterShowAllDrives
                           ? `My Company Candidate ATS Pipeline (${visibleApplications.length})`
                           : `Applications & Recruiter ATS Pipeline (${visibleApplications.length})`}
                       </h2>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-muted">
                         Shortlist candidates, schedule interviews, extend
                         offers, or trigger BRULE-21 placement lock.
                       </p>
@@ -1482,7 +1482,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                   </div>
 
                   {visibleApplications.length === 0 ? (
-                    <p className="text-xs text-slate-400 bg-slate-950 border border-slate-800 rounded-xl p-4">
+                    <p className="text-xs text-muted bg-surface-2 border border-line rounded-xl p-4">
                       {user.role === "RECRUITER" && !recruiterShowAllDrives
                         ? "No candidates have applied to your company's posted drives yet. Toggle 'Show All Portal Drives' above to inspect cross-portal demo applications."
                         : "No applications submitted yet. Apply to an eligible drive above to populate the ATS pipeline."}
@@ -1491,7 +1491,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                          <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                             <th className="py-2.5 pr-3">App ID</th>
                             <th className="py-2.5 px-3">Drive & Company</th>
                             <th className="py-2.5 px-3">Candidate & Resume</th>
@@ -1499,18 +1499,18 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                             <th className="py-2.5 pl-3">Recruiter Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/70">
+                        <tbody className="divide-y divide-line">
                           {visibleApplications.map(
                             (app: JobApplicationRecord) => (
                               <tr key={app.id}>
-                                <td className="py-3 pr-3 font-mono text-slate-300">
+                                <td className="py-3 pr-3 font-mono text-ink-2">
                                   {app.id}
                                 </td>
                                 <td className="py-3 px-3">
-                                  <span className="font-semibold text-white block">
+                                  <span className="font-semibold text-ink block">
                                     {app.companyName}
                                   </span>
-                                  <span className="text-slate-400">
+                                  <span className="text-muted">
                                     {app.jobTitle}
                                   </span>
                                 </td>
@@ -1525,24 +1525,24 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                     }
                                     className="text-left group"
                                   >
-                                    <span className="text-indigo-300 group-hover:text-indigo-200 underline decoration-indigo-400/60 font-semibold block">
+                                    <span className="text-maroon-700 group-hover:text-maroon-700 underline decoration-maroon-700 font-semibold block">
                                       {app.studentName} ({app.studentRoll}) •
                                       CGPA {app.studentCgpa}
                                     </span>
-                                    <span className="text-slate-400 text-[11px] block">
+                                    <span className="text-muted text-[11px] block">
                                       Applied Resume:{" "}
-                                      <span className="text-slate-200">
+                                      <span className="text-ink">
                                         {app.resumeTitle}
                                       </span>
                                     </span>
-                                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 text-[10px] font-semibold">
+                                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700 text-[10px] font-semibold">
                                       View Scorecard, Drive Links &amp; Inline
                                       Resume ↗
                                     </span>
                                   </button>
                                 </td>
                                 <td className="py-3 px-3">
-                                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold">
+                                  <span className="px-2 py-0.5 rounded-full bg-maroon-50 text-maroon-700 font-semibold">
                                     {app.status}
                                   </span>
                                 </td>
@@ -1555,7 +1555,7 @@ export default function RecruitmentPortal({ ctx }: { ctx: any }) {
                                         e.target.value as AppStatusOption,
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                                    className="px-2.5 py-1.5 rounded-lg bg-surface-2 border border-line text-ink"
                                   >
                                     <option value="APPLIED">APPLIED</option>
                                     <option value="SHORTLISTED">

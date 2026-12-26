@@ -6620,7 +6620,7 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center text-sm">
+          <div className="min-h-screen bg-surface-2 text-muted flex items-center justify-center text-sm">
             Loading IITM Placement Portal...
           </div>
         }
@@ -6852,7 +6852,7 @@ export default function App() {
         {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Company Profile...
               </div>
             }
@@ -6876,7 +6876,7 @@ export default function App() {
         {(activeTab === "RECRUITMENT" || activeTab === "RECRUITER_DRIVES") && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Recruitment & Drives...
               </div>
             }
@@ -6965,7 +6965,7 @@ export default function App() {
         {activeTab === "IDENTITY" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Student Identity & Dossier...
               </div>
             }
@@ -7043,7 +7043,7 @@ export default function App() {
         {(activeTab === "TRAINING" || activeTab === "QUESTION_BANKS") && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Training & Vetting Workspace...
               </div>
             }
@@ -7196,7 +7196,7 @@ export default function App() {
         {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Interviews & Offers...
               </div>
             }
@@ -7244,7 +7244,7 @@ export default function App() {
         {activeTab === "GOVERNANCE" && user.role === "ADMIN" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Executive Command Center...
               </div>
             }
@@ -7314,7 +7314,7 @@ export default function App() {
           (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
             <Suspense
               fallback={
-                <div className="p-8 text-center text-sm text-slate-400">
+                <div className="p-8 text-center text-sm text-muted">
                   Loading Notification Management...
                 </div>
               }
@@ -7334,7 +7334,7 @@ export default function App() {
         {activeTab === "HELPDESK" && (
           <Suspense
             fallback={
-              <div className="p-8 text-center text-sm text-slate-400">
+              <div className="p-8 text-center text-sm text-muted">
                 Loading Placement Support Helpdesk...
               </div>
             }

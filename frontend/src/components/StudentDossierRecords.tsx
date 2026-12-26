@@ -71,7 +71,7 @@ const EMPTY_EXPERIENCE: ExperienceDraft = {
 };
 
 const inputClass =
-  "w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-indigo-500";
+  "w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink text-xs focus:outline-none focus:border-maroon-700";
 
 async function responseError(response: Response, fallback: string) {
   try {
@@ -336,41 +336,41 @@ export default function StudentDossierRecords() {
 
   if (loading) {
     return (
-      <div className="lg:col-span-12 p-6 rounded-2xl bg-slate-900 border border-slate-800 text-sm text-slate-400">
+      <div className="lg:col-span-12 p-6 rounded-2xl bg-white border border-line text-sm text-muted">
         Loading projects and work experience...
       </div>
     );
   }
 
   return (
-    <section className="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+    <section className="lg:col-span-12 bg-white border border-line rounded-2xl p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-ink">
             Student Professional Dossier
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted mt-1">
             Manage your projects and professional experience.
           </p>
         </div>
-        <div className="flex gap-2 text-xs text-slate-300">
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800">
+        <div className="flex gap-2 text-xs text-ink-2">
+          <span className="px-2.5 py-1 rounded-lg bg-surface-2 border border-line">
             {projects.length} Projects
           </span>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800">
+          <span className="px-2.5 py-1 rounded-lg bg-surface-2 border border-line">
             {experiences.length} Experiences
           </span>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+        <div className="p-3 rounded-lg bg-danger-bg border border-[#f2c4bf] text-danger text-xs">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+        <div className="p-3 rounded-lg bg-success-bg border border-[#bfe0cd] text-success text-xs">
           {notice}
         </div>
       )}
@@ -379,25 +379,25 @@ export default function StudentDossierRecords() {
         {/* Projects */}
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <FolderKanban className="w-5 h-5 text-indigo-400" />
-            <h3 className="font-semibold text-white">Projects</h3>
+            <FolderKanban className="w-5 h-5 text-maroon-700" />
+            <h3 className="font-semibold text-ink">Projects</h3>
           </div>
 
           {projects.length === 0 ? (
-            <p className="text-xs text-slate-500">No projects added yet.</p>
+            <p className="text-xs text-faint">No projects added yet.</p>
           ) : (
             <div className="space-y-2">
               {projects.map((project) => (
                 <div
                   key={project.id}
-                  className="p-3 rounded-xl bg-slate-950 border border-slate-800"
+                  className="p-3 rounded-xl bg-surface-2 border border-line"
                 >
                   <div className="flex justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-white">
+                      <p className="text-sm font-medium text-ink">
                         {project.title}
                       </p>
-                      <p className="text-xs text-slate-400 mt-1 whitespace-pre-wrap">
+                      <p className="text-xs text-muted mt-1 whitespace-pre-wrap">
                         {project.description}
                       </p>
                     </div>
@@ -406,7 +406,7 @@ export default function StudentDossierRecords() {
                         type="button"
                         disabled={busy}
                         onClick={() => editProject(project)}
-                        className="p-2 text-slate-400 hover:text-indigo-300 disabled:opacity-40"
+                        className="p-2 text-muted hover:text-maroon-700 disabled:opacity-40"
                         title="Edit project"
                       >
                         <Pencil className="w-4 h-4" />
@@ -415,7 +415,7 @@ export default function StudentDossierRecords() {
                         type="button"
                         disabled={busy}
                         onClick={() => void deleteProject(project)}
-                        className="p-2 text-slate-400 hover:text-rose-400 disabled:opacity-40"
+                        className="p-2 text-muted hover:text-danger disabled:opacity-40"
                         title="Delete project"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -424,7 +424,7 @@ export default function StudentDossierRecords() {
                   </div>
 
                   {project.tech_stack && (
-                    <p className="text-[11px] text-indigo-300 mt-2">
+                    <p className="text-[11px] text-maroon-700 mt-2">
                       {project.tech_stack}
                     </p>
                   )}
@@ -435,7 +435,7 @@ export default function StudentDossierRecords() {
                         href={project.repo_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-cyan-300 hover:underline"
+                        className="text-info hover:underline"
                       >
                         Repository
                       </a>
@@ -445,13 +445,13 @@ export default function StudentDossierRecords() {
                         href={project.live_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-cyan-300 hover:underline"
+                        className="text-info hover:underline"
                       >
                         Live Project
                       </a>
                     )}
                     {(project.start_date || project.end_date) && (
-                      <span className="text-slate-500">
+                      <span className="text-faint">
                         {project.start_date || "—"} to{" "}
                         {project.end_date || "Present"}
                       </span>
@@ -464,9 +464,9 @@ export default function StudentDossierRecords() {
 
           <form
             onSubmit={saveProject}
-            className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3"
+            className="p-4 rounded-xl bg-surface-2 border border-line space-y-3"
           >
-            <h4 className="text-sm font-medium text-slate-200">
+            <h4 className="text-sm font-medium text-ink">
               {editingProjectId ? "Edit Project" : "Add Project"}
             </h4>
 
@@ -559,7 +559,7 @@ export default function StudentDossierRecords() {
               <button
                 type="submit"
                 disabled={busy}
-                className="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50"
+                className="flex-1 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5 inline mr-1" />
                 {busy
@@ -576,7 +576,7 @@ export default function StudentDossierRecords() {
                     setEditingProjectId(null);
                     setProjectDraft(EMPTY_PROJECT);
                   }}
-                  className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs"
+                  className="px-3 py-2 rounded-lg bg-[#efecea] text-ink-2 text-xs"
                 >
                   Cancel
                 </button>
@@ -588,12 +588,12 @@ export default function StudentDossierRecords() {
         {/* Experience */}
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-emerald-400" />
-            <h3 className="font-semibold text-white">Work Experience</h3>
+            <Briefcase className="w-5 h-5 text-success" />
+            <h3 className="font-semibold text-ink">Work Experience</h3>
           </div>
 
           {experiences.length === 0 ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-faint">
               No work experience added yet.
             </p>
           ) : (
@@ -601,17 +601,17 @@ export default function StudentDossierRecords() {
               {experiences.map((experience) => (
                 <div
                   key={experience.id}
-                  className="p-3 rounded-xl bg-slate-950 border border-slate-800"
+                  className="p-3 rounded-xl bg-surface-2 border border-line"
                 >
                   <div className="flex justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-white">
+                      <p className="text-sm font-medium text-ink">
                         {experience.role_title}
                       </p>
-                      <p className="text-xs text-emerald-300 mt-1">
+                      <p className="text-xs text-success mt-1">
                         {experience.organization}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-faint mt-1">
                         {experience.experience_type} • {experience.start_date}{" "}
                         to{" "}
                         {experience.is_current
@@ -624,7 +624,7 @@ export default function StudentDossierRecords() {
                         type="button"
                         disabled={busy}
                         onClick={() => editExperience(experience)}
-                        className="p-2 text-slate-400 hover:text-indigo-300 disabled:opacity-40"
+                        className="p-2 text-muted hover:text-maroon-700 disabled:opacity-40"
                         title="Edit experience"
                       >
                         <Pencil className="w-4 h-4" />
@@ -633,7 +633,7 @@ export default function StudentDossierRecords() {
                         type="button"
                         disabled={busy}
                         onClick={() => void deleteExperience(experience)}
-                        className="p-2 text-slate-400 hover:text-rose-400 disabled:opacity-40"
+                        className="p-2 text-muted hover:text-danger disabled:opacity-40"
                         title="Delete experience"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -641,7 +641,7 @@ export default function StudentDossierRecords() {
                     </div>
                   </div>
                   {experience.description && (
-                    <p className="text-xs text-slate-400 mt-2 whitespace-pre-wrap">
+                    <p className="text-xs text-muted mt-2 whitespace-pre-wrap">
                       {experience.description}
                     </p>
                   )}
@@ -652,9 +652,9 @@ export default function StudentDossierRecords() {
 
           <form
             onSubmit={saveExperience}
-            className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3"
+            className="p-4 rounded-xl bg-surface-2 border border-line space-y-3"
           >
-            <h4 className="text-sm font-medium text-slate-200">
+            <h4 className="text-sm font-medium text-ink">
               {editingExperienceId ? "Edit Experience" : "Add Experience"}
             </h4>
 
@@ -717,7 +717,7 @@ export default function StudentDossierRecords() {
               className={inputClass}
             />
 
-            <label className="block text-xs text-slate-400">
+            <label className="block text-xs text-muted">
               Start date
               <input
                 required
@@ -733,7 +733,7 @@ export default function StudentDossierRecords() {
               />
             </label>
 
-            <label className="flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-ink-2">
               <input
                 type="checkbox"
                 checked={experienceDraft.is_current}
@@ -749,7 +749,7 @@ export default function StudentDossierRecords() {
             </label>
 
             {!experienceDraft.is_current && (
-              <label className="block text-xs text-slate-400">
+              <label className="block text-xs text-muted">
                 End date
                 <input
                   type="date"
@@ -769,7 +769,7 @@ export default function StudentDossierRecords() {
               <button
                 type="submit"
                 disabled={busy}
-                className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50"
+                className="flex-1 py-2 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold disabled:opacity-50"
               >
                 {busy
                   ? "Saving..."
@@ -785,7 +785,7 @@ export default function StudentDossierRecords() {
                     setEditingExperienceId(null);
                     setExperienceDraft(EMPTY_EXPERIENCE);
                   }}
-                  className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs"
+                  className="px-3 py-2 rounded-lg bg-[#efecea] text-ink-2 text-xs"
                 >
                   Cancel
                 </button>

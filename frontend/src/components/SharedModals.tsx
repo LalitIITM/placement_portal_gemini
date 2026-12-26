@@ -10,79 +10,79 @@ export default function SharedModals({ ctx }: { ctx: any }) {
   return (
     <>
         {previewSubmission && (
-          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-surface-2  flex items-center justify-center p-4">
+            <div className="bg-white border border-line-strong rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-lg">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-white">Activity Submission Evidence ({previewSubmission.id})</h3>
-                  <p className="text-xs text-slate-400">{previewSubmission.studentName}</p>
+                  <h3 className="text-base font-bold text-ink">Activity Submission Evidence ({previewSubmission.id})</h3>
+                  <p className="text-xs text-muted">{previewSubmission.studentName}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPreviewSubmission(null)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+                  className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink-2 text-xs font-semibold"
                 >
                   Close ✕
                 </button>
               </div>
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
+              <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 space-y-2">
                 {previewSubmission.studentName !== undefined && previewSubmission.studentName !== "" && (
-                  <div><span className="text-slate-400">studentName: </span><span className="text-slate-200">{String(previewSubmission.studentName)}</span></div>
+                  <div><span className="text-muted">studentName: </span><span className="text-ink">{String(previewSubmission.studentName)}</span></div>
                 )}
                 {previewSubmission.studentEmail !== undefined && previewSubmission.studentEmail !== "" && (
-                  <div><span className="text-slate-400">studentEmail: </span><span className="text-slate-200">{String(previewSubmission.studentEmail)}</span></div>
+                  <div><span className="text-muted">studentEmail: </span><span className="text-ink">{String(previewSubmission.studentEmail)}</span></div>
                 )}
                 {previewSubmission.activityId !== undefined && previewSubmission.activityId !== "" && (
-                  <div><span className="text-slate-400">activityId: </span><span className="text-slate-200">{String(previewSubmission.activityId)}</span></div>
+                  <div><span className="text-muted">activityId: </span><span className="text-ink">{String(previewSubmission.activityId)}</span></div>
                 )}
                 {previewSubmission.evidenceFileName !== undefined && previewSubmission.evidenceFileName !== "" && (
-                  <div><span className="text-slate-400">evidenceFileName: </span><span className="text-slate-200">{String(previewSubmission.evidenceFileName)}</span></div>
+                  <div><span className="text-muted">evidenceFileName: </span><span className="text-ink">{String(previewSubmission.evidenceFileName)}</span></div>
                 )}
                 {previewSubmission.evidenceFileType !== undefined && previewSubmission.evidenceFileType !== "" && (
-                  <div><span className="text-slate-400">evidenceFileType: </span><span className="text-slate-200">{String(previewSubmission.evidenceFileType)}</span></div>
+                  <div><span className="text-muted">evidenceFileType: </span><span className="text-ink">{String(previewSubmission.evidenceFileType)}</span></div>
                 )}
                 {previewSubmission.evidenceFileSize !== undefined && previewSubmission.evidenceFileSize !== "" && (
-                  <div><span className="text-slate-400">evidenceFileSize: </span><span className="text-slate-200">{String(previewSubmission.evidenceFileSize)}</span></div>
+                  <div><span className="text-muted">evidenceFileSize: </span><span className="text-ink">{String(previewSubmission.evidenceFileSize)}</span></div>
                 )}
                 {previewSubmission.proofUrl && (
-                  <div><span className="text-slate-400">proofUrl: </span><a href={String(previewSubmission.proofUrl)} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline break-all font-mono">{String(previewSubmission.proofUrl)}</a></div>
+                  <div><span className="text-muted">proofUrl: </span><a href={String(previewSubmission.proofUrl)} target="_blank" rel="noreferrer" className="text-maroon-700 hover:underline break-all font-mono">{String(previewSubmission.proofUrl)}</a></div>
                 )}
                 {previewSubmission.completedDate !== undefined && previewSubmission.completedDate !== "" && (
-                  <div><span className="text-slate-400">completedDate: </span><span className="text-slate-200">{String(previewSubmission.completedDate)}</span></div>
+                  <div><span className="text-muted">completedDate: </span><span className="text-ink">{String(previewSubmission.completedDate)}</span></div>
                 )}
                 {previewSubmission.reviewStatus && (
-                  <div><span className="text-slate-400">reviewStatus: </span><span className="text-slate-200">{String(previewSubmission.reviewStatus)}</span></div>
+                  <div><span className="text-muted">reviewStatus: </span><span className="text-ink">{String(previewSubmission.reviewStatus)}</span></div>
                 )}
                 {previewSubmission.reviewerNote !== undefined && previewSubmission.reviewerNote !== "" && (
-                  <div><span className="text-slate-400">reviewerNote: </span><span className="text-slate-200">{String(previewSubmission.reviewerNote)}</span></div>
+                  <div><span className="text-muted">reviewerNote: </span><span className="text-ink">{String(previewSubmission.reviewerNote)}</span></div>
                 )}
               </div>
             </div>
           </div>
         )}
         {driveDocPreview && (
-          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-surface-2  flex items-center justify-center p-4">
+            <div className="bg-white border border-line-strong rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-lg">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-white">{driveDocPreview.title}</h3>
-                  <p className="text-xs text-slate-400">{driveDocPreview.subtitle}</p>
+                  <h3 className="text-base font-bold text-ink">{driveDocPreview.title}</h3>
+                  <p className="text-xs text-muted">{driveDocPreview.subtitle}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDriveDocPreview(null)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+                  className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink-2 text-xs font-semibold"
                 >
                   Close ✕
                 </button>
               </div>
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
-                <p className="text-slate-400">Verified Document Link:</p>
+              <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 space-y-2">
+                <p className="text-muted">Verified Document Link:</p>
                 <a
                   href={driveDocPreview.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-indigo-400 hover:underline break-all font-mono"
+                  className="text-maroon-700 hover:underline break-all font-mono"
                 >
                   {driveDocPreview.url}
                 </a>

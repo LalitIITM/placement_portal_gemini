@@ -195,15 +195,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div
           className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${
             adminCommandAlert.type === "OK"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-200"
+              ? "bg-success-bg border-[#bfe0cd] text-success"
+              : "bg-danger-bg border-[#f2c4bf] text-danger"
           }`}
         >
           <span>{adminCommandAlert.text}</span>
           <button
             type="button"
             onClick={() => setAdminCommandAlert(null)}
-            className="text-slate-400 hover:text-white ml-4 font-bold"
+            className="text-muted hover:text-ink ml-4 font-bold"
           >
             ✕
           </button>
@@ -211,14 +211,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       )}
 
       {/* 1. Executive Telemetry Overview */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+      <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
+            <h2 className="text-lg font-bold text-ink flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-maroon-700" />
               Placement Admin Executive Command Center
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Platform-wide governance, stakeholder CRUD, direct Examiner &amp;
               Coordinator execution, and master CSV exports.
             </p>
@@ -227,14 +227,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setActiveTab("TRAINING")}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-semibold transition"
+              className="px-3 py-1.5 rounded-xl bg-maroon-50 hover:bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold transition"
             >
               Open Examiner &amp; Coordinator Desk →
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("RECRUITMENT")}
-              className="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-xs font-semibold transition"
+              className="px-3 py-1.5 rounded-xl bg-success-bg hover:bg-success-bg border border-[#bfe0cd] text-success text-xs font-semibold transition"
             >
               Manage Drives &amp; Shortlists →
             </button>
@@ -242,81 +242,81 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Students</div>
-            <div className="text-xl font-bold text-white mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Students</div>
+            <div className="text-xl font-bold text-ink mt-0.5">
               {studentRegs.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Recruiters</div>
-            <div className="text-xl font-bold text-emerald-300 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Recruiters</div>
+            <div className="text-xl font-bold text-success mt-0.5">
               {recruiterRegs.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Examiners</div>
-            <div className="text-xl font-bold text-indigo-300 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Examiners</div>
+            <div className="text-xl font-bold text-maroon-700 mt-0.5">
               {examinerRegs.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Coordinators</div>
-            <div className="text-xl font-bold text-cyan-300 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Coordinators</div>
+            <div className="text-xl font-bold text-info mt-0.5">
               {coordinatorRegs.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Open Drives</div>
-            <div className="text-xl font-bold text-amber-300 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Open Drives</div>
+            <div className="text-xl font-bold text-warning mt-0.5">
               {jobs.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Applications</div>
-            <div className="text-xl font-bold text-white mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Applications</div>
+            <div className="text-xl font-bold text-ink mt-0.5">
               {applications.length}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Viva Cleared</div>
-            <div className="text-xl font-bold text-emerald-400 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Viva Cleared</div>
+            <div className="text-xl font-bold text-success mt-0.5">
               {vivaReadyCount}
             </div>
           </div>
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Offers Rolled</div>
-            <div className="text-xl font-bold text-purple-300 mt-0.5">
+          <div className="bg-surface-2 border border-line rounded-xl p-3">
+            <div className="text-[11px] text-muted">Offers Rolled</div>
+            <div className="text-xl font-bold text-maroon-700 mt-0.5">
               {offers.length}
             </div>
           </div>
         </div>
 
         {/* Role-Segmented Master CSV Data Export Bar */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-semibold text-slate-300 flex items-center gap-2">
-            <Upload className="w-4 h-4 text-emerald-400" />
+        <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-ink-2 flex items-center gap-2">
+            <Upload className="w-4 h-4 text-success" />
             Export Stakeholder Directories (Excel-Ready CSV):
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
               onClick={() => handleAdminDownloadRosterCsv("STUDENT")}
-              className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold transition"
+              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-ink font-semibold transition"
             >
               Students ({studentRegs.length}) .csv
             </button>
             <button
               type="button"
               onClick={() => handleAdminDownloadRosterCsv("RECRUITER")}
-              className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-semibold transition"
+              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-success font-semibold transition"
             >
               Recruiters ({recruiterRegs.length}) .csv
             </button>
             <button
               type="button"
               onClick={() => handleAdminDownloadRosterCsv("EXAMINER")}
-              className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-indigo-300 font-semibold transition"
+              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-maroon-700 font-semibold transition"
             >
               Examiners ({examinerRegs.length}) .csv
             </button>
@@ -325,21 +325,21 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               onClick={() =>
                 handleAdminDownloadRosterCsv("PLACEMENT_COORDINATOR")
               }
-              className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-semibold transition"
+              className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-info font-semibold transition"
             >
               Coordinators ({coordinatorRegs.length}) .csv
             </button>
             <button
               type="button"
               onClick={() => handleAdminDownloadRosterCsv("ALL")}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition"
+              className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
             >
               Download Complete Master Roster ({registrations.length}) .csv
             </button>
             <button
               type="button"
               onClick={handleDownloadFullTrainingReportCsv}
-              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shadow-sm"
+              className="px-3.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold transition shadow-sm"
             >
               Student Training &amp; Readiness (.csv)
             </button>
@@ -347,7 +347,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={handleDownloadExaminerVivaReportCsv}
-                className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold transition shadow-sm"
+                className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition shadow-sm"
               >
                 Examiner 1-on-1 Vivas &amp; Workload (.csv)
               </button>
@@ -356,7 +356,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={handleDownloadRecruiterDrivesReportCsv}
-                className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold transition shadow-sm"
+                className="px-3.5 py-1.5 rounded-lg bg-info hover:bg-[#1d457f] text-white font-semibold transition shadow-sm"
               >
                 Recruiters &amp; Drives (.csv)
               </button>
@@ -365,7 +365,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={handleDownloadMasterAllDataCsv}
-                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition shadow-md"
+                className="px-4 py-1.5 rounded-lg bg-gold-400 hover:bg-[#f2cc00] text-ink font-extrabold transition shadow-md"
               >
                 ⬇ Download ALL Platform Data (Master Workbook .csv)
               </button>
@@ -375,9 +375,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       </div>
 
       {/* 2. Create New Stakeholder Account (Admin CRUD - Create) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-        <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
-          <Plus className="w-4 h-4 text-indigo-400" />
+      <div className="bg-white border border-line rounded-2xl p-6">
+        <h3 className="text-sm font-bold text-ink mb-3 flex items-center gap-2">
+          <Plus className="w-4 h-4 text-maroon-700" />
           Provision New Stakeholder Account (Create User)
         </h3>
         <form
@@ -389,14 +389,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             placeholder="Full Name (e.g., Dr. Kavita Rao)"
             value={adminNewFullName}
             onChange={(e) => setAdminNewFullName(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100"
+            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           />
           <input
             type="email"
             placeholder="Email (e.g., kavita@iitm.ac.in)"
             value={adminNewEmail}
             onChange={(e) => setAdminNewEmail(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100"
+            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           />
           <input
             type="password"
@@ -414,7 +414,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             onChange={(e) =>
               setAdminNewRole(e.target.value as Exclude<Role, "ADMIN">)
             }
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100"
+            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           >
             <option value="STUDENT">STUDENT</option>
             <option value="RECRUITER">RECRUITER</option>
@@ -426,7 +426,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
             placeholder="Department / Organization / Track"
             value={adminNewOrgOrDept}
             onChange={(e) => setAdminNewOrgOrDept(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100"
+            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           />
           <select
             value={adminNewStatus}
@@ -435,7 +435,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 e.target.value as "APPROVED" | "PENDING" | "REJECTED",
               )
             }
-            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100"
+            className="px-3 py-2 rounded-xl bg-surface-2 border border-line text-ink"
           >
             <option value="APPROVED">APPROVED (Active)</option>
             <option value="PENDING">PENDING</option>
@@ -443,7 +443,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </select>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition"
+            className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
           >
             + Create Account
           </button>
@@ -451,15 +451,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       </div>
 
       {/* 3. Master Stakeholder Directory & Approval Gate (Read, Update, Approve/Reject, Delete) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-indigo-400" />
+            <UserCheck className="w-5 h-5 text-maroon-700" />
             <div>
-              <h2 className="font-semibold text-white">
+              <h2 className="font-semibold text-ink">
                 Master Stakeholder Directory &amp; Approval Gate (Full CRUD)
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 Inspect profiles, approve/reject registrations, edit
                 roles/departments inline, or remove accounts.
               </p>
@@ -481,8 +481,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 onClick={() => setAdminDirectoryRoleFilter(rf)}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition ${
                   adminDirectoryRoleFilter === rf
-                    ? "bg-indigo-600 text-white"
-                    : "bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200"
+                    ? "bg-maroon-700 text-white"
+                    : "bg-surface-2 border border-line text-muted hover:text-ink"
                 }`}
               >
                 {rf === "ALL" ? `ALL (${registrations.length})` : rf}
@@ -493,7 +493,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               value={adminDirectorySearch}
               onChange={(e) => setAdminDirectorySearch(e.target.value)}
               placeholder="Filter name, email, org..."
-              className="px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 w-48"
+              className="px-3 py-1 rounded-lg bg-surface-2 border border-line text-ink w-48"
             />
           </div>
         </div>
@@ -501,7 +501,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2.5 pr-3">Reg ID</th>
                 <th className="py-2.5 pr-3">Applicant</th>
                 <th className="py-2.5 pr-3">Role</th>
@@ -510,12 +510,12 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 <th className="py-2.5 text-right">Admin CRUD Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {filteredDirectory.map((reg: RegistrationRequestRecord) => {
                 const isEditing = editingRegId === reg.id;
                 return (
-                  <tr key={reg.id} className="hover:bg-slate-950/60 align-top">
-                    <td className="py-3 pr-3 font-mono text-slate-400">
+                  <tr key={reg.id} className="hover:bg-surface-2 align-top">
+                    <td className="py-3 pr-3 font-mono text-muted">
                       {reg.id}
                     </td>
                     <td className="py-3 pr-3">
@@ -530,7 +530,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 fullName: e.target.value,
                               })
                             }
-                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                           />
                           <input
                             type="email"
@@ -541,7 +541,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 email: e.target.value,
                               })
                             }
-                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-300"
+                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink-2"
                           />
                         </div>
                       ) : (
@@ -550,11 +550,11 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             type="button"
                             onClick={() => handleOpenUserDossier(reg)}
                             title="Click to view complete profile dossier"
-                            className="text-left font-semibold text-indigo-300 hover:text-indigo-200 underline decoration-indigo-500/50 hover:decoration-indigo-300 underline-offset-2 transition cursor-pointer"
+                            className="text-left font-semibold text-maroon-700 hover:text-maroon-700 underline decoration-maroon-700 hover:decoration-maroon-700 underline-offset-2 transition cursor-pointer"
                           >
                             {reg.fullName}
                           </button>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-muted">
                             {reg.email}
                           </div>
                         </>
@@ -570,7 +570,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               role: e.target.value as Exclude<Role, "ADMIN">,
                             })
                           }
-                          className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                          className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                         >
                           <option value="STUDENT">STUDENT</option>
                           <option value="RECRUITER">RECRUITER</option>
@@ -580,12 +580,12 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           </option>
                         </select>
                       ) : (
-                        <span className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-semibold text-[11px]">
+                        <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold text-[11px]">
                           {reg.role}
                         </span>
                       )}
                     </td>
-                    <td className="py-3 pr-3 text-slate-300">
+                    <td className="py-3 pr-3 text-ink-2">
                       {isEditing ? (
                         <input
                           type="text"
@@ -596,7 +596,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               orgOrDept: e.target.value,
                             })
                           }
-                          className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                          className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                         />
                       ) : (
                         <div>
@@ -604,7 +604,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           {reg.role === "STUDENT" &&
                             reg.studentProfileDetails && (
                               <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
-                                <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-semibold">
+                                <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
                                   {reg.studentProfileDetails.programLevel} (
                                   {reg.studentProfileDetails.degreeType.replace(
                                     "_",
@@ -612,11 +612,11 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   )}
                                   )
                                 </span>
-                                <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 font-semibold">
+                                <span className="px-2 py-0.5 rounded bg-info-bg text-info border border-[#c9daf3] font-semibold">
                                   Track:{" "}
                                   {reg.studentProfileDetails.applyingTrack}
                                 </span>
-                                <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
                                   Diplomas:{" "}
                                   {reg.studentProfileDetails
                                     .hasDiplomaDataScience
@@ -628,7 +628,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                     ? "Prog ✓"
                                     : "Prog ✗"}
                                 </span>
-                                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                                <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink">
                                   CGPA:{" "}
                                   {reg.studentProfileDetails.cgpa || "N/A"} •
                                   Backlogs:{" "}
@@ -641,17 +641,17 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       {!isEditing &&
                         reg.role === "EXAMINER" &&
                         reg.examinerProfileDetails && (
-                          <div className="mt-2 p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-xs space-y-1.5">
+                          <div className="mt-2 p-2.5 rounded-xl bg-maroon-50 border border-maroon-100 text-xs space-y-1.5">
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                              <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-semibold">
+                              <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 font-semibold">
                                 {reg.examinerProfileDetails.organization} •{" "}
                                 {reg.examinerProfileDetails.designation}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                              <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink">
                                 {reg.examinerProfileDetails.yearsExperience} yrs
                                 exp
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd]">
                                 {reg.examinerProfileDetails.evaluationDomain}
                               </span>
                             </div>
@@ -660,7 +660,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 href={reg.examinerProfileDetails.linkedinUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                               >
                                 Verify LinkedIn ↗
                               </a>
@@ -675,7 +675,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                         .cvDriveUrl!,
                                     })
                                   }
-                                  className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-[11px] font-semibold"
+                                  className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold"
                                 >
                                   Inline Preview CV / ID
                                 </button>
@@ -686,13 +686,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       {!isEditing &&
                         reg.role === "RECRUITER" &&
                         reg.recruiterProfileDetails && (
-                          <div className="mt-2 p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 text-xs space-y-1.5">
+                          <div className="mt-2 p-2.5 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs space-y-1.5">
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                              <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-semibold">
+                              <span className="px-2 py-0.5 rounded bg-success-bg text-success font-semibold">
                                 {reg.recruiterProfileDetails.companyName} •{" "}
                                 {reg.recruiterProfileDetails.designation}
                               </span>
-                              <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                              <span className="px-2 py-0.5 rounded bg-info-bg text-info border border-[#c9daf3]">
                                 HQ:{" "}
                                 {
                                   reg.recruiterProfileDetails
@@ -707,7 +707,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 href={reg.recruiterProfileDetails.linkedinUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                               >
                                 Verify LinkedIn ↗
                               </a>
@@ -717,7 +717,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 }
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                               >
                                 Company Website ↗
                               </a>
@@ -736,7 +736,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 .value as RegistrationApprovalStatus,
                             })
                           }
-                          className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                          className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                         >
                           <option value="APPROVED">APPROVED</option>
                           <option value="PENDING">PENDING</option>
@@ -746,10 +746,10 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                             reg.status === "APPROVED"
-                              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                              ? "bg-success-bg text-success border border-[#bfe0cd]"
                               : reg.status === "PENDING"
-                                ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                                : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                                ? "bg-warning-bg text-warning border border-[#f1d9a8]"
+                                : "bg-danger-bg text-danger border border-[#f2c4bf]"
                           }`}
                         >
                           {reg.status}
@@ -763,14 +763,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <button
                               type="button"
                               onClick={() => handleAdminSaveEditUser(reg.id)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px]"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingRegId(null)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px]"
                             >
                               Cancel
                             </button>
@@ -780,7 +780,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <button
                               type="button"
                               onClick={() => handleOpenUserDossier(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 font-semibold text-[11px] transition"
+                              className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold text-[11px] transition"
                             >
                               Full Profile
                             </button>
@@ -790,7 +790,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 onClick={() =>
                                   handleRegistrationDecision(reg.id, "APPROVED")
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition"
+                                className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px] transition"
                               >
                                 Approve
                               </button>
@@ -809,8 +809,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 }
                                 className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition ${
                                   reg.status === "APPROVED"
-                                    ? "bg-slate-800/60 text-slate-500 border border-slate-700/60 cursor-not-allowed opacity-60"
-                                    : "bg-amber-600/80 hover:bg-amber-500 text-white"
+                                    ? "bg-[#efecea] text-faint border border-line-strong cursor-not-allowed opacity-60"
+                                    : "bg-gold-400 hover:bg-[#f2cc00] text-ink"
                                 }`}
                               >
                                 Reject
@@ -819,14 +819,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <button
                               type="button"
                               onClick={() => handleAdminStartEditUser(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-[11px] transition"
+                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px] transition"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => handleAdminDeleteUser(reg)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-semibold text-[11px] transition"
+                              className="px-2.5 py-1 rounded-lg bg-danger hover:bg-[#912018] text-ink font-semibold text-[11px] transition"
                             >
                               Delete
                             </button>
@@ -843,14 +843,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       </div>
 
       {/* 4. Master Job Drives Oversight & CRUD */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-semibold text-white flex items-center gap-2">
-              <Briefcase className="w-4 h-4 text-emerald-400" />
+            <h3 className="font-semibold text-ink flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-success" />
               Master Recruitment Drives Registry (Edit / Remove Any Drive)
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted">
               Modify compensation, minimum CGPA, target domain, or remove drives
               across all recruiters.
             </p>
@@ -858,7 +858,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => setActiveTab("RECRUITMENT")}
-            className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+            className="px-3 py-1.5 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold transition"
           >
             + Publish New Drive
           </button>
@@ -867,7 +867,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2 pr-3">Code</th>
                 <th className="py-2 pr-3">Company &amp; Role</th>
                 <th className="py-2 pr-3">Domain &amp; Track</th>
@@ -876,12 +876,12 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 <th className="py-2 text-right">Drive CRUD</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {jobs.map((job: JobDriveItem) => {
                 const isJobEditing = editingJobId === job.id;
                 return (
-                  <tr key={job.id} className="hover:bg-slate-950/60">
-                    <td className="py-2.5 pr-3 font-mono text-indigo-400">
+                  <tr key={job.id} className="hover:bg-surface-2">
+                    <td className="py-2.5 pr-3 font-mono text-maroon-700">
                       {job.jobCode}
                     </td>
                     <td className="py-2.5 pr-3">
@@ -896,7 +896,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 companyName: e.target.value,
                               })
                             }
-                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                           />
                           <input
                             type="text"
@@ -907,15 +907,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 title: e.target.value,
                               })
                             }
-                            className="w-full px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-300"
+                            className="w-full px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink-2"
                           />
                         </div>
                       ) : (
                         <>
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-ink">
                             {job.companyName}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-muted">
                             {job.title}
                           </div>
                         </>
@@ -932,7 +932,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 domain: e.target.value as QuizDomainOption,
                               })
                             }
-                            className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                            className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                           >
                             <option value="DATA_SCIENCE">DATA_SCIENCE</option>
                             <option value="SOFTWARE_DEVELOPMENT">
@@ -949,7 +949,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   | "FULL_TIME",
                               })
                             }
-                            className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                            className="px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                           >
                             <option value="INTERNSHIP">INTERNSHIP</option>
                             <option value="FULL_TIME">FULL_TIME</option>
@@ -957,16 +957,16 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </div>
                       ) : (
                         <div className="flex flex-wrap gap-1">
-                          <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-[#efecea] text-ink text-[11px]">
                             {job.domain}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 text-[11px]">
                             {job.roleType}
                           </span>
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 pr-3 text-emerald-300 font-semibold">
+                    <td className="py-2.5 pr-3 text-success font-semibold">
                       {isJobEditing ? (
                         <input
                           type="text"
@@ -977,13 +977,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               compensation: e.target.value,
                             })
                           }
-                          className="w-32 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                          className="w-32 px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                         />
                       ) : (
                         job.compensation
                       )}
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-200">
+                    <td className="py-2.5 pr-3 text-ink">
                       {isJobEditing ? (
                         <input
                           type="number"
@@ -995,7 +995,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               minCgpa: e.target.value,
                             })
                           }
-                          className="w-20 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                          className="w-20 px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink"
                         />
                       ) : (
                         job.minCgpa.toFixed(2)
@@ -1008,14 +1008,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <button
                               type="button"
                               onClick={() => handleAdminSaveEditJob(job.id)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold text-[11px]"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingJobId(null)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-[#efecea] text-ink font-semibold text-[11px]"
                             >
                               Cancel
                             </button>
@@ -1025,14 +1025,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <button
                               type="button"
                               onClick={() => handleAdminStartEditJob(job)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold text-[11px]"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => handleAdminDeleteJob(job)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-semibold text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-danger hover:bg-[#912018] text-ink font-semibold text-[11px]"
                             >
                               Delete
                             </button>
@@ -1049,19 +1049,19 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       </div>
 
       {/* 5. Immutable Governance & Audit Ledger */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold text-white flex items-center gap-2">
-              <Activity className="w-5 h-5 text-indigo-400" />
+            <h2 className="font-semibold text-ink flex items-center gap-2">
+              <Activity className="w-5 h-5 text-maroon-700" />
               Immutable Governance &amp; Audit Trail
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted">
               Append-only ledger capturing Registration, Assessments, Examiner
               Evaluations &amp; Recruitment Eligibility Decisions
             </p>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-semibold">
+          <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
             {auditLogs.length} Events
           </span>
         </div>
@@ -1069,35 +1069,35 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                 <th className="py-2 pr-3">ID / Time</th>
                 <th className="py-2 pr-3">Actor &amp; Role</th>
                 <th className="py-2 pr-3">Action &amp; Details</th>
                 <th className="py-2 text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 text-xs">
+            <tbody className="divide-y divide-line text-xs">
               {auditLogs.map((log: AuditEntry) => (
-                <tr key={log.id} className="hover:bg-slate-950/60">
-                  <td className="py-2.5 pr-3 font-mono text-slate-400">
+                <tr key={log.id} className="hover:bg-surface-2">
+                  <td className="py-2.5 pr-3 font-mono text-muted">
                     <div>{log.id}</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-faint">
                       {log.timestamp}
                     </div>
                   </td>
                   <td className="py-2.5 pr-3">
-                    <div className="font-semibold text-slate-200">
+                    <div className="font-semibold text-ink">
                       {log.actor}
                     </div>
-                    <div className="text-[11px] text-indigo-400">
+                    <div className="text-[11px] text-maroon-700">
                       {log.role}
                     </div>
                   </td>
                   <td className="py-2.5 pr-3">
-                    <div className="font-semibold text-slate-100">
+                    <div className="font-semibold text-ink">
                       {log.action}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-muted">
                       {log.resource}
                     </div>
                   </td>
@@ -1105,8 +1105,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         log.status === "BLOCKED"
-                          ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
-                          : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                          ? "bg-danger-bg text-danger border border-[#f2c4bf]"
+                          : "bg-success-bg text-success border border-[#bfe0cd]"
                       }`}
                     >
                       {log.status}
@@ -1121,28 +1121,28 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 
       {/* Student Complete Dossier Modal (Scorecard, Profile, Skills & Resumes) */}
       {studentDossierModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="fixed inset-0 z-50 bg-surface-2  flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-line-strong rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-lg">
+            <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-lg font-bold text-ink">
                     {studentDossierModal.reg.fullName}
                   </h3>
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-500/30 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold">
                     {studentDossierModal.reg.role} DOSSIER
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                       studentDossierModal.reg.status === "APPROVED"
-                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                        ? "bg-success-bg text-success border border-[#bfe0cd]"
+                        : "bg-warning-bg text-warning border border-[#f1d9a8]"
                     }`}
                   >
                     {studentDossierModal.reg.status}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-muted mt-1">
                   {studentDossierModal.reg.email} • ID:{" "}
                   {studentDossierModal.reg.id}
                 </p>
@@ -1150,20 +1150,20 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setStudentDossierModal(null)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink text-xs font-semibold"
               >
                 Close ✕
               </button>
             </div>
 
             {studentDossierModal.loading && (
-              <div className="py-10 text-center text-xs text-slate-300">
+              <div className="py-10 text-center text-xs text-ink-2">
                 Loading student academic scorecard, profile, and resumes...
               </div>
             )}
 
             {studentDossierModal.error && (
-              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
+              <div className="p-3.5 rounded-xl bg-danger-bg border border-[#f2c4bf] text-xs text-danger">
                 {studentDossierModal.error}
               </div>
             )}
@@ -1188,26 +1188,26 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 
                 return (
                   <div className="space-y-4 text-xs">
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                      <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                    <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+                      <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                         1. Account &amp; Institutional Overview
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">Role</div>
-                          <div className="text-sm font-bold text-indigo-300 mt-0.5">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">Role</div>
+                          <div className="text-sm font-bold text-maroon-700 mt-0.5">
                             {r.role}
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">
                             Department / Qualification &amp; Track
                           </div>
-                          <div className="text-xs font-semibold text-white mt-0.5">
+                          <div className="text-xs font-semibold text-ink mt-0.5">
                             {r.orgOrDept || "—"}
                           </div>
                           {r.role === "STUDENT" && r.studentProfileDetails && (
-                            <div className="mt-1 text-[10px] text-indigo-300">
+                            <div className="mt-1 text-[10px] text-maroon-700">
                               Level: {r.studentProfileDetails.programLevel} •
                               Track: {r.studentProfileDetails.applyingTrack} •
                               Diplomas:{" "}
@@ -1222,11 +1222,11 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             </div>
                           )}
                         </div>
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">
                             Submitted / Registered
                           </div>
-                          <div className="text-xs font-semibold text-slate-200 mt-0.5">
+                          <div className="text-xs font-semibold text-ink mt-0.5">
                             {r.submittedAt || "Active"}
                           </div>
                         </div>
@@ -1234,8 +1234,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     </div>
 
                     {r.role === "RECRUITER" && (
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                        <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                      <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+                        <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                           2. Corporate Recruiter Full Profile &amp; Drives (
                           {postedDrives.length})
                         </h4>
@@ -1243,105 +1243,105 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Company Name:
                                 </span>{" "}
-                                <span className="text-slate-100 font-semibold">
+                                <span className="text-ink font-semibold">
                                   {rec.companyName}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Company Type &amp; Size:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.companyType} • {rec.companySize}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Recruiter Designation:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.designation}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Mobile Number:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.mobileNumber || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Headquarters:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.headquartersLocation}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Hiring Locations:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.hiringLocations || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Work Mode &amp; Hiring Mode:
                                 </span>{" "}
-                                <span className="text-cyan-300 font-semibold">
+                                <span className="text-info font-semibold">
                                   {rec.workMode} • {rec.hiringMode}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Compensation Range:
                                 </span>{" "}
-                                <span className="text-emerald-300 font-semibold">
+                                <span className="text-success font-semibold">
                                   {rec.compensationRange}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Target Roles:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.targetRoles || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Expected Headcount:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.expectedHeadcount || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Founded Year:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.foundedYear || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   CIN / GST Number:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {rec.cinOrGstNumber || "—"}
                                 </span>
                               </div>
                             </div>
                             {rec.companyOverview && (
-                              <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
-                                <span className="text-slate-400 font-semibold">
+                              <div className="p-2.5 rounded-lg bg-white border border-line text-[11px] text-ink-2">
+                                <span className="text-muted font-semibold">
                                   Company Overview:{" "}
                                 </span>
                                 {rec.companyOverview}
@@ -1353,7 +1353,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   href={rec.linkedinUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
                                   Recruiter LinkedIn ↗
                                 </a>
@@ -1363,7 +1363,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   href={rec.companyLinkedinUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-[11px] font-semibold"
                                 >
                                   Company LinkedIn ↗
                                 </a>
@@ -1373,26 +1373,26 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   href={rec.companyWebsite}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                                 >
                                   Company Website ↗
                                 </a>
                               )}
                             </div>
                             {postedDrives.length > 0 && (
-                              <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              <div className="pt-2 border-t border-line space-y-1.5">
+                                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                                   Posted Job Drives
                                 </div>
                                 {postedDrives.map((j: any) => (
                                   <div
                                     key={j.id}
-                                    className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]"
+                                    className="p-2 rounded-lg bg-white border border-line flex items-center justify-between text-[11px]"
                                   >
-                                    <span className="text-white font-semibold">
+                                    <span className="text-ink font-semibold">
                                       {j.title} ({j.roleType})
                                     </span>
-                                    <span className="text-emerald-300">
+                                    <span className="text-success">
                                       {j.ctcOrStipend}
                                     </span>
                                   </div>
@@ -1401,7 +1401,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             )}
                           </>
                         ) : (
-                          <div className="text-slate-400">
+                          <div className="text-muted">
                             No extended corporate metadata attached yet.
                           </div>
                         )}
@@ -1409,8 +1409,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     )}
 
                     {r.role === "EXAMINER" && (
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                        <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                      <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+                        <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                           2. Examiner Full Profile &amp; Evaluations (
                           {conductedEvals.length})
                         </h4>
@@ -1418,82 +1418,82 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Category:
                                 </span>{" "}
-                                <span className="text-indigo-300 font-semibold">
+                                <span className="text-maroon-700 font-semibold">
                                   {exa.category}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Mobile Number:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.mobileNumber || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Organization:
                                 </span>{" "}
-                                <span className="text-slate-100 font-semibold">
+                                <span className="text-ink font-semibold">
                                   {exa.organization}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Designation:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.designation}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Experience:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.yearsExperience} years
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Evaluation Domain:
                                 </span>{" "}
-                                <span className="text-emerald-300 font-semibold">
+                                <span className="text-success font-semibold">
                                   {exa.evaluationDomain}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Weekly Viva Capacity:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.weeklyVivaCapacity} slots / week
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Preferred Time Window:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.preferredTimeWindow || "—"}
                                 </span>
                               </div>
                               <div className="sm:col-span-2">
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Specializations:
                                 </span>{" "}
-                                <span className="text-slate-200">
+                                <span className="text-ink">
                                   {exa.specializations || "—"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   Conflict of Interest Policy:
                                 </span>{" "}
-                                <span className="text-emerald-300">
+                                <span className="text-success">
                                   {exa.coiAccepted ? "Accepted ✓" : "Pending"}
                                 </span>
                               </div>
@@ -1504,7 +1504,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   href={exa.linkedinUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
                                   Verify LinkedIn ↗
                                 </a>
@@ -1514,7 +1514,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                   href={exa.portfolioOrScholarUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                                 >
                                   Portfolio / Scholar ↗
                                 </a>
@@ -1529,31 +1529,31 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                       url: exa.cvDriveUrl!,
                                     })
                                   }
-                                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold"
+                                  className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
                                 >
                                   Preview Examiner CV / ID
                                 </button>
                               )}
                             </div>
                             {conductedEvals.length > 0 && (
-                              <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              <div className="pt-2 border-t border-line space-y-1.5">
+                                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                                   1-on-1 Viva Evaluations Conducted
                                 </div>
                                 {conductedEvals.map((ev: any, i: number) => (
                                   <div
                                     key={i}
-                                    className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]"
+                                    className="p-2 rounded-lg bg-white border border-line flex items-center justify-between text-[11px]"
                                   >
-                                    <span className="text-white font-semibold">
+                                    <span className="text-ink font-semibold">
                                       {ev.studentName} ({ev.studentRoll})
                                     </span>
                                     <span
                                       className={
                                         ev.verdict === "PASS" ||
                                         ev.verdict === "HIRE"
-                                          ? "text-emerald-300 font-semibold"
-                                          : "text-amber-300"
+                                          ? "text-success font-semibold"
+                                          : "text-warning"
                                       }
                                     >
                                       {ev.verdict} • Score:{" "}
@@ -1565,7 +1565,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             )}
                           </>
                         ) : (
-                          <div className="text-slate-400">
+                          <div className="text-muted">
                             No extended examiner credentials attached yet.
                           </div>
                         )}
@@ -1573,56 +1573,56 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     )}
 
                     {r.role === "PLACEMENT_COORDINATOR" && (
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                        <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                      <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+                        <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                           2. Training Coordinator Full Profile &amp; Governance
                           Scope
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                           <div>
-                            <span className="text-slate-400">Full Name:</span>{" "}
-                            <span className="text-slate-100 font-semibold">
+                            <span className="text-muted">Full Name:</span>{" "}
+                            <span className="text-ink font-semibold">
                               {r.fullName}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">
+                            <span className="text-muted">
                               Official Email:
                             </span>{" "}
-                            <span className="text-slate-200">{r.email}</span>
+                            <span className="text-ink">{r.email}</span>
                           </div>
                           <div>
-                            <span className="text-slate-400">
+                            <span className="text-muted">
                               Department / Unit:
                             </span>{" "}
-                            <span className="text-slate-200">
+                            <span className="text-ink">
                               {r.orgOrDept || "IITM BS Placement Training Cell"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">
+                            <span className="text-muted">
                               Approval Status:
                             </span>{" "}
-                            <span className="text-emerald-300 font-semibold">
+                            <span className="text-success font-semibold">
                               {r.status}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">Reviewed By:</span>{" "}
-                            <span className="text-slate-200">
+                            <span className="text-muted">Reviewed By:</span>{" "}
+                            <span className="text-ink">
                               {r.reviewedBy || "placement.admin@iitm.ac.in"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">
+                            <span className="text-muted">
                               Registration ID:
                             </span>{" "}
-                            <span className="text-slate-200 font-mono">
+                            <span className="text-ink font-mono">
                               {r.id}
                             </span>
                           </div>
                         </div>
-                        <p className="text-slate-300 text-[11px] pt-1">
+                        <p className="text-ink-2 text-[11px] pt-1">
                           Authorized to publish Level 1–3 stage scores via CSV,
                           schedule 1-on-1 examiner viva slots, verify student
                           activity point Google Drive evidence, and certify
@@ -1648,9 +1648,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 return (
                   <div className="space-y-5 text-xs">
                     {/* Academic Scorecard Summary */}
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+                    <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                        <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                           1. Academic Scorecard &amp; Standing
                         </h4>
                         {p.marksheet_drive_url || p.marksheet_file_name ? (
@@ -1660,7 +1660,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 href={p.marksheet_drive_url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px]"
+                                className="px-2.5 py-1 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                               >
                                 Open Scorecard Drive Link ↗
                               </a>
@@ -1680,7 +1680,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                       },
                                 );
                               }}
-                              className="px-3 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 font-semibold text-[11px]"
+                              className="px-3 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold text-[11px]"
                             >
                               {inlinePreviewDoc?.title ===
                               `${d.full_name} — Official BS Scorecard`
@@ -1689,21 +1689,21 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-amber-300">
+                          <span className="text-[11px] text-warning">
                             No BS Scorecard Drive link saved yet
                           </span>
                         )}
                       </div>
                       {p.marksheet_drive_url && (
-                        <div className="px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-slate-400 shrink-0">
+                        <div className="px-3 py-2 rounded-lg bg-white border border-line flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-muted shrink-0">
                             Scorecard Drive URL:
                           </span>
                           <a
                             href={p.marksheet_drive_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-sky-300 hover:text-sky-200 underline truncate font-mono"
+                            className="text-info hover:text-info underline truncate font-mono"
                           >
                             {p.marksheet_drive_url}
                           </a>
@@ -1711,41 +1711,41 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       )}
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">CGPA</div>
-                          <div className="text-base font-bold text-emerald-300 mt-0.5">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">CGPA</div>
+                          <div className="text-base font-bold text-success mt-0.5">
                             {d.cgpa} / 10.0
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">
                             Roll Number
                           </div>
-                          <div className="text-sm font-semibold text-white mt-0.5 font-mono">
+                          <div className="text-sm font-semibold text-ink mt-0.5 font-mono">
                             {d.roll_number}
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">
                             Program &amp; Level
                           </div>
-                          <div className="text-xs font-semibold text-indigo-200 mt-0.5">
+                          <div className="text-xs font-semibold text-maroon-700 mt-0.5">
                             {d.program} • {d.current_level}
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                          <div className="text-[10px] text-slate-400">
+                        <div className="p-2.5 rounded-lg bg-white border border-line">
+                          <div className="text-[10px] text-muted">
                             Standing / Backlogs
                           </div>
-                          <div className="text-xs font-semibold text-slate-200 mt-0.5">
+                          <div className="text-xs font-semibold text-ink mt-0.5">
                             {d.academic_standing} ({d.active_backlogs} backlogs)
                           </div>
                         </div>
                       </div>
 
                       {matchedEvals.length > 0 && (
-                        <div className="pt-2 border-t border-slate-800/80">
-                          <div className="text-[11px] font-semibold text-indigo-300 mb-1.5">
+                        <div className="pt-2 border-t border-line">
+                          <div className="text-[11px] font-semibold text-maroon-700 mb-1.5">
                             Examiner Assessment &amp; Viva Scorecards (
                             {matchedEvals.length})
                           </div>
@@ -1754,17 +1754,17 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             {matchedEvals.map((ev: any, idx: number) => (
                               <div
                                 key={ev.id || idx}
-                                className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between"
+                                className="p-2.5 rounded-lg bg-white border border-line flex items-center justify-between"
                               >
                                 <div>
-                                  <div className="font-semibold text-slate-100">
+                                  <div className="font-semibold text-ink">
                                     {ev.domain || "Technical Assessment"}
                                   </div>
-                                  <div className="text-[10px] text-slate-400">
+                                  <div className="text-[10px] text-muted">
                                     Examiner: {ev.examinerName || "Panel"}
                                   </div>
                                 </div>
-                                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                                <span className="px-2 py-0.5 rounded bg-success-bg text-success font-bold">
                                   {ev.score ?? ev.vivaScore ?? "Cleared"}
                                 </span>
                               </div>
@@ -1775,12 +1775,12 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Uploaded Resumes */}
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2.5">
-                      <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                    <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5">
+                      <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                         2. Uploaded Resumes ({(d.resumes || []).length} Active)
                       </h4>
                       {(d.resumes || []).length === 0 ? (
-                        <div className="text-slate-400 text-xs">
+                        <div className="text-muted text-xs">
                           Student has not uploaded any resumes yet.
                         </div>
                       ) : (
@@ -1789,18 +1789,18 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                           {d.resumes.map((r: any) => (
                             <div
                               key={r.id}
-                              className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-2"
+                              className="p-3 rounded-lg bg-white border border-line flex flex-wrap items-center justify-between gap-2"
                             >
                               <div>
-                                <div className="font-semibold text-slate-100 flex items-center gap-2">
+                                <div className="font-semibold text-ink flex items-center gap-2">
                                   <span>{r.label}</span>
                                   {r.is_default && (
-                                    <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                                    <span className="px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 text-[10px] font-semibold">
                                       DEFAULT RESUME
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] text-slate-400 mt-0.5">
+                                <div className="text-[11px] text-muted mt-0.5">
                                   File: {r.file_name} •{" "}
                                   {r.file_size_label ||
                                     `${Math.max(1, Math.round((r.file_size_bytes || 0) / 1024))} KB`}
@@ -1812,7 +1812,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                     href={r.drive_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px]"
+                                    className="px-2.5 py-1.5 rounded-lg bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] font-semibold text-[11px]"
                                   >
                                     Open Drive Link ↗
                                   </a>
@@ -1832,7 +1832,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                           },
                                     );
                                   }}
-                                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px]"
+                                  className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold text-[11px]"
                                 >
                                   {inlinePreviewDoc?.title ===
                                   `${d.full_name} — ${r.label}`
@@ -1841,15 +1841,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 </button>
                               </div>
                               {r.drive_url && (
-                                <div className="w-full pt-1.5 mt-1 border-t border-slate-800/80 flex items-center gap-2 text-[11px]">
-                                  <span className="text-slate-400 shrink-0">
+                                <div className="w-full pt-1.5 mt-1 border-t border-line flex items-center gap-2 text-[11px]">
+                                  <span className="text-muted shrink-0">
                                     Drive URL:
                                   </span>
                                   <a
                                     href={r.drive_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="text-sky-300 hover:text-sky-200 underline truncate font-mono"
+                                    className="text-info hover:text-info underline truncate font-mono"
                                   >
                                     {r.drive_url}
                                   </a>
@@ -1861,9 +1861,9 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                       )}
 
                       {inlinePreviewDoc && (
-                        <div className="mt-3 rounded-xl border border-indigo-500/40 bg-slate-900 overflow-hidden">
-                          <div className="px-3.5 py-2 bg-indigo-950/60 border-b border-indigo-500/30 flex items-center justify-between gap-2">
-                            <span className="font-semibold text-indigo-200 text-[11px] truncate">
+                        <div className="mt-3 rounded-xl border border-maroon-100 bg-white overflow-hidden">
+                          <div className="px-3.5 py-2 bg-maroon-50 border-b border-maroon-100 flex items-center justify-between gap-2">
+                            <span className="font-semibold text-maroon-700 text-[11px] truncate">
                               Inline Document Viewer: {inlinePreviewDoc.title}
                             </span>
                             <div className="flex items-center gap-2 shrink-0">
@@ -1871,14 +1871,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 href={inlinePreviewDoc.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[10px] font-semibold"
+                                className="px-2 py-0.5 rounded bg-info-bg text-info text-[10px] font-semibold"
                               >
                                 Pop Out ↗
                               </a>
                               <button
                                 type="button"
                                 onClick={() => setInlinePreviewDoc(null)}
-                                className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold"
+                                className="px-2 py-0.5 rounded bg-[#efecea] text-ink-2 text-[10px] font-semibold"
                               >
                                 Close Viewer ✕
                               </button>
@@ -1895,67 +1895,67 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Personal, Professional & Links */}
-                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-                      <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                    <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+                      <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                         3. Personal Details, Skills &amp; Portfolio Links
                       </h4>
                       {p.headline && (
-                        <div className="text-slate-200 font-semibold">
+                        <div className="text-ink font-semibold">
                           {p.headline}
                         </div>
                       )}
                       {p.bio && (
-                        <p className="text-slate-400 leading-relaxed">
+                        <p className="text-muted leading-relaxed">
                           {p.bio}
                         </p>
                       )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                         <div>
-                          <span className="text-slate-400">
+                          <span className="text-muted">
                             Personal Email:
                           </span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-ink">
                             {p.personal_email || "—"}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400">Mobile:</span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-muted">Mobile:</span>{" "}
+                          <span className="text-ink">
                             {p.phone || "—"}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400">Location:</span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-muted">Location:</span>{" "}
+                          <span className="text-ink">
                             {[p.city, p.state].filter(Boolean).join(", ") ||
                               "—"}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400">Category:</span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-muted">Category:</span>{" "}
+                          <span className="text-ink">
                             {p.category || "GENERAL"}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400">Degree Type:</span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-muted">Degree Type:</span>{" "}
+                          <span className="text-ink">
                             {d.degree_type}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400">
+                          <span className="text-muted">
                             Preferred Roles:
                           </span>{" "}
-                          <span className="text-slate-200">
+                          <span className="text-ink">
                             {p.preferred_roles || "—"}
                           </span>
                         </div>
                       </div>
 
                       {p.is_working_professional && (
-                        <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+                        <div className="p-2.5 rounded-lg bg-warning-bg border border-[#f1d9a8] text-[11px] text-warning">
                           Working Professional: {p.present_company} (
                           {p.work_domain}) • {p.years_of_experience} yrs •{" "}
                           {p.work_location} • Current CTC: ₹{p.current_ctc_lpa}{" "}
@@ -1969,7 +1969,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             href={p.github_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink text-[11px] font-semibold"
                           >
                             GitHub ↗
                           </a>
@@ -1979,7 +1979,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             href={p.linkedin_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                           >
                             LinkedIn ↗
                           </a>
@@ -1989,7 +1989,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             href={p.kaggle_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded bg-info-bg hover:bg-info-bg text-info border border-[#c9daf3] text-[11px] font-semibold"
                           >
                             Kaggle ↗
                           </a>
@@ -1999,7 +1999,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             href={p.portfolio_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] text-[11px] font-semibold"
                           >
                             Portfolio ↗
                           </a>
@@ -2014,8 +2014,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               key={s.id}
                               className={`px-2.5 py-0.5 rounded-full text-[11px] border ${
                                 s.is_verified
-                                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
-                                  : "bg-slate-900 border-slate-700 text-slate-300"
+                                  ? "bg-success-bg border-[#bfe0cd] text-success"
+                                  : "bg-white border-line-strong text-ink-2"
                               }`}
                             >
                               {s.skill_name} ({s.proficiency})
@@ -2027,13 +2027,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     </div>
 
 {/* 4. Student Projects */}
-<div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-  <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+<div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+  <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
     4. Projects ({(d.projects || []).length})
   </h4>
 
   {(d.projects || []).length === 0 ? (
-    <p className="text-xs text-slate-400">
+    <p className="text-xs text-muted">
       No projects have been added by this student.
     </p>
   ) : (
@@ -2041,20 +2041,20 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       {d.projects.map((project: any) => (
         <div
           key={project.id}
-          className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5"
+          className="p-3 rounded-lg bg-white border border-line space-y-1.5"
         >
-          <h5 className="text-sm font-semibold text-white">
+          <h5 className="text-sm font-semibold text-ink">
             {project.title}
           </h5>
 
           {project.description && (
-            <p className="text-xs text-slate-300 whitespace-pre-wrap">
+            <p className="text-xs text-ink-2 whitespace-pre-wrap">
               {project.description}
             </p>
           )}
 
           {project.tech_stack && (
-            <p className="text-[11px] text-indigo-300">
+            <p className="text-[11px] text-maroon-700">
               Technologies: {project.tech_stack}
             </p>
           )}
@@ -2065,7 +2065,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 href={project.repo_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sky-300 hover:underline"
+                className="text-info hover:underline"
               >
                 Repository ↗
               </a>
@@ -2075,7 +2075,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                 href={project.live_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-emerald-300 hover:underline"
+                className="text-success hover:underline"
               >
                 Live Project ↗
               </a>
@@ -2088,13 +2088,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
 </div>
 
 {/* 5. Student Work Experience */}
-<div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-  <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+<div className="bg-surface-2 border border-line rounded-xl p-4 space-y-3">
+  <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
     5. Work Experience ({(d.experiences || []).length})
   </h4>
 
   {(d.experiences || []).length === 0 ? (
-    <p className="text-xs text-slate-400">
+    <p className="text-xs text-muted">
       No work experience has been added by this student.
     </p>
   ) : (
@@ -2102,17 +2102,17 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       {d.experiences.map((experience: any) => (
         <div
           key={experience.id}
-          className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5"
+          className="p-3 rounded-lg bg-white border border-line space-y-1.5"
         >
-          <h5 className="text-sm font-semibold text-white">
+          <h5 className="text-sm font-semibold text-ink">
             {experience.role_title}
           </h5>
 
-          <p className="text-xs text-emerald-300">
+          <p className="text-xs text-success">
             {experience.organization}
           </p>
 
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-muted">
             {experience.experience_type}
             {" • "}
             {experience.start_date || "Start date unavailable"}
@@ -2123,7 +2123,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           </p>
 
           {experience.description && (
-            <p className="text-xs text-slate-300 whitespace-pre-wrap">
+            <p className="text-xs text-ink-2 whitespace-pre-wrap">
               {experience.description}
             </p>
           )}
@@ -2152,18 +2152,18 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         },
                       );
                       return (
-                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                        <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">
+                            <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                               6. 1-on-1 Viva &amp; Examiner Evaluation Outcomes
                               ({studentEvals.length})
                             </h4>
-                            <span className="text-[11px] text-indigo-300">
+                            <span className="text-[11px] text-maroon-700">
                               Stage 3 Vetting Record
                             </span>
                           </div>
                           {studentEvals.length === 0 ? (
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-muted">
                               No 1-on-1 Examiner Viva evaluations recorded for
                               this candidate yet.
                             </div>
@@ -2172,15 +2172,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                               {studentEvals.map((ev: any) => (
                                 <div
                                   key={ev.id}
-                                  className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-2 text-xs"
+                                  className="p-3 rounded-lg bg-white border border-line space-y-2 text-xs"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
                                       <span
                                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                           ev.isPlacementReady
-                                            ? "bg-emerald-500/20 text-emerald-300"
-                                            : "bg-amber-500/20 text-amber-300"
+                                            ? "bg-success-bg text-success"
+                                            : "bg-warning-bg text-warning"
                                         }`}
                                       >
                                         {ev.isPlacementReady
@@ -2188,59 +2188,59 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                           : "NOT READY"}
                                       </span>
                                       {ev.performingExceptionallyGood && (
-                                        <span className="px-2 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 font-semibold">
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] bg-maroon-50 text-maroon-700 font-semibold">
                                           EXCEPTIONALLY GOOD
                                         </span>
                                       )}
                                     </div>
-                                    <span className="text-[11px] text-slate-400">
+                                    <span className="text-[11px] text-muted">
                                       {ev.evaluatedAt}
                                     </span>
                                   </div>
                                   <div className="grid grid-cols-3 gap-2 text-[11px]">
-                                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                                      <span className="text-slate-400 block">
+                                    <div className="p-2 rounded bg-surface-2 border border-line">
+                                      <span className="text-muted block">
                                         Programming
                                       </span>
-                                      <span className="font-bold text-white">
+                                      <span className="font-bold text-ink">
                                         {ev.programmingRating} / 5
                                       </span>
                                     </div>
-                                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                                      <span className="text-slate-400 block">
+                                    <div className="p-2 rounded bg-surface-2 border border-line">
+                                      <span className="text-muted block">
                                         Data Science
                                       </span>
-                                      <span className="font-bold text-white">
+                                      <span className="font-bold text-ink">
                                         {ev.dataScienceRating} / 5
                                       </span>
                                     </div>
-                                    <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                                      <span className="text-slate-400 block">
+                                    <div className="p-2 rounded bg-surface-2 border border-line">
+                                      <span className="text-muted block">
                                         Communication
                                       </span>
-                                      <span className="font-bold text-white">
+                                      <span className="font-bold text-ink">
                                         {ev.communicationRating} / 5
                                       </span>
                                     </div>
                                   </div>
                                   <div className="text-[11px]">
-                                    <span className="text-slate-400">
+                                    <span className="text-muted">
                                       Observed Skillsets:{" "}
                                     </span>
-                                    <span className="text-slate-200">
+                                    <span className="text-ink">
                                       {(ev.skillsets || []).join(", ")}
                                     </span>
                                   </div>
                                   {ev.notes && (
-                                    <div className="text-[11px] text-slate-300">
-                                      <span className="text-slate-400">
+                                    <div className="text-[11px] text-ink-2">
+                                      <span className="text-muted">
                                         Examiner Remarks:{" "}
                                       </span>
                                       {ev.notes}
                                     </div>
                                   )}
                                   {ev.examinerEmail && (
-                                    <div className="text-[10px] text-slate-500 font-mono">
+                                    <div className="text-[10px] text-faint font-mono">
                                       Examiner: {ev.examinerEmail}
                                     </div>
                                   )}
@@ -2259,14 +2259,14 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       )}
 
       {/* Consolidated Student Training & Readiness Matrix (L1-L3 + IIC Points + Badges + Viva) */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div className="bg-white border border-line rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white">
+            <h2 className="text-base font-bold text-ink">
               Student Training &amp; Readiness Matrix (L1–L3, IIC Activity
               Points &amp; Viva)
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Real-time per-student progression across Level 1 Soft Skills
               (80%), Level 2 Focus Finder (60%), Level 3 Hire Tracking, IIC
               Activity Points, and Examiner Viva Sign-off.
@@ -2275,7 +2275,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={handleDownloadFullTrainingReportCsv}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm"
+            className="px-3.5 py-2 rounded-xl bg-success hover:bg-[#17643f] text-white text-xs font-semibold shadow-sm"
           >
             Export Full Training Matrix (.csv)
           </button>
@@ -2287,15 +2287,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           );
           if (studentRows.length === 0) {
             return (
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-400">
+              <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-muted">
                 No registered student records found.
               </div>
             );
           }
           return (
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950 text-slate-400 border-b border-slate-800">
+                <thead className="bg-surface-2 text-muted border-b border-line">
                   <tr>
                     <th className="py-2.5 px-3">Student &amp; Roll</th>
                     <th className="py-2.5 px-3">Level 1 (80% Cutoff)</th>
@@ -2306,7 +2306,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     <th className="py-2.5 px-3">1-on-1 Viva Verdict</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80 bg-slate-950/60">
+                <tbody className="divide-y divide-line bg-surface-2">
                   {studentRows.map((st: any) => {
                     const roll = String(st.email || "")
                       .split("@")[0]
@@ -2374,22 +2374,22 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     );
 
                     return (
-                      <tr key={st.id} className="hover:bg-slate-900/70">
+                      <tr key={st.id} className="hover:bg-white">
                         <td className="py-2.5 px-3">
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-ink">
                             {st.fullName}
                           </div>
-                          <div className="font-mono text-[11px] text-indigo-300">
+                          <div className="font-mono text-[11px] text-maroon-700">
                             {roll}
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
                           <span
-                            className={`font-semibold ${l1Obt >= Math.round(l1Max * 0.8) ? "text-emerald-300" : "text-amber-300"}`}
+                            className={`font-semibold ${l1Obt >= Math.round(l1Max * 0.8) ? "text-success" : "text-warning"}`}
                           >
                             {l1Obt}/{l1Max}
                           </span>
-                          <span className="block text-[10px] text-slate-400">
+                          <span className="block text-[10px] text-muted">
                             {l1Obt >= Math.round(l1Max * 0.8)
                               ? "PASSED"
                               : "In Progress"}
@@ -2397,38 +2397,38 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         </td>
                         <td className="py-2.5 px-3">
                           <span
-                            className={`font-semibold ${l2Obt >= Math.round(l2Max * 0.6) ? "text-emerald-300" : "text-amber-300"}`}
+                            className={`font-semibold ${l2Obt >= Math.round(l2Max * 0.6) ? "text-success" : "text-warning"}`}
                           >
                             {l2Obt}/{l2Max}
                           </span>
-                          <span className="block text-[10px] text-slate-400">
+                          <span className="block text-[10px] text-muted">
                             {l2Obt >= Math.round(l2Max * 0.6)
                               ? "PASSED"
                               : "In Progress"}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-[11px] text-slate-200">
+                        <td className="py-2.5 px-3 text-[11px] text-ink">
                           <div>
                             Test:{" "}
                             {l3s1
                               ? `${l3s1.obtainedMarks}/${l3s1.maxMarks}`
                               : "0/25"}
                           </div>
-                          <div className="text-slate-400">
+                          <div className="text-muted">
                             Mock: {l3s2?.statusText || "Pending"}
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className="font-semibold text-emerald-300">
+                          <span className="font-semibold text-success">
                             {approvedPts} pts
                           </span>
                           {pendingCnt > 0 && (
-                            <span className="block text-[10px] text-amber-300">
+                            <span className="block text-[10px] text-warning">
                               {pendingCnt} pending review
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-[11px] text-slate-200">
+                        <td className="py-2.5 px-3 text-[11px] text-ink">
                           {stBadges.length} badge(s)
                         </td>
                         <td className="py-2.5 px-3">
@@ -2436,8 +2436,8 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                 ev.isPlacementReady
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : "bg-amber-500/20 text-amber-300"
+                                  ? "bg-success-bg text-success"
+                                  : "bg-warning-bg text-warning"
                               }`}
                             >
                               {ev.isPlacementReady
@@ -2445,7 +2445,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                                 : "REMEDIAL"}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] text-muted">
                               {slot
                                 ? `Scheduled (${slot.date})`
                                 : "Pending Viva"}

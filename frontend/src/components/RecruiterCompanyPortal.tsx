@@ -49,23 +49,23 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
                 Verified Employer Dossier • IITM BS Placement Cell
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
                 {matchedRecReg?.status === "APPROVED"
                   ? "Approved Employer"
                   : "Active Recruiter"}
               </span>
             </div>
-            <h2 className="text-xl font-bold text-white mt-1">
+            <h2 className="text-xl font-bold text-ink mt-1">
               {companyInfo.companyName}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               {companyInfo.designation} • {user.name} ({user.email}) •{" "}
               {companyInfo.mobileNumber}
             </p>
@@ -82,7 +82,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                   setEditingRecruiterProfile(false);
                 }
               }}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200"
+              className="px-3.5 py-2 rounded-xl bg-[#efecea] hover:bg-line-strong border border-line-strong text-xs font-semibold text-ink"
             >
               {editingRecruiterProfile
                 ? "Cancel Editing"
@@ -91,7 +91,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => setActiveTab("RECRUITER_DRIVES")}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
+              className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-xs font-semibold text-white"
             >
               Manage Job Drives &amp; Shortlists →
             </button>
@@ -101,67 +101,67 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
         {!editingRecruiterProfile ? (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
+                <span className="text-[11px] text-muted block">
                   Headquarters
                 </span>
-                <span className="font-semibold text-slate-100 mt-0.5 block">
+                <span className="font-semibold text-ink mt-0.5 block">
                   {companyInfo.headquartersLocation}
                 </span>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
+                <span className="text-[11px] text-muted block">
                   Hiring / Job Locations
                 </span>
-                <span className="font-semibold text-cyan-300 mt-0.5 block">
+                <span className="font-semibold text-info mt-0.5 block">
                   {companyInfo.hiringLocations}
                 </span>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
+                <span className="text-[11px] text-muted block">
                   Work Mode &amp; Company Size
                 </span>
-                <span className="font-semibold text-slate-100 mt-0.5 block">
+                <span className="font-semibold text-ink mt-0.5 block">
                   {companyInfo.workMode} • {companyInfo.companySize}
                 </span>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                <span className="text-[11px] text-slate-400 block">
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
+                <span className="text-[11px] text-muted block">
                   Compensation &amp; Headcount
                 </span>
-                <span className="font-semibold text-emerald-300 mt-0.5 block">
+                <span className="font-semibold text-success mt-0.5 block">
                   {companyInfo.compensationRange} (
                   {companyInfo.expectedHeadcount})
                 </span>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2 text-xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-2 text-xs">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 About {companyInfo.companyName}
               </div>
-              <p className="text-slate-200 leading-relaxed">
+              <p className="text-ink leading-relaxed">
                 {companyInfo.companyOverview}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-2 text-[11px]">
-                <span className="text-slate-400">
+                <span className="text-muted">
                   Target Roles:{" "}
-                  <strong className="text-slate-200">
+                  <strong className="text-ink">
                     {companyInfo.targetRoles}
                   </strong>
                 </span>
                 {companyInfo.foundedYear && (
-                  <span className="text-slate-400">
+                  <span className="text-muted">
                     Founded:{" "}
-                    <strong className="text-slate-200">
+                    <strong className="text-ink">
                       {companyInfo.foundedYear}
                     </strong>
                   </span>
                 )}
                 {companyInfo.cinOrGstNumber && (
-                  <span className="font-mono text-slate-400">
+                  <span className="font-mono text-muted">
                     CIN/GST:{" "}
-                    <strong className="text-slate-200">
+                    <strong className="text-ink">
                       {companyInfo.cinOrGstNumber}
                     </strong>
                   </span>
@@ -170,7 +170,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                   href={companyInfo.companyWebsite}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-indigo-400 hover:text-indigo-300 underline"
+                  className="text-maroon-700 hover:text-maroon-700 underline"
                 >
                   Company Website ↗
                 </a>
@@ -179,7 +179,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                     href={companyInfo.companyLinkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sky-400 hover:text-sky-300 underline"
+                    className="text-info hover:text-info underline"
                   >
                     Company LinkedIn ↗
                   </a>
@@ -217,7 +217,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
           >
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Company Name
                 </label>
                 <input
@@ -230,11 +230,11 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                       companyName: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Headquarters City
                 </label>
                 <input
@@ -247,11 +247,11 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                       headquartersLocation: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Hiring / Job Locations
                 </label>
                 <input
@@ -264,14 +264,14 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                       hiringLocations: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Work Mode
                 </label>
                 <select
@@ -283,7 +283,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                         .value as RecruiterOnboardingDetails["workMode"],
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="HYBRID">Hybrid</option>
                   <option value="ONSITE">On-Site</option>
@@ -292,7 +292,7 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Target Roles
                 </label>
                 <input
@@ -305,11 +305,11 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                       targetRoles: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-muted mb-1">
                   Compensation / Stipend Band
                 </label>
                 <input
@@ -322,13 +322,13 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                       compensationRange: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-muted mb-1">
                 About the Company
               </label>
               <textarea
@@ -341,14 +341,14 @@ export default function RecruiterCompanyPortal({ ctx }: { ctx: any }) {
                     companyOverview: e.target.value,
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
               />
             </div>
 
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                className="px-4 py-2 rounded-xl bg-success hover:bg-[#17643f] text-white font-semibold"
               >
                 Save Company Profile
               </button>

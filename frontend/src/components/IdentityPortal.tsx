@@ -91,15 +91,15 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left Column: Complete Student Registration Dossier */}
       <div className="lg:col-span-7 space-y-6">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-white border border-line rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-indigo-400" />
-              <h2 className="font-semibold text-white">
+              <UserCheck className="w-5 h-5 text-maroon-700" />
+              <h2 className="font-semibold text-ink">
                 Student Registration Dossier
               </h2>
             </div>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-mono">
+            <span className="text-xs px-2.5 py-1 rounded-full bg-maroon-50 text-maroon-700 border border-maroon-100 font-mono">
               Roll: {user.email.split("@")[0].toUpperCase()}
             </span>
           </div>
@@ -115,22 +115,22 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             const progDip =
               isDeg || Boolean(meta?.details.hasDiplomaProgramming);
             return (
-              <div className="mb-4 p-3.5 rounded-xl bg-indigo-950/35 border border-indigo-500/30 text-xs space-y-2">
+              <div className="mb-4 p-3.5 rounded-xl bg-maroon-50 border border-maroon-100 text-xs space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-indigo-200 uppercase tracking-wider text-[11px]">
+                  <span className="font-bold text-maroon-700 uppercase tracking-wider text-[11px]">
                     Verified Registration &amp; Track Eligibility
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
                     {meta?.reg.status || "VERIFIED"} •{" "}
                     {meta?.reg.paymentStatus || "PAID"}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
+                  <span className="px-2 py-0.5 rounded bg-white border border-line-strong text-ink">
                     Program: <strong>{effLevel}</strong> (
                     {degreeType.replace("_", " ")})
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-indigo-200">
+                  <span className="px-2 py-0.5 rounded bg-maroon-50 border border-maroon-100 text-maroon-700">
                     Opted Track:{" "}
                     <strong>
                       {effTrack === "BOTH"
@@ -138,7 +138,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                         : effTrack}
                     </strong>
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-200">
+                  <span className="px-2 py-0.5 rounded bg-info-bg border border-[#c9daf3] text-info">
                     Domain:{" "}
                     <strong>
                       {effDomain === "DATA_SCIENCE"
@@ -146,7 +146,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                         : "Software Development"}
                     </strong>
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">
+                  <span className="px-2 py-0.5 rounded bg-success-bg border border-[#bfe0cd] text-success">
                     Diplomas: {dsDip ? "Data Science ✓" : "DS ✗"} •{" "}
                     {progDip ? "Programming ✓" : "Prog ✗"}
                   </span>
@@ -159,8 +159,8 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             <div
               className={`mb-4 p-3 rounded-lg border text-xs flex items-center gap-2 ${
                 regAlert.type === "OK"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                  ? "bg-success-bg border-[#bfe0cd] text-success"
+                  : "bg-danger-bg border-[#f2c4bf] text-danger"
               }`}
             >
               {regAlert.type === "OK" ? (
@@ -175,30 +175,30 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           <form onSubmit={handleSaveRegistration} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">Full Name</label>
+                <label className="block text-muted mb-1">Full Name</label>
                 <input
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Student Email ID (IITM)
                 </label>
                 <input
                   type="email"
                   value={user.email}
                   disabled
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950/60 border border-slate-800 text-slate-400 cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-muted cursor-not-allowed"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Personal Email ID
                 </label>
                 <input
@@ -206,11 +206,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   value={personalEmail}
                   onChange={(e) => setPersonalEmail(e.target.value)}
                   placeholder="personal@gmail.com"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Mobile Number
                 </label>
                 <input
@@ -218,14 +218,14 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   value={mobileNumber}
                   onChange={(e) => setMobileNumber(e.target.value)}
                   placeholder="+91 9876543210"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Current CGPA
                 </label>
                 <input
@@ -235,11 +235,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   max="10"
                   value={cgpaInput}
                   onChange={(e) => setCgpaInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink focus:outline-none focus:border-maroon-700"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Program Level
                 </label>
                 <select
@@ -247,7 +247,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   onChange={(e) =>
                     setProgramLevel(e.target.value as ProgramLevelOption)
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="FOUNDATION">Foundation</option>
                   <option value="DIPLOMA">Diploma</option>
@@ -256,7 +256,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Active Backlogs
                 </label>
                 <input
@@ -265,15 +265,15 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   max="10"
                   value={activeBacklogs}
                   onChange={(e) => setActiveBacklogs(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Gender</label>
+                <label className="block text-muted mb-1">Gender</label>
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -285,11 +285,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">State</label>
+                <label className="block text-muted mb-1">State</label>
                 <select
                   value={stateName}
                   onChange={(e) => setStateName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   {INDIAN_STATES.map((st: string) => (
                     <option key={st} value={st}>
@@ -299,13 +299,13 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Category</label>
+                <label className="block text-muted mb-1">Category</label>
                 <select
                   value={category}
                   onChange={(e) =>
                     setCategory(e.target.value as CategoryOption)
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="GENERAL">General</option>
                   <option value="GENERAL_EWS">General-EWS</option>
@@ -315,13 +315,13 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Degree Type</label>
+                <label className="block text-muted mb-1">Degree Type</label>
                 <select
                   value={degreeType}
                   onChange={(e) =>
                     setDegreeType(e.target.value as DegreeTypeOption)
                   }
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 >
                   <option value="STANDALONE">Standalone</option>
                   <option value="DUAL_DEGREE">Dual Degree</option>
@@ -329,10 +329,10 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+            <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-200 flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4 text-indigo-400" />
+                <span className="font-semibold text-ink flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4 text-maroon-700" />
                   Working Professional?
                 </span>
                 <div className="flex gap-2">
@@ -341,8 +341,8 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     onClick={() => setIsWorkingProf(true)}
                     className={`px-3 py-1 rounded-lg font-semibold border transition ${
                       isWorkingProf
-                        ? "bg-indigo-600 border-indigo-500 text-white"
-                        : "bg-slate-900 border-slate-800 text-slate-400"
+                        ? "bg-maroon-700 border-maroon-700 text-white"
+                        : "bg-white border-line text-muted"
                     }`}
                   >
                     Yes
@@ -352,8 +352,8 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     onClick={() => setIsWorkingProf(false)}
                     className={`px-3 py-1 rounded-lg font-semibold border transition ${
                       !isWorkingProf
-                        ? "bg-indigo-600 border-indigo-500 text-white"
-                        : "bg-slate-900 border-slate-800 text-slate-400"
+                        ? "bg-maroon-700 border-maroon-700 text-white"
+                        : "bg-white border-line text-muted"
                     }`}
                   >
                     No
@@ -362,9 +362,9 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
               </div>
 
               {isWorkingProf && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line">
                   <div>
-                    <label className="block text-slate-400 mb-1">
+                    <label className="block text-muted mb-1">
                       Years of Experience
                     </label>
                     <input
@@ -375,17 +375,17 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                       value={yearsExp}
                       onChange={(e) => setYearsExp(e.target.value)}
                       placeholder="e.g., 2.5"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">Domain</label>
+                    <label className="block text-muted mb-1">Domain</label>
                     <select
                       value={workDomain}
                       onChange={(e) =>
                         setWorkDomain(e.target.value as WorkDomainOption)
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
                     >
                       <option value="DATA_SCIENCE">Data Science</option>
                       <option value="SOFTWARE_DEVELOPMENT">
@@ -395,7 +395,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">
+                    <label className="block text-muted mb-1">
                       Present Company
                     </label>
                     <input
@@ -403,11 +403,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                       value={presentCompany}
                       onChange={(e) => setPresentCompany(e.target.value)}
                       placeholder="e.g., TCS / Fractal / Zoho"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">
+                    <label className="block text-muted mb-1">
                       Work Location
                     </label>
                     <input
@@ -415,11 +415,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                       value={workLocation}
                       onChange={(e) => setWorkLocation(e.target.value)}
                       placeholder="e.g., Bengaluru / Chennai"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">
+                    <label className="block text-muted mb-1">
                       Current CTC (LPA)
                     </label>
                     <input
@@ -430,7 +430,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                       value={currentCtc}
                       onChange={(e) => setCurrentCtc(e.target.value)}
                       placeholder="e.g., 12.5"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
                     />
                   </div>
                 </div>
@@ -439,19 +439,19 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition"
+              className="w-full py-2.5 px-4 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
             >
               Save Student Registration Dossier
             </button>
           </form>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-          <h2 className="font-semibold text-white mb-3">
+        <div className="bg-white border border-line rounded-2xl p-6">
+          <h2 className="font-semibold text-ink mb-3">
             LinkedIn, GitHub & Kaggle Handles
           </h2>
           {handlesSavedBanner && (
-            <div className="mb-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
+            <div className="mb-3 p-3 rounded-lg bg-success-bg border border-[#bfe0cd] text-success text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{handlesSavedBanner}</span>
             </div>
@@ -459,7 +459,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           <form onSubmit={handleSaveHandles} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   LinkedIn User ID
                 </label>
                 <input
@@ -469,11 +469,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     setLinkedinId(e.target.value);
                     setHandlesSavedBanner(null);
                   }}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   GitHub Username
                 </label>
                 <input
@@ -483,11 +483,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     setGithubUsername(e.target.value);
                     setHandlesSavedBanner(null);
                   }}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">
+                <label className="block text-muted mb-1">
                   Kaggle Username
                 </label>
                 <input
@@ -497,13 +497,13 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     setKaggleUsername(e.target.value);
                     setHandlesSavedBanner(null);
                   }}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
                 />
               </div>
             </div>
             <button
               type="submit"
-              className="w-full py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold transition"
+              className="w-full py-2 px-4 rounded-lg bg-[#efecea] hover:bg-line-strong text-ink font-semibold transition"
             >
               Save Developer & LinkedIn Handles
             </button>
@@ -513,19 +513,19 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
 
       {/* Right Column: BS Marksheet & Resume Vault */}
       <div className="lg:col-span-5 space-y-6">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-white border border-line rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-emerald-400" />
-              <h2 className="font-semibold text-white">
+              <GraduationCap className="w-5 h-5 text-success" />
+              <h2 className="font-semibold text-ink">
                 IITM BS Official Scorecard (Google Drive)
               </h2>
             </div>
             <span
               className={`text-xs px-2.5 py-1 rounded-full border ${
                 marksheet
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  : "bg-slate-950 text-slate-400 border-slate-800"
+                  ? "bg-success-bg text-success border-[#bfe0cd]"
+                  : "bg-surface-2 text-muted border-line"
               }`}
             >
               {marksheet ? "Linked" : "Pending Drive Link"}
@@ -533,14 +533,14 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           </div>
 
           {marksheet && (
-            <div className="mb-4 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 p-3.5 rounded-xl bg-success-bg border border-[#bfe0cd] text-xs flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-semibold text-emerald-200">
+                <p className="font-semibold text-success">
                   {marksheet.fileName}
                 </p>
-                <p className="text-slate-400 mt-0.5">
+                <p className="text-muted mt-0.5">
                   CGPA:{" "}
-                  <span className="text-white font-semibold">
+                  <span className="text-ink font-semibold">
                     {marksheet.cgpa}
                   </span>{" "}
                   • {marksheet.uploadedAt}
@@ -557,7 +557,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                         url: marksheet.driveUrl,
                       })
                     }
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 font-semibold"
+                    className="px-2.5 py-1 rounded-lg bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold"
                   >
                     Inline Preview
                   </button>
@@ -567,7 +567,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           )}
 
           {marksheetAlert && (
-            <div className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{marksheetAlert}</span>
             </div>
@@ -582,13 +582,13 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   value={marksheetDriveUrl}
                   onChange={(e) => setMarksheetDriveUrl(e.target.value)}
                   placeholder="Paste Google Drive link to BS Portal Scorecard PDF (Anyone with link can view)"
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-surface-2 border border-line text-xs text-ink"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                className="w-full py-2 px-3.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Save BS Scorecard Drive Link
@@ -597,19 +597,19 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           )}
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="bg-white border border-line rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-indigo-400" />
-              <h2 className="font-semibold text-white">
+              <FileText className="w-5 h-5 text-maroon-700" />
+              <h2 className="font-semibold text-ink">
                 3-Resume Vault — Google Drive (BRULE-55)
               </h2>
             </div>
             <span
               className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
                 resumes.length >= 3
-                  ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                  : "bg-slate-950 text-slate-300 border-slate-800"
+                  ? "bg-warning-bg text-warning border-[#f1d9a8]"
+                  : "bg-surface-2 text-ink-2 border-line"
               }`}
             >
               {resumes.length} / 3 Active
@@ -620,20 +620,20 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
             {resumes.map((res: ResumeItem) => (
               <div
                 key={res.id}
-                className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-slate-100 truncate">
+                    <p className="text-sm font-medium text-ink truncate">
                       {res.title}
                     </p>
                     {res.isPrimary && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 shrink-0">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 shrink-0">
                         PRIMARY
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     {res.targetRole} • {res.updatedAt}
                   </p>
                 </div>
@@ -648,7 +648,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                           url: res.driveUrl,
                         })
                       }
-                      className="px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-xs font-semibold"
+                      className="px-2.5 py-1 rounded-lg bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 text-xs font-semibold"
                     >
                       Inline Preview
                     </button>
@@ -657,7 +657,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => handleDeleteResume(res.id, res.title)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                      className="p-1.5 rounded-lg text-faint hover:text-danger hover:bg-danger-bg transition"
                       title="Archive Resume"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -669,7 +669,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
           </div>
 
           {vaultAlert && (
-            <div className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{vaultAlert}</span>
             </div>
@@ -683,14 +683,14 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   value={newTarget}
                   onChange={(e) => setNewTarget(e.target.value)}
                   placeholder="Target Role (e.g., Data Scientist, SDE)"
-                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100"
+                  className="px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
                 />
                 <input
                   type="text"
                   value={newResumeTitle}
                   onChange={(e) => setNewResumeTitle(e.target.value)}
                   placeholder="Resume Label (optional, e.g., DS_Resume.pdf)"
-                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100"
+                  className="px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
                 />
               </div>
 
@@ -701,11 +701,11 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                   value={newResumeDriveUrl}
                   onChange={(e) => setNewResumeDriveUrl(e.target.value)}
                   placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
-                  className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100"
+                  className="flex-1 px-3 py-2 rounded-lg bg-surface-2 border border-line text-xs text-ink"
                 />
                 <button
                   type="submit"
-                  className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
+                  className="px-3.5 py-2 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   Add Drive Resume
