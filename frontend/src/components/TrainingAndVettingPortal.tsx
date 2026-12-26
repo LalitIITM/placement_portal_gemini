@@ -6,19 +6,16 @@ import {
   AlertTriangle,
   Award,
   BookOpen,
-  Calendar,
   CheckCircle2,
   CheckSquare,
   ClipboardCheck,
   Clock,
-  Database,
   EyeOff,
   PlayCircle,
   Plus,
   Shuffle,
   Sparkles,
   Square,
-  Star,
   Upload,
   UserCheck,
   ArrowLeft,
@@ -26,12 +23,20 @@ import {
   Flag,
   Layers,
   Timer,
+  Download,
+  Search,
 } from "lucide-react";
 import ExaminerViva from "./ExaminerViva";
 import type { QuizDomainOption, QuizTrackOption } from "../types/portal";
 import { ACTIVITY_CATALOG } from "../App";
 
 const plainTitle = (value: string) => value.replace(/\s+—\s+/g, " · ");
+const humanize = (value: unknown) => {
+  const t = String(value ?? "").trim();
+  if (!t) return "—";
+  const words = t.replace(/^BS_/, "").replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const [inlineDocPreview, setInlineDocPreview] = useState<{
@@ -46,6 +51,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   } | null>(null);
   const [coordinatorStudentSearch, setCoordinatorStudentSearch] = useState("");
   const [coordTab, setCoordTab] = useState<string>("EVIDENCE");
+  const [marksLevel, setMarksLevel] = useState(0);
+  const [slotView, setSlotView] = useState("ALLOTTED");
+  const [showQbImport, setShowQbImport] = useState(false);
   const [quizIdx, setQuizIdx] = useState(0);
   const [studentTab, setStudentTab] = useState<"LEVELS" | "POINTS" | "QUIZ" | "VIVA">("LEVELS");
   const [quizFlags, setQuizFlags] = useState<Record<string, boolean>>({});
@@ -132,7 +140,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     evalSkillsets,
     evaluations,
     examinerNotes,
-    examinerSlotScope,
     formatTimer,
     handleAddQuestionToBank,
     handleCreateQuestionDirect,
@@ -202,7 +209,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     setDsRating,
     setEvalSkillsets,
     setExaminerNotes,
-    setExaminerSlotScope,
     setIsPlacementReady,
     setManualSlotDate,
     setManualSlotEmail,
@@ -595,250 +601,314 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   : s.status === "COMPLETED",
             );
 
-            return (
-              <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-                  <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon-700">
-                      Training coordinator • one-on-one viva and mentoring
-                      operations
-                    </span>
-                    <h2 className="text-lg font-bold text-ink mt-0.5">
-                      Viva slots and progress
-                    </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      Upload the examiners' availability sheet (
-                      <code className="text-maroon-700">
-                        Instructor, date, slot time, domain
-                      </code>
-                      ) so eligible students can each pick one slot before you confirm the allotment.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadExaminerVivaReportCsv}
-                      className="px-3 py-2 rounded-xl bg-success hover:bg-[#17643f] border border-success text-xs font-semibold text-white"
-                    >
-                      Download 1-on-1 Evaluation Report (.CSV)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadSampleSlotsCsv}
-                      className="px-3 py-2 rounded-xl bg-[#efecea] hover:bg-line-strong border border-line-strong text-xs font-semibold text-ink"
-                    >
-                      Download examiner slots CSV template
-                    </button>
-                    <label className="px-4 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-xs font-semibold text-white cursor-pointer">
-                      Upload Examiner Slots (.xlsx, .xls, .csv)
-                      <input
-                        type="file"
-                        accept=".csv,.xlsx,.xls,.tsv"
-                        onChange={handleSpreadsheetSlotFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
+            const requestedPool = examinerSlots.filter((ps: any) => ps.status === "REQUESTED");
+            const openPool = examinerSlots.filter((ps: any) => String(ps.status || "OPEN").toUpperCase() === "OPEN");
+            const fmtSlotDay = (v: string) => {
+              const d = new Date(`${v}T00:00:00`);
+              return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+            };
+            const addPoolSlot = async () => {
+                        if (
+                          !exPoolInstructor ||
+                          !exPoolDate ||
+                          !exPoolTime.trim()
+                        ) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text: "Choose an examiner, a date and a time.",
+                          });
+                          return;
+                        }
 
+                        const exObj = approvedExaminers.find(
+                          (ex: any) => ex.fullName === exPoolInstructor,
+                        );
+
+                        if (!exObj?.email) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text: "The selected examiner does not have a valid registered email.",
+                          });
+                          return;
+                        }
+
+                        const slot = {
+                          id: `AVAIL-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                          instructorEmail: exObj.email.trim().toLowerCase(),
+                          date: exPoolDate,
+                          slotTime: exPoolTime.trim(),
+                        };
+
+                        try {
+                          const response = await apiFetch(
+                            "/api/v1/portal-state/examiner-slots/availability/bulk",
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ slots: [slot] }),
+                            },
+                          );
+
+                          const data = await response.json().catch(() => ({}));
+
+                          if (!response.ok) {
+                            throw new Error(
+                              typeof data.detail === "string"
+                                ? data.detail
+                                : `Could not create availability (HTTP ${response.status}).`,
+                            );
+                          }
+
+                          if (
+                            !Array.isArray(data.slots) ||
+                            data.slots.length !== 1
+                          ) {
+                            throw new Error(
+                              "The server response did not confirm the availability slot. Refresh before retrying.",
+                            );
+                          }
+
+                          setExaminerSlots((prev: any[]) => [
+                            ...prev,
+                            data.slots[0],
+                          ]);
+
+                          setExPoolTime("");
+                          setExPoolAlert({
+                            type: "OK",
+                            text: "Slot added.",
+                          });
+                        } catch (error) {
+                          setExPoolAlert({
+                            type: "ERR",
+                            text:
+                              error instanceof Error
+                                ? error.message
+                                : "Unable to create examiner availability.",
+                          });
+                        }
+                      };
+            return (
+              <div className="stack">
                 {slotUploadAlert && (
-                  <div
-                    className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
-                      slotUploadAlert.type === "OK"
-                        ? "bg-success-bg border-[#bfe0cd] text-success"
-                        : "bg-danger-bg border-[#f2c4bf] text-danger"
-                    }`}
-                  >
-                    <span>{slotUploadAlert.text}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSlotUploadAlert(null)}
-                      className="text-[11px] underline opacity-80 hover:opacity-100"
-                    >
+                  <div className={`alert ${slotUploadAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+                    <span className="grow">{slotUploadAlert.text}</span>
+                    <button type="button" className="link-btn" onClick={() => setSlotUploadAlert(null)}>
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+                {exPoolAlert && (
+                  <div className={`alert ${exPoolAlert.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+                    <span className="grow">{exPoolAlert.text}</span>
+                    <button type="button" className="link-btn" onClick={() => setExPoolAlert(null)}>
                       Dismiss
                     </button>
                   </div>
                 )}
 
-                {/* Live 1-on-1 Progress Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                    <span className="text-[11px] text-muted block">
-                      Total one-on-one slots
-                    </span>
-                    <span className="text-xl font-bold text-ink mt-0.5 block">
-                      {totalSlots}
-                    </span>
+                <div className="grid-4">
+                  <div className="card stat">
+                    <div className="stat-label">Slot requests</div>
+                    <div className="stat-value">{requestedPool.length}</div>
+                    {requestedPool.length > 0 && <div className="stat-meta">Waiting for you to confirm</div>}
                   </div>
-                  <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                    <span className="text-[11px] text-muted block">
-                      Scheduled / upcoming
-                    </span>
-                    <span className="text-xl font-bold text-warning mt-0.5 block">
-                      {pendingSlots}
-                    </span>
+                  <div className="card stat">
+                    <div className="stat-label">Upcoming vivas</div>
+                    <div className="stat-value">{pendingSlots}</div>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                    <span className="text-[11px] text-muted block">
-                      Completed one-on-ones
-                    </span>
-                    <span className="text-xl font-bold text-success mt-0.5 block">
-                      {completedSlots}
-                    </span>
+                  <div className="card stat">
+                    <div className="stat-label">Completed</div>
+                    <div className="stat-value">{completedSlots}</div>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-surface-2 border border-line">
-                    <span className="text-[11px] text-muted block">
-                      Placement ready sign-offs
-                    </span>
-                    <span className="text-xl font-bold text-info mt-0.5 block">
-                      {readySlots}
-                    </span>
+                  <div className="card stat">
+                    <div className="stat-label">Placement ready</div>
+                    <div className="stat-value">{readySlots}</div>
                   </div>
                 </div>
 
-                {/* Quick Paste or Single Slot Add */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                  <form
-                    onSubmit={handlePasteSlotRowsSubmit}
-                    className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5"
-                  >
-                    <div className="font-semibold text-ink">
-                      Paste rows directly from Excel / Google Sheets
+                {requestedPool.length > 0 && (
+                  <section className="card card-accent">
+                    <div className="card-head">
+                      <div>
+                        <h2>Slot requests</h2>
+                        <p>Confirm one slot per student. Students only see a confirmed slot.</p>
+                      </div>
                     </div>
-                    <textarea
-                      rows={3}
-                      value={slotPasteText}
-                      onChange={(e: any) => setSlotPasteText(e.target.value)}
-                      placeholder={
-                        "Instructor,Date,Slot Time,Domain\nLalit,2026-11-28,10:00 AM - 10:30 AM IST,Data Science\nLalit,2026-11-28,11:00 AM - 11:30 AM IST,Data Science"
-                      }
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink font-mono text-[11px]"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
-                    >
-                      Import pasted rows
-                    </button>
-                  </form>
+                    <div className="table-wrap">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Student</th>
+                            <th>Requested slot</th>
+                            <th>Examiner</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {requestedPool.map((ps: any) => (
+                            <tr key={ps.id}>
+                              <td>
+                                <div className="cell-main">{ps.requestedByName}</div>
+                                <div className="cell-sub">{ps.requestedByEmail}</div>
+                              </td>
+                              <td className="num">
+                                {fmtSlotDay(ps.date)}
+                                <div className="cell-sub">{ps.slotTime}</div>
+                              </td>
+                              <td>{ps.instructor}</td>
+                              <td>
+                                <div className="table-actions">
+                                  <button type="button" className="btn btn-primary btn-sm" onClick={() => handleCoordinatorAllotFromPool(ps)}>
+                                    Confirm
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
 
-                  <form
-                    onSubmit={handleAddSingleSlot}
-                    className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5"
-                  >
-                    <div className="font-semibold text-ink">
-                      Quick Single-Slot assignment
-                    </div>
-                    {approvedStudents.length > 0 && (
-                      <select
-                        value=""
-                        onChange={(e: any) => {
-                          const chosen = approvedStudents.find(
-                            (s: any) => s.email === e.target.value,
-                          );
-                          if (chosen) {
-                            setManualSlotEmail(chosen.email);
-                            setManualSlotName(chosen.fullName);
-                          }
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      >
-                        <option value="">
-                          Quick-fill approved student (optional)...
-                        </option>
-                        {approvedStudents.map((st: any) => (
-                          <option key={st.email} value={st.email}>
-                            {st.fullName} ({st.email})
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="email"
-                        placeholder="Student Email"
-                        value={manualSlotEmail}
-                        onChange={(e: any) =>
-                          setManualSlotEmail(e.target.value)
-                        }
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Student Name"
-                        value={manualSlotName}
-                        onChange={(e: any) => setManualSlotName(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      />
-                      <input
-                        type="date"
-                        value={manualSlotDate}
-                        onChange={(e: any) => setManualSlotDate(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Slot Time (e.g. 11:00 AM - 11:30 AM)"
-                        value={manualSlotTime}
-                        onChange={(e: any) => setManualSlotTime(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <select
-                        value={
-                          approvedExaminers.some(
-                            (ex: any) => ex.fullName === manualSlotInstructor,
-                          )
-                            ? manualSlotInstructor
-                            : manualSlotInstructor
-                              ? "__CUSTOM__"
-                              : ""
-                        }
-                        onChange={(e: any) => {
-                          if (e.target.value === "__CUSTOM__") {
-                            setManualSlotInstructor("");
-                          } else {
-                            setManualSlotInstructor(e.target.value);
-                          }
-                        }}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                      >
-                        <option value="">Select approved examiner...</option>
-                        {approvedExaminers.map((ex: any) => (
-                          <option key={ex.email} value={ex.fullName}>
-                            {ex.fullName} ({ex.email})
-                          </option>
-                        ))}
-                        <option value="__CUSTOM__">
-                          Other / external examiner...
-                        </option>
-                      </select>
-                      {!approvedExaminers.some(
-                        (ex: any) => ex.fullName === manualSlotInstructor,
-                      ) && (
-                        <input
-                          type="text"
-                          placeholder="Examiner Name"
-                          value={manualSlotInstructor}
-                          onChange={(e: any) =>
-                            setManualSlotInstructor(e.target.value)
-                          }
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                        />
-                      )}
-                      <button
-                        type="submit"
-                        className="px-3.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold shrink-0"
-                      >
-                        Allot slot
+                <div className="row-between">
+                  <div className="segmented">
+                    {(
+                      [
+                        ["ALLOTTED", "Allotted vivas"],
+                        ["AVAILABILITY", "Examiner availability"],
+                        ["ADD", "Add slots"],
+                        ...(user.role === "PLACEMENT_COORDINATOR" ? [["EXAMINERS", "Examiners"]] : []),
+                      ] as Array<[string, string]>
+                    ).map(([k, l]) => (
+                      <button key={k} type="button" className={slotView === k ? "on" : ""} onClick={() => setSlotView(k)}>
+                        {l}
                       </button>
-                    </div>
-                  </form>
+                    ))}
+                  </div>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadExaminerVivaReportCsv}>
+                    <Download />
+                    Export viva results
+                  </button>
                 </div>
 
-                {user.role === "PLACEMENT_COORDINATOR" && (
-                  <section className="p-4 rounded-xl bg-surface-2 border border-maroon-100 space-y-4">
+                {slotView === "ADD" && (
+                  <div className="grid-main">
+                    <form className="card" onSubmit={handleAddSingleSlot}>
+                      <div className="card-head">
+                        <div>
+                          <h2>Allot one slot</h2>
+                          <p>Book a student straight in with an examiner.</p>
+                        </div>
+                      </div>
+                      <div className="card-body">
+                        <div className="form-grid">
+                          {approvedStudents.length > 0 && (
+                            <div className="field full">
+                              <label htmlFor="ms-pick">Student</label>
+                              <select
+                                id="ms-pick"
+                                className="select"
+                                value={manualSlotEmail}
+                                onChange={(e: any) => {
+                                  const chosen = approvedStudents.find((s: any) => s.email === e.target.value);
+                                  setManualSlotEmail(e.target.value);
+                                  setManualSlotName(chosen ? chosen.fullName : "");
+                                }}
+                              >
+                                <option value="">Choose a student</option>
+                                {approvedStudents.map((st: any) => (
+                                  <option key={st.email} value={st.email}>
+                                    {st.fullName} · {st.email}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                          {approvedStudents.length === 0 && (
+                            <>
+                              <div className="field">
+                                <label htmlFor="ms-email">Student email</label>
+                                <input id="ms-email" className="input" type="email" value={manualSlotEmail} onChange={(e: any) => setManualSlotEmail(e.target.value)} />
+                              </div>
+                              <div className="field">
+                                <label htmlFor="ms-name">Student name</label>
+                                <input id="ms-name" className="input" value={manualSlotName} onChange={(e: any) => setManualSlotName(e.target.value)} />
+                              </div>
+                            </>
+                          )}
+                          <div className="field">
+                            <label htmlFor="ms-date">Date</label>
+                            <input id="ms-date" className="input" type="date" value={manualSlotDate} onChange={(e: any) => setManualSlotDate(e.target.value)} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ms-time">Time</label>
+                            <input id="ms-time" className="input" value={manualSlotTime} onChange={(e: any) => setManualSlotTime(e.target.value)} placeholder="11:00 to 11:30 AM" />
+                          </div>
+                          <div className="field full">
+                            <label htmlFor="ms-ex">Examiner</label>
+                            <select id="ms-ex" className="select" value={manualSlotInstructor} onChange={(e: any) => setManualSlotInstructor(e.target.value)}>
+                              <option value="">Choose an examiner</option>
+                              {approvedExaminers.map((ex: any) => (
+                                <option key={ex.email} value={ex.fullName}>
+                                  {ex.fullName}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="card-foot justify-end">
+                        <button type="submit" className="btn btn-primary">
+                          Allot slot
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="stack">
+                      <section className="card">
+                        <div className="card-head">
+                          <h2>Import availability</h2>
+                        </div>
+                        <div className="card-body stack-sm">
+                          <p className="text-[13px] muted">Columns: examiner, date, slot time, domain. Students then pick from these slots.</p>
+                          <label className="btn btn-secondary cursor-pointer self-start">
+                            <Upload />
+                            Upload CSV or Excel
+                            <input type="file" accept=".csv,.xlsx,.xls,.tsv" onChange={handleSpreadsheetSlotFileUpload} className="hidden" />
+                          </label>
+                          <button type="button" className="link-btn self-start" onClick={handleDownloadSampleSlotsCsv}>
+                            Download the template
+                          </button>
+                        </div>
+                      </section>
+                      <form className="card" onSubmit={handlePasteSlotRowsSubmit}>
+                        <div className="card-head">
+                          <h2>Or paste rows</h2>
+                        </div>
+                        <div className="card-body">
+                          <textarea
+                            aria-label="Rows copied from a spreadsheet"
+                            className="input textarea mono text-[12px]"
+                            rows={4}
+                            value={slotPasteText}
+                            onChange={(e: any) => setSlotPasteText(e.target.value)}
+                            placeholder={"Examiner,Date,Slot time,Domain\nShyam,2027-01-05,10:00 AM - 10:30 AM,Data Science"}
+                          />
+                        </div>
+                        <div className="card-foot justify-end">
+                          <button type="submit" className="btn btn-secondary btn-sm">
+                            Import rows
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                )}
+
+                {user.role === "PLACEMENT_COORDINATOR" && slotView === "EXAMINERS" && (
+                  <section className="card card-body stack">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-bold text-ink flex items-center gap-2">
@@ -846,12 +916,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           Approved examiners
                         </h3>
                         <p className="text-[11px] text-muted mt-1">
-                          Check each examiner's expertise, domains, contact details and viva capacity before you create slots by hand.
+                          Expertise, domain and weekly capacity for each approved examiner.
                         </p>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold">
-                        {coordinatorExaminers.length} Approved Examiners
-                      </span>
+                      <span className="badge plain">{coordinatorExaminers.length} approved</span>
                     </div>
 
                     <input
@@ -860,14 +928,15 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       onChange={(e) =>
                         setCoordinatorExaminerSearch(e.target.value)
                       }
-                      placeholder="Search examiner, organization, domain or specialization..."
-                      className="w-full md:w-[28rem] px-3 py-2 rounded-lg bg-white border border-line-strong text-sm text-ink placeholder:text-faint"
+                      placeholder="Search examiner, organisation or domain"
+                      aria-label="Search examiners"
+                      className="input md:w-[28rem]"
                     />
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
+                      <table className="table">
                         <thead>
-                          <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
+                          <tr>
                             <th className="py-2.5 pr-3">Examiner</th>
                             <th className="py-2.5 pr-3">
                               Organization / designation
@@ -891,9 +960,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                   </div>
                                   <div className="text-[11px] text-muted mt-0.5">
                                     {reg.email}
-                                  </div>
-                                  <div className="text-[10px] text-success mt-1">
-                                    APPROVED
                                   </div>
                                 </td>
                                 <td className="py-3 pr-3 text-ink-2">
@@ -936,7 +1002,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     onClick={() =>
                                       setCoordinatorExaminerProfile(reg)
                                     }
-                                    className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
+                                    className="btn btn-secondary btn-sm"
                                   >
                                     View profile
                                   </button>
@@ -1131,321 +1197,158 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     );
                   })()}
 
-                {/* Examiner Availability Pool & Student Single-Slot Allotment */}
-                <div className="p-4 rounded-xl bg-surface-2 border border-maroon-100 space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-ink text-sm">
-                        Examiner slots and allotment ({examinerSlots.length})
-                      </h3>
-                      <p className="text-[11px] text-muted">
-                        Import examiner slots from the Google Form sheet or add them below. Eligible students pick one slot each, then you confirm the allotment here.
-                      </p>
-                    </div>
-                    {examinerSlots.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleClearExaminerPool}
-                        disabled={isClearingPool}
-                        className="px-3 py-1.5 rounded-lg bg-danger-bg hover:bg-danger-bg text-danger border border-[#f2c4bf] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isClearingPool
-                          ? "Clearing..."
-                          : `Clear Pool (${examinerSlots.filter((s: any) => String(s.status || "OPEN").toUpperCase() === "OPEN").length})`}
-                      </button>
-                    )}
-                  </div>
-
-                  {exPoolAlert && (
-                    <div
-                      className={`p-2.5 rounded-lg border flex items-center justify-between ${
-                        exPoolAlert.type === "OK"
-                          ? "bg-success-bg border-[#bfe0cd] text-success"
-                          : "bg-danger-bg border-[#f2c4bf] text-danger"
-                      }`}
-                    >
-                      <span>{exPoolAlert.text}</span>
-                      <button
-                        type="button"
-                        onClick={() => setExPoolAlert(null)}
-                        className="underline text-[11px]"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                    <select
-                      value={exPoolInstructor}
-                      onChange={(e: any) => setExPoolInstructor(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                    >
-                      <option value="">Choose approved examiner...</option>
-                      {approvedExaminers.map((ex: any) => (
-                        <option key={ex.email} value={ex.fullName}>
-                          {ex.fullName} ({ex.email})
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="date"
-                      value={exPoolDate}
-                      onChange={(e: any) => setExPoolDate(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Slot Time (e.g. 03:00 PM - 03:30 PM)"
-                      value={exPoolTime}
-                      onChange={(e: any) => setExPoolTime(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-line text-ink"
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (
-                          !exPoolInstructor ||
-                          !exPoolDate ||
-                          !exPoolTime.trim()
-                        ) {
-                          setExPoolAlert({
-                            type: "ERR",
-                            text: "Select Examiner, Date, and Slot Time.",
-                          });
-                          return;
-                        }
-
-                        const exObj = approvedExaminers.find(
-                          (ex: any) => ex.fullName === exPoolInstructor,
-                        );
-
-                        if (!exObj?.email) {
-                          setExPoolAlert({
-                            type: "ERR",
-                            text: "The selected examiner does not have a valid registered email.",
-                          });
-                          return;
-                        }
-
-                        const slot = {
-                          id: `AVAIL-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-                          instructorEmail: exObj.email.trim().toLowerCase(),
-                          date: exPoolDate,
-                          slotTime: exPoolTime.trim(),
-                        };
-
-                        try {
-                          const response = await apiFetch(
-                            "/api/v1/portal-state/examiner-slots/availability/bulk",
-                            {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ slots: [slot] }),
-                            },
-                          );
-
-                          const data = await response.json().catch(() => ({}));
-
-                          if (!response.ok) {
-                            throw new Error(
-                              typeof data.detail === "string"
-                                ? data.detail
-                                : `Could not create availability (HTTP ${response.status}).`,
-                            );
-                          }
-
-                          if (
-                            !Array.isArray(data.slots) ||
-                            data.slots.length !== 1
-                          ) {
-                            throw new Error(
-                              "The server response did not confirm the availability slot. Refresh before retrying.",
-                            );
-                          }
-
-                          setExaminerSlots((prev: any[]) => [
-                            ...prev,
-                            data.slots[0],
-                          ]);
-
-                          setExPoolTime("");
-                          setExPoolAlert({
-                            type: "OK",
-                            text: "Examiner availability saved successfully.",
-                          });
-                        } catch (error) {
-                          setExPoolAlert({
-                            type: "ERR",
-                            text:
-                              error instanceof Error
-                                ? error.message
-                                : "Unable to create examiner availability.",
-                          });
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold"
-                    >
-                      + Add Examiner Slot
-                    </button>
-                  </div>
-
-                  {examinerSlots.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                      {examinerSlots.map((ps: any) => (
-                        <div
-                          key={ps.id}
-                          className="p-3 rounded-xl bg-white border border-line flex items-center justify-between gap-2"
+                {slotView === "AVAILABILITY" && (
+                  <section className="card">
+                    <div className="card-head">
+                      <div>
+                        <h2>Examiner availability</h2>
+                        <p>Open slots are visible to eligible students, who each pick one.</p>
+                      </div>
+                      {openPool.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={handleClearExaminerPool}
+                          disabled={isClearingPool}
                         >
-                          <div>
-                            <div className="font-semibold text-ink">
-                              {ps.date} •{" "}
-                              <span className="text-info">
-                                {ps.slotTime}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-muted">
-                              Examiner:{" "}
-                              <span className="text-maroon-700">
-                                {ps.instructor}
-                              </span>
-                              {ps.requestedByEmail && (
-                                <>
-                                  {" "}
-                                  • Selected by:{" "}
-                                  <span className="text-warning font-semibold">
-                                    {ps.requestedByName} ({ps.requestedByEmail})
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          {ps.status === "OPEN" ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#efecea] text-ink-2 text-[10px] font-semibold">
-                              OPEN FOR STUDENTS
-                            </span>
-                          ) : ps.status === "REQUESTED" ? (
-                            <button
-                              type="button"
-                              onClick={() => handleCoordinatorAllotFromPool(ps)}
-                              className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white font-semibold shrink-0"
-                            >
-                              Confirm and allot
-                            </button>
-                          ) : (
-                            <span className="px-2.5 py-0.5 rounded-full bg-success-bg text-success border border-[#bfe0cd] text-[10px] font-semibold">
-                              ALLOTTED ✓
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Entire 1-on-1 Progress Table */}
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">
-                      Viva progress and examiner feedback (
-                      {filteredSlots.length})
-                    </h3>
-                    <div className="flex gap-1.5 text-[11px]">
-                      {(["ALL", "SCHEDULED", "COMPLETED"] as const).map(
-                        (st: any) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => setSlotProgressFilter(st)}
-                            className={`px-2.5 py-1 rounded-lg font-semibold ${
-                              slotProgressFilter === st
-                                ? "bg-maroon-700 text-white"
-                                : "bg-surface-2 border border-line text-muted"
-                            }`}
-                          >
-                            {st}
-                          </button>
-                        ),
+                          {isClearingPool ? "Clearing..." : `Clear ${openPool.length} open slot${openPool.length === 1 ? "" : "s"}`}
+                        </button>
                       )}
                     </div>
-                  </div>
-
-                  <div className="overflow-x-auto rounded-xl border border-line">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-surface-2 border-b border-line text-[11px] uppercase text-muted">
-                          <th className="py-2.5 px-3">Student</th>
-                          <th className="py-2.5 px-3">Date and slot time</th>
-                          <th className="py-2.5 px-3">Instructor</th>
-                          <th className="py-2.5 px-3">Status</th>
-                          <th className="py-2.5 px-3">
-                            Instructor feedback and verdict
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line bg-surface-2">
-                        {filteredSlots.map((slot: any) => (
-                          <tr key={slot.id}>
-                            <td className="py-2.5 px-3">
-                              <span className="font-semibold text-ink block">
-                                {slot.studentName}
-                              </span>
-                              <span className="text-[11px] font-mono text-muted">
-                                {slot.studentEmail}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className="text-ink block">
-                                {slot.date}
-                              </span>
-                              <span className="text-[11px] text-info">
-                                {slot.slotTime}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-maroon-700 font-medium">
-                              {slot.instructor}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  slot.status === "COMPLETED"
-                                    ? "bg-success-bg text-success"
-                                    : "bg-warning-bg text-warning"
-                                }`}
-                              >
-                                {slot.status}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 max-w-xs">
-                              {slot.status === "COMPLETED" ? (
-                                <div className="space-y-0.5">
-                                  <span
-                                    className={`text-[11px] font-semibold block ${
-                                      slot.isPlacementReady
-                                        ? "text-success"
-                                        : "text-warning"
-                                    }`}
-                                  >
-                                    {slot.isPlacementReady
-                                      ? "Placement Ready ✓"
-                                      : "Not Ready (Remedial)"}
-                                  </span>
-                                  <p className="text-[11px] text-ink-2">
-                                    {slot.instructorFeedback}
-                                  </p>
-                                </div>
-                              ) : (
-                                <span className="text-[11px] text-faint">
-                                  Awaiting one-on-one session
-                                </span>
-                              )}
-                            </td>
-                          </tr>
+                    <div className="toolbar">
+                      <select className="select w-auto" aria-label="Examiner" value={exPoolInstructor} onChange={(e: any) => setExPoolInstructor(e.target.value)}>
+                        <option value="">Choose an examiner</option>
+                        {approvedExaminers.map((ex: any) => (
+                          <option key={ex.email} value={ex.fullName}>
+                            {ex.fullName}
+                          </option>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                      </select>
+                      <input className="input w-auto" type="date" aria-label="Date" value={exPoolDate} onChange={(e: any) => setExPoolDate(e.target.value)} />
+                      <input className="input w-auto" aria-label="Time" placeholder="3:00 to 3:30 PM" value={exPoolTime} onChange={(e: any) => setExPoolTime(e.target.value)} />
+                      <button type="button" className="btn btn-primary btn-sm" onClick={addPoolSlot}>
+                        <Plus />
+                        Add slot
+                      </button>
+                    </div>
+                    {examinerSlots.length === 0 ? (
+                      <div className="empty">
+                        <p className="text-[12.5px]">No availability yet. Add slots here or import them under Add slots.</p>
+                      </div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="table">
+                          <thead>
+                            <tr>
+                              <th>When</th>
+                              <th>Examiner</th>
+                              <th>Picked by</th>
+                              <th>Status</th>
+                              <th />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {examinerSlots.map((ps: any) => (
+                              <tr key={ps.id}>
+                                <td className="num">
+                                  {fmtSlotDay(ps.date)}
+                                  <div className="cell-sub">{ps.slotTime}</div>
+                                </td>
+                                <td>{ps.instructor}</td>
+                                <td>{ps.requestedByName || <span className="muted">Nobody yet</span>}</td>
+                                <td>
+                                  {ps.status === "OPEN" ? (
+                                    <span className="badge">Open</span>
+                                  ) : ps.status === "REQUESTED" ? (
+                                    <span className="badge badge-warning">Requested</span>
+                                  ) : (
+                                    <span className="badge badge-success">Allotted</span>
+                                  )}
+                                </td>
+                                <td>
+                                  {ps.status === "REQUESTED" && (
+                                    <div className="table-actions">
+                                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleCoordinatorAllotFromPool(ps)}>
+                                        Confirm
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {slotView === "ALLOTTED" && (
+                  <section className="card">
+                    <div className="toolbar">
+                      <div className="row gap-sm">
+                        {(
+                          [
+                            ["ALL", "All"],
+                            ["SCHEDULED", "Upcoming"],
+                            ["COMPLETED", "Completed"],
+                          ] as const
+                        ).map(([k, l]) => (
+                          <button key={k} type="button" className={`chip${slotProgressFilter === k ? " on" : ""}`} onClick={() => setSlotProgressFilter(k)}>
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {filteredSlots.length === 0 ? (
+                      <div className="empty">
+                        <p className="text-[12.5px]">
+                          {totalSlots === 0 ? "No vivas allotted yet. Confirm a slot request or allot one under Add slots." : "Nothing in this filter."}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="table">
+                          <thead>
+                            <tr>
+                              <th>Student</th>
+                              <th>When</th>
+                              <th>Examiner</th>
+                              <th>Result</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredSlots.map((slot: any) => (
+                              <tr key={slot.id}>
+                                <td>
+                                  <div className="cell-main">{slot.studentName}</div>
+                                  <div className="cell-sub">{slot.studentEmail}</div>
+                                </td>
+                                <td className="num">
+                                  {fmtSlotDay(slot.date)}
+                                  <div className="cell-sub">{slot.slotTime}</div>
+                                </td>
+                                <td>{slot.instructor}</td>
+                                <td className="max-w-xs">
+                                  {slot.status === "COMPLETED" ? (
+                                    <>
+                                      <span className={slot.isPlacementReady ? "badge badge-success" : "badge badge-warning"}>
+                                        {slot.isPlacementReady ? "Placement ready" : "Needs another viva"}
+                                      </span>
+                                      {slot.instructorFeedback && <div className="cell-sub mt-1">{slot.instructorFeedback}</div>}
+                                    </>
+                                  ) : (
+                                    <span className="muted text-[13px]">Not held yet</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                )}
               </div>
             );
           })()}
@@ -1539,33 +1442,190 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           coordTab === "MARKS" &&
           (() => {
             const prog = computeTrainingAndActivityProgress();
+            const roll = (coordTargetRoll || "").trim().toUpperCase();
+            const matchedReg = (registrations || []).find(
+              (r: any) => r.role === "STUDENT" && String(r.email || "").toUpperCase().startsWith(`${roll}@`),
+            );
+            const stages = (trainingStages as any[]).filter((st) => marksLevel === 0 || st.level === marksLevel);
             return (
-              <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                      <Award className="w-5 h-5 text-success" />
-                      Level marks
-                    </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      Enter Level 1 (80% cutoff), Level 2 (60% cutoff) and Level 3 stage scores one at a time or from an LMS CSV file. Each stage allows two attempts, and saved marks appear on the student's dashboard.
-                    </p>
+              <div className="grid-main">
+                <section className="card">
+                  <div className="card-head">
+                    <div>
+                      <h2>Level marks</h2>
+                      <p>Level 1 needs 80%, Level 2 needs 60%. Each stage allows two attempts.</p>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadFullTrainingReportCsv}
-                      className="px-3.5 py-1.5 rounded-lg bg-success hover:bg-[#17643f] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
-                    >
-                      Download Full Training Report (.csv)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadSampleTrainingCsv}
-                      className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-xs font-semibold text-ink"
-                    >
-                      Download sample CSV
-                    </button>
+                  <div className="card-body stack">
+                    <div className="form-grid">
+                      <div className="field">
+                        <label htmlFor="marks-roll">Student roll number</label>
+                        <input
+                          id="marks-roll"
+                          className="input mono"
+                          value={coordTargetRoll || ""}
+                          onChange={(e: any) => setCoordTargetRoll(e.target.value.toUpperCase())}
+                          placeholder="22F3001234"
+                        />
+                        {matchedReg && (
+                          <span className="hint row gap-sm">
+                            {matchedReg.fullName}
+                            <button type="button" className="link-btn" onClick={() => void handleOpenCoordinatorDossier(matchedReg)}>
+                              Full profile
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                      <div className="field">
+                        <span className="label">Show</span>
+                        <div className="segmented self-start">
+                          {[0, 1, 2, 3].map((lv) => (
+                            <button key={lv} type="button" className={marksLevel === lv ? "on" : ""} onClick={() => setMarksLevel(lv)}>
+                              {lv === 0 ? "All" : `Level ${lv}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {matchedReg && (
+                      <div className="grid-3">
+                        <div>
+                          <div className="stat-label">Level 1</div>
+                          <div className="strong">
+                            {prog.l1Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l1Passed ? "passed" : "below 80%"}</span>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="stat-label">Level 2</div>
+                          <div className="strong">
+                            {prog.l2Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l2Passed ? "passed" : "below 60%"}</span>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="stat-label">Viva</div>
+                          <div className="strong">
+                            {prog.eligibleForOneOnOne ? "Can book" : `${prog.earnedPointsForTrack} of ${prog.requiredTotalPoints} points`}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {coordFeedback && (
+                      <div className={`alert ${coordFeedback.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
+                        <span>{String(coordFeedback.text).replace(/^BRULE-\d+:?\s*/, "")}</span>
+                      </div>
+                    )}
+
+                    {!matchedReg ? (
+                      <div className="empty">
+                        <p className="text-[12.5px]">Enter a roll number to see and edit that student's marks.</p>
+                      </div>
+                    ) : (
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Stage</th>
+                            <th className="right">Needed</th>
+                            <th>Attempts</th>
+                            <th>Score</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stages.map((st: any) => {
+                            const cleared =
+                              st.evaluationType === "MARKS"
+                                ? st.obtainedMarks >= st.minRequired
+                                : st.evaluationType === "AI_MOCK"
+                                  ? st.statusText === "Hire"
+                                  : prog.oneOnOneCleared;
+                            return (
+                              <tr key={st.id}>
+                                <td>
+                                  <div className="cell-main">{st.title}</div>
+                                  <div className="cell-sub">Level {st.level}</div>
+                                </td>
+                                <td className="right num">
+                                  {st.evaluationType === "MARKS" ? `${st.minRequired} of ${st.maxMarks}` : st.evaluationType === "AI_MOCK" ? "Hire" : "Examiner"}
+                                </td>
+                                <td className="num">
+                                  {st.attemptsUsed} of {st.maxAttempts}
+                                </td>
+                                <td>
+                                  {st.evaluationType === "MARKS" ? (
+                                    <input
+                                      key={`${roll}-${st.id}-${st.obtainedMarks}-${st.attemptsUsed}`}
+                                      type="number"
+                                      min={0}
+                                      max={st.maxMarks}
+                                      defaultValue={st.obtainedMarks}
+                                      id={`coord-input-${st.id}`}
+                                      aria-label={`Marks for ${st.title}`}
+                                      className="input num h-8 w-20"
+                                    />
+                                  ) : (
+                                    <span className={cleared ? "badge badge-success" : "badge"}>
+                                      {st.evaluationType === "AI_MOCK" ? st.statusText || "Not done" : cleared ? "Passed" : "Not yet"}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  <div className="table-actions">
+                                    {st.evaluationType === "MARKS" && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="btn btn-secondary btn-sm"
+                                          onClick={() => {
+                                            const el = document.getElementById(`coord-input-${st.id}`) as HTMLInputElement | null;
+                                            if (el) handleCoordinatorUpdateStageScore(st.id, el.value, false);
+                                          }}
+                                        >
+                                          Save
+                                        </button>
+                                        {st.attemptsUsed < st.maxAttempts && st.attemptsUsed > 0 && (
+                                          <button
+                                            type="button"
+                                            className="btn btn-ghost btn-sm"
+                                            title="Save these marks as the second attempt"
+                                            onClick={() => {
+                                              const el = document.getElementById(`coord-input-${st.id}`) as HTMLInputElement | null;
+                                              if (el) handleCoordinatorUpdateStageScore(st.id, el.value, true);
+                                            }}
+                                          >
+                                            As 2nd attempt
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                    {st.evaluationType === "AI_MOCK" && (
+                                      <div className="segmented">
+                                        <button type="button" className={st.statusText === "Hire" ? "on" : ""} onClick={() => handleCoordinatorUpdateStageScore(st.id, "Hire", false)}>
+                                          Hire
+                                        </button>
+                                        <button type="button" className={st.statusText === "No-Hire" ? "on" : ""} onClick={() => handleCoordinatorUpdateStageScore(st.id, "No-Hire", false)}>
+                                          No hire
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                </section>
+
+                <section className="card self-start">
+                  <div className="card-head">
+                    <h2>Upload a batch</h2>
+                  </div>
+                  <div className="card-body stack-sm">
+                    <p className="text-[13px] muted">Upload marks for many students at once from the LMS export.</p>
                     <input
                       ref={coordCsvInputRef}
                       type="file"
@@ -1574,268 +1634,20 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       className="hidden"
                       id="coord-batch-csv-upload"
                     />
-                    <label
-                      htmlFor="coord-batch-csv-upload"
-                      className="px-3.5 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload LMS batch CSV
+                    <label htmlFor="coord-batch-csv-upload" className="btn btn-primary cursor-pointer self-start">
+                      <Upload />
+                      Upload CSV
                     </label>
+                    <button type="button" className="link-btn self-start" onClick={handleDownloadSampleTrainingCsv}>
+                      Download the template
+                    </button>
                   </div>
-                </div>
-
-                {/* Student Roll Selector & Live Level Cutoff Summary */}
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-surface-2 border border-line p-4 rounded-xl text-xs">
-                  <div>
-                    <label className="block text-muted mb-1">
-                      Active student roll no.
-                    </label>
-                    <input
-                      type="text"
-                      value={coordTargetRoll || ""}
-                      onChange={(e: any) =>
-                        setCoordTargetRoll(e.target.value.toUpperCase())
-                      }
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-line-strong text-ink font-mono font-semibold"
-                    />
-                    {(() => {
-                      const matchedReg = (registrations || []).find(
-                        (r: any) =>
-                          r.role === "STUDENT" &&
-                          String(r.email || "")
-                            .toUpperCase()
-                            .startsWith(
-                              `${(coordTargetRoll || "").trim().toUpperCase()}@`,
-                            ),
-                      );
-                      if (!matchedReg) return null;
-                      const d = matchedReg.studentProfileDetails;
-                      return (
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                          <div className="text-[10px] text-maroon-700 bg-maroon-50 border border-maroon-100 rounded px-2 py-1">
-                            {d
-                              ? `${matchedReg.fullName} • ${d.programLevel} • Track: ${d.applyingTrack} • ${d.targetDomain} • CGPA ${d.cgpa || "N/A"}`
-                              : `${matchedReg.fullName} • ${matchedReg.orgOrDept}`}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleOpenCoordinatorDossier(matchedReg)
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
-                          >
-                            Full profile
-                          </button>
-                        </div>
-                      );
-                    })()}
+                  <div className="card-foot">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadFullTrainingReportCsv}>
+                      Export everyone's progress
+                    </button>
                   </div>
-                  <div className="flex flex-col justify-center">
-                    <span className="text-muted">
-                      Level 1 Soft Skills (80% Cutoff)
-                    </span>
-                    <span
-                      className={`font-bold mt-0.5 ${prog.l1Passed ? "text-success" : "text-warning"}`}
-                    >
-                      {prog.l1Obt}/{prog.l1Max} ({prog.l1Pct.toFixed(1)}%) •{" "}
-                      {prog.l1Passed ? "PASSED" : "BELOW CUTOFF"}
-                    </span>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <span className="text-muted">
-                      Level 2 Focus Finder (60% Cutoff)
-                    </span>
-                    <span
-                      className={`font-bold mt-0.5 ${prog.l2Passed ? "text-success" : "text-warning"}`}
-                    >
-                      {prog.l2Obt}/{prog.l2Max} ({prog.l2Pct.toFixed(1)}%) •{" "}
-                      {prog.l2Passed ? "PASSED" : "BELOW CUTOFF"}
-                    </span>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <span className="text-muted">
-                      One-on-one examiner gate status
-                    </span>
-                    <span
-                      className={`font-bold mt-0.5 ${prog.eligibleForOneOnOne ? "text-success" : "text-warning"}`}
-                    >
-                      {prog.eligibleForOneOnOne
-                        ? "UNLOCKED FOR EXAMINER"
-                        : `LOCKED (${prog.earnedPointsForTrack}/${prog.requiredTotalPoints} Activity Pts)`}
-                    </span>
-                  </div>
-                </div>
-
-                {coordFeedback && (
-                  <div
-                    className={`p-3 rounded-xl border text-xs ${
-                      coordFeedback.type === "OK"
-                        ? "bg-success-bg border-[#bfe0cd] text-success"
-                        : "bg-danger-bg border-[#f2c4bf] text-danger"
-                    }`}
-                  >
-                    {coordFeedback.text}
-                  </div>
-                )}
-
-                {/* Stage-by-Stage Inline Score & Attempt Editor */}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                        <th className="py-2.5 pr-3">Stage ID</th>
-                        <th className="py-2.5 px-3">Level & activity</th>
-                        <th className="py-2.5 px-3">Cutoff / max</th>
-                        <th className="py-2.5 px-3">Attempts (max 2)</th>
-                        <th className="py-2.5 px-3">Current score</th>
-                        <th className="py-2.5 pl-3">Coordinator update</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {trainingStages.map((st: any) => {
-                        const stageCleared =
-                          st.evaluationType === "MARKS"
-                            ? st.obtainedMarks >= st.minRequired
-                            : st.evaluationType === "AI_MOCK"
-                              ? st.statusText === "Hire"
-                              : prog.oneOnOneCleared;
-
-                        return (
-                          <tr key={st.id}>
-                            <td className="py-2.5 pr-3 font-mono text-maroon-700 font-semibold">
-                              {st.id}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className="font-semibold text-ink block">
-                                Level {st.level} • {st.title}
-                              </span>
-                              <span className="text-[11px] text-muted">
-                                {st.description}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-ink-2 font-mono">
-                              {st.evaluationType === "MARKS"
-                                ? `Min ${st.minRequired} / ${st.maxMarks}`
-                                : st.evaluationType === "AI_MOCK"
-                                  ? "Hire Required"
-                                  : "Examiner Sign-Off"}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`px-2 py-0.5 rounded font-mono font-semibold ${
-                                  st.attemptsUsed >= st.maxAttempts
-                                    ? "bg-warning-bg text-warning"
-                                    : "bg-[#efecea] text-ink"
-                                }`}
-                              >
-                                {st.attemptsUsed} / {st.maxAttempts}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span
-                                className={`font-bold ${
-                                  stageCleared
-                                    ? "text-success"
-                                    : "text-danger"
-                                }`}
-                              >
-                                {st.evaluationType === "MARKS"
-                                  ? `${st.obtainedMarks}/${st.maxMarks} (${stageCleared ? "PASS" : "FAIL"})`
-                                  : st.statusText}
-                              </span>
-                            </td>
-                            <td className="py-2.5 pl-3">
-                              {st.evaluationType === "ONE_ON_ONE" ? (
-                                <span className="text-[11px] text-faint italic">
-                                  Examiner portal only
-                                </span>
-                              ) : st.evaluationType === "MARKS" ? (
-                                <div className="flex items-center gap-1.5">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={st.maxMarks}
-                                    defaultValue={st.obtainedMarks}
-                                    id={`coord-input-${st.id}`}
-                                    className="w-16 px-2 py-1 rounded bg-surface-2 border border-line-strong text-ink font-mono"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const el = document.getElementById(
-                                        `coord-input-${st.id}`,
-                                      ) as HTMLInputElement | null;
-                                      if (el)
-                                        handleCoordinatorUpdateStageScore(
-                                          st.id,
-                                          el.value,
-                                          false,
-                                        );
-                                    }}
-                                    className="px-2 py-1 rounded bg-[#efecea] hover:bg-line-strong text-ink font-semibold"
-                                    title="Save marks on current attempt"
-                                  >
-                                    Save
-                                  </button>
-                                  {st.attemptsUsed < st.maxAttempts && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const el = document.getElementById(
-                                          `coord-input-${st.id}`,
-                                        ) as HTMLInputElement | null;
-                                        if (el)
-                                          handleCoordinatorUpdateStageScore(
-                                            st.id,
-                                            el.value,
-                                            true,
-                                          );
-                                      }}
-                                      className="px-2 py-1 rounded bg-maroon-50 hover:bg-maroon-50 text-maroon-700 border border-maroon-100 font-semibold"
-                                      title="Record 2nd attempt marks"
-                                    >
-                                      +2nd Attempt
-                                    </button>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleCoordinatorUpdateStageScore(
-                                        st.id,
-                                        "Hire",
-                                        false,
-                                      )
-                                    }
-                                    className="px-2 py-1 rounded bg-success-bg hover:bg-success-bg text-success border border-[#bfe0cd] font-semibold"
-                                  >
-                                    Hire
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleCoordinatorUpdateStageScore(
-                                        st.id,
-                                        "No-Hire",
-                                        false,
-                                      )
-                                    }
-                                    className="px-2 py-1 rounded bg-danger-bg hover:bg-danger-bg text-danger border border-[#f2c4bf] font-semibold"
-                                  >
-                                    No-Hire
-                                  </button>
-                                </div>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                </section>
               </div>
             );
           })()}
@@ -2075,33 +1887,19 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             ];
 
             return (
-              <div className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-                  <div>
-                    <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                      <Database className="w-5 h-5 text-maroon-700" />
-                      Quiz question pools
-                    </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      Four quiz pools: Data Science and Software Development, each for internships and full-time roles. Import a CSV or Excel file, sync a Google Sheet, or add questions one at a time.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadSampleQuestionCsv}
-                      className="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#efecea] border border-line-strong text-xs font-semibold text-maroon-700 transition"
-                    >
-                      Download sample CSV template
-                    </button>
-                    <span className="text-xs px-2.5 py-1 rounded-lg bg-maroon-50 border border-maroon-100 text-maroon-700 font-semibold">
-                      {questionBank.length} Total Qs
-                    </span>
-                  </div>
+              <div className="stack">
+                <div className="row-between">
+                  <p className="text-[13px] muted">
+                    Four quiz pools, one for each domain and track. Pick a pool to add or import questions into it.
+                  </p>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowQbImport((v: boolean) => !v)}>
+                    <Upload />
+                    {showQbImport ? "Hide import" : "Import questions"}
+                  </button>
                 </div>
 
                 {/* 4 Data Bank Pool Counters */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid-4">
                   {bankBuckets.map((b: any) => {
                     const count = questionBank.filter(
                       (q: any) => q.domain === b.domain && q.track === b.track,
@@ -2118,23 +1916,12 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           setQbDomain(b.domain);
                           setQbTrack(b.track);
                         }}
-                        className={`text-left p-3.5 rounded-xl border transition ${
-                          isSelected
-                            ? "bg-maroon-50 border-maroon-700 text-ink"
-                            : "bg-surface-2 border-line text-ink-2 hover:border-line-strong"
-                        }`}
+                        aria-pressed={isSelected}
+                        className={`card stat text-left transition ${isSelected ? "border-maroon-700 ring-1 ring-maroon-700" : "hover:border-line-strong"}`}
                       >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-mono text-maroon-700">
-                            {b.code}
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-white text-success font-bold">
-                            {count} Qs
-                          </span>
-                        </div>
-                        <div className="text-xs font-semibold mt-1.5">
-                          {plainTitle(b.title)}
-                        </div>
+                        <div className="stat-label">{plainTitle(b.title)}</div>
+                        <div className="stat-value">{count}</div>
+                        <div className="stat-meta">questions</div>
                       </button>
                     );
                   })}
@@ -2174,14 +1961,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   {/* Left 7 Cols: Bulk Spreadsheet / CSV / Google Sheet Link Importer */}
-                  <div className="lg:col-span-7 bg-surface-2 border border-line rounded-xl p-4 space-y-4 text-xs">
+                  <div className={showQbImport ? "lg:col-span-7 card card-body stack-sm text-xs" : "hidden"}>
                     <div className="flex items-center justify-between">
                       <h3 className="font-bold text-ink">
                         Import questions
                       </h3>
-                      <span className="text-[11px] text-muted">
-                        Cols: Question, option A–D, correct answer
-                      </span>
+                      <button type="button" className="link-btn text-[12.5px]" onClick={handleDownloadSampleQuestionCsv}>
+                        Download the template
+                      </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -2274,17 +2061,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           {bulkImporting ? "Importing..." : "Sync Sheet Link"}
                         </button>
                       </div>
-                      <p className="text-[11px] text-faint">
-                        Supports Google Sheets share links (&ldquo;anyone with
-                        the link can view&rdquo;) and direct .csv / .xlsx URLs.
-                        Optional domain and track columns override target
-                        dropdowns per row.
+                      <p className="hint">
+                        The sheet has to be shared so anyone with the link can view it.
                       </p>
                     </form>
                   </div>
 
                   {/* Right 5 Cols: Single Question Manual Entry */}
-                  <div className="lg:col-span-5 bg-surface-2 border border-line rounded-xl p-4 space-y-3 text-xs">
+                  <div className={`${showQbImport ? "lg:col-span-5" : "lg:col-span-12"} card card-body stack-sm text-xs`}>
                     <h3 className="font-bold text-ink">
                       Add a question
                     </h3>
@@ -2406,8 +2190,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   onUpdateQuestion={handleUpdateQuestionInBank}
                   onDeleteQuestion={handleDeleteQuestionFromBank}
                   onDownloadCsv={handleDownloadQuestionBankCsv}
-                  title="Full Question Bank Repository (View, Search, Edit, Delete & Download)"
-                  subtitle="Browse every question across all 4 assessment pools, edit options/answers inline, delete outdated items, or download CSV."
+                  title="All questions"
+                  subtitle="Search, edit or delete any question in the four pools."
                   showCreateButton={false}
                 />
               </div>
@@ -2449,93 +2233,79 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           </div>
         )}
         {!ctx.questionBanksOnly && isCoordOrAdmin && (
-          <section className="bg-white border border-maroon-100 rounded-2xl p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-ink flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-maroon-700" />
-                  Students
-                </h2>
-                <p className="text-xs text-muted mt-1">
-                  Search registered students and open their full profile.
-                </p>
+          <section className="card">
+            <div className="toolbar">
+              <div className="input-icon">
+                <Search />
+                <input
+                  className="input"
+                  value={coordinatorStudentSearch}
+                  onChange={(e) => setCoordinatorStudentSearch(e.target.value)}
+                  placeholder="Search name, email or roll number"
+                  aria-label="Search students"
+                />
               </div>
-
-              <span className="px-3 py-1 rounded-full bg-maroon-50 border border-maroon-100 text-maroon-700 text-xs font-semibold">
-                {coordinatorStudents.length} Students
+              <span className="badge plain ml-auto">
+                {coordinatorStudents.length} student{coordinatorStudents.length === 1 ? "" : "s"}
               </span>
             </div>
-
-            <input
-              type="text"
-              value={coordinatorStudentSearch}
-              onChange={(e) => setCoordinatorStudentSearch(e.target.value)}
-              placeholder="Search by student name, email or user ID..."
-              className="w-full md:w-96 px-3 py-2 rounded-lg bg-surface-2 border border-line-strong text-sm text-ink placeholder:text-faint"
-            />
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                    <th className="py-3 pr-4">Student</th>
-                    <th className="py-3 pr-4">Department / organization</th>
-                    <th className="py-3 pr-4">Registration status</th>
-                    <th className="py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-line text-xs">
-                  {coordinatorStudents.map((reg: any) => (
-                    <tr key={reg.id} className="hover:bg-surface-2">
-                      <td className="py-3 pr-4">
-                        <div className="font-semibold text-ink">
-                          {reg.fullName || "Name unavailable"}
-                        </div>
-                        <div className="text-muted mt-1">{reg.email}</div>
-                      </td>
-
-                      <td className="py-3 pr-4 text-ink-2">
-                        {reg.orgOrDept || "IITM BS Portal"}
-                      </td>
-
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
-                            reg.status === "APPROVED"
-                              ? "bg-success-bg text-success"
-                              : "bg-warning-bg text-warning"
-                          }`}
-                        >
-                          {reg.status || "UNKNOWN"}
-                        </span>
-                      </td>
-
-                      <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenCoordinatorDossier(reg)}
-                          className="px-3 py-1.5 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
-                        >
-                          Full profile
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {coordinatorStudents.length === 0 && (
+            {coordinatorStudents.length === 0 ? (
+              <div className="empty">
+                <p className="text-[12.5px]">No students match.</p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
                     <tr>
-                      <td
-                        colSpan={4}
-                        className="py-8 text-center text-faint"
-                      >
-                        No student registrations found.
-                      </td>
+                      <th>Student</th>
+                      <th>Programme</th>
+                      <th>Viva</th>
+                      <th />
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {coordinatorStudents.map((reg: any) => {
+                      const roll = String(reg.email || "").split("@")[0].trim().toUpperCase();
+                      const ev = (evaluations || []).find((e: any) => String(e.studentRoll || "").trim().toUpperCase() === roll);
+                      const slot = effectiveOneOnOneSlots.find(
+                        (sl: any) => String(sl.studentEmail || "").toLowerCase() === String(reg.email || "").toLowerCase(),
+                      );
+                      return (
+                        <tr key={reg.id}>
+                          <td>
+                            <div className="cell-main">{reg.fullName || "Name not given"}</div>
+                            <div className="cell-sub mono">{roll}</div>
+                          </td>
+                          <td>
+                            {reg.orgOrDept || "BS programme"}
+                            {reg.status !== "APPROVED" && <div className="cell-sub">Account not active</div>}
+                          </td>
+                          <td>
+                            {ev ? (
+                              <span className={ev.isPlacementReady ? "badge badge-success" : "badge badge-warning"}>
+                                {ev.isPlacementReady ? "Placement ready" : "Needs another viva"}
+                              </span>
+                            ) : slot ? (
+                              <span className="text-[13px]">Booked for {slot.date}</span>
+                            ) : (
+                              <span className="muted text-[13px]">Not booked</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className="table-actions">
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleOpenCoordinatorDossier(reg)}>
+                                Full profile
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         )}
         {user.role === "STUDENT" &&
@@ -2548,311 +2318,108 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 s.studentName.toLowerCase() === user.name.toLowerCase(),
             );
             const latestSlot = mySlots[0] || null;
+            const progCheck = computeTrainingAndActivityProgress();
+            const myEmailLower = user.email.trim().toLowerCase();
+            const myRequestedPoolSlot = examinerSlots.find(
+              (s: any) => (s.requestedByEmail || "").toLowerCase() === myEmailLower,
+            );
+            const slotKey = (x: any) =>
+              `${String(x.instructor || "").trim().toLowerCase()}::${String(x.date || "").trim()}::${String(x.slotTime || "").trim().toLowerCase()}`;
+            const takenSlotKeys = new Set(
+              effectiveOneOnOneSlots.filter((os: any) => os.status === "SCHEDULED" || os.status === "COMPLETED").map(slotKey),
+            );
+            const openPoolSlots = examinerSlots.filter(
+              (s: any) => s.status === "OPEN" && !s.requestedByEmail && !takenSlotKeys.has(slotKey(s)),
+            );
+            const fmtDay = (v: string) => {
+              const d = new Date(`${v}T00:00:00`);
+              return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+            };
             return (
-              <div className="bg-white border border-maroon-100 rounded-2xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Calendar className="w-5 h-5 text-maroon-700" />
-                    <div>
-                      <h3 className="text-sm font-bold text-ink">
-                        Viva slot and feedback
-                      </h3>
-                      <p className="text-xs text-muted">
-                        Set by the training coordinator and assessed live by your examiner.
-                      </p>
+              <section className="card">
+                <div className="card-head">
+                  <div>
+                    <h2>Your viva</h2>
+                    <p>A one-on-one session with an examiner, after Level 2 and your activity points.</p>
+                  </div>
+                  {latestSlot && (
+                    <span className={latestSlot.status === "COMPLETED" ? "badge badge-success" : "badge badge-info"}>
+                      {latestSlot.status === "COMPLETED" ? "Done" : "Booked"}
+                    </span>
+                  )}
+                </div>
+                {latestSlot ? (
+                  <div className="card-body">
+                    <div className="kv">
+                      <span>Date</span>
+                      <strong>{fmtDay(latestSlot.date)}</strong>
+                      <span>Time</span>
+                      <strong>{latestSlot.slotTime}</strong>
+                      <span>Examiner</span>
+                      <strong>{latestSlot.instructor}</strong>
                     </div>
                   </div>
-                  {latestSlot &&
-                    (() => {
-                      const isDone = latestSlot.status === "COMPLETED";
-                      return (
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                            isDone
-                              ? "bg-success-bg text-success border-[#bfe0cd]"
-                              : "bg-warning-bg text-warning border-[#f1d9a8]"
-                          }`}
-                        >
-                          {isDone ? "1-on-1 Completed" : "Scheduled"}
-                        </span>
-                      );
-                    })()}
-                </div>
-
-                {!latestSlot ? (
-                  (() => {
-                    const progCheck = computeTrainingAndActivityProgress();
-                    const myEmailLower = user.email.trim().toLowerCase();
-                    const myRequestedPoolSlot = examinerSlots.find(
-                      (s: any) =>
-                        (s.requestedByEmail || "").toLowerCase() ===
-                        myEmailLower,
-                    );
-                    const takenSlotKeys = new Set(
-                      effectiveOneOnOneSlots
-                        .filter(
-                          (os: any) =>
-                            os.status === "SCHEDULED" ||
-                            os.status === "COMPLETED",
-                        )
-                        .map(
-                          (os: any) =>
-                            `${String(os.instructor || "")
-                              .trim()
-                              .toLowerCase()}::${String(os.date || "").trim()}::${String(
-                              os.slotTime || "",
-                            )
-                              .trim()
-                              .toLowerCase()}`,
-                        ),
-                    );
-                    const openPoolSlots = examinerSlots.filter((s: any) => {
-                      if (s.status !== "OPEN" || Boolean(s.requestedByEmail))
-                        return false;
-                      const k = `${String(s.instructor || "")
-                        .trim()
-                        .toLowerCase()}::${String(s.date || "").trim()}::${String(
-                        s.slotTime || "",
-                      )
-                        .trim()
-                        .toLowerCase()}`;
-                      return !takenSlotKeys.has(k);
-                    });
-
-                    return (
-                      <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3 text-xs">
-                        {myRequestedPoolSlot ? (
-                          <div className="p-3 rounded-lg bg-maroon-50 border border-maroon-100 text-maroon-700 space-y-1">
-                            <div className="font-semibold text-ink">
-                              Preferred slot selected: Awaiting coordinator
-                              allotment
-                            </div>
-                            <div>
-                              Date:{" "}
-                              <strong className="text-ink">
-                                {myRequestedPoolSlot.date}
-                              </strong>{" "}
-                              • Time:{" "}
-                              <strong className="text-info">
-                                {myRequestedPoolSlot.slotTime}
-                              </strong>{" "}
-                              • Examiner:{" "}
-                              <strong className="text-maroon-700">
-                                {myRequestedPoolSlot.instructor}
-                              </strong>
-                            </div>
-                            <div className="text-[11px] text-muted">
-                              You may select only 1 slot. Once the training
-                              coordinator confirms your allotment, it will
-                              appear above as scheduled.
-                            </div>
-                          </div>
-                        ) : !progCheck.eligibleForOneOnOne ? (
-                          <div className="text-muted">
-                            Complete Level 1, Level 2, and your required IIC
-                            activity points to unlock one-on-one viva slot
-                            selection.
-                          </div>
-                        ) : openPoolSlots.length === 0 ? (
-                          <div className="text-muted">
-                            No open examiner slots have been published by the
-                            training coordinator yet. Check back once the
-                            examiner availability sheet is uploaded.
-                          </div>
-                        ) : (
-                          <div className="space-y-2.5">
-                            {studentSlotAlert && (
-                              <div className="p-2.5 rounded-lg bg-danger-bg border border-[#f2c4bf] text-danger text-xs font-medium">
-                                {studentSlotAlert}
-                              </div>
-                            )}
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-success">
-                                Level 3 unlocked: Pick your preferred one-on-one
-                                Viva Slot (1 Choice Only)
-                              </span>
-                              <span className="text-[11px] text-muted">
-                                {openPoolSlots.length} open slot(s) available
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {openPoolSlots.map((slot: any) => (
-                                <div
-                                  key={slot.id}
-                                  className="p-3 rounded-xl bg-white border border-line flex items-center justify-between gap-3"
-                                >
-                                  <div>
-                                    <div className="font-semibold text-ink">
-                                      {slot.date} •{" "}
-                                      <span className="text-info">
-                                        {slot.slotTime}
-                                      </span>
-                                    </div>
-                                    <div className="text-[11px] text-muted mt-0.5">
-                                      Examiner:{" "}
-                                      <span className="text-maroon-700 font-medium">
-                                        {slot.instructor}
-                                      </span>{" "}
-                                      ({slot.domain})
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    disabled={bookingSlotId !== null}
-                                    onClick={() =>
-                                      handleStudentPickSingleSlot(slot.id)
-                                    }
-                                    className="px-3 py-1.5 rounded-lg bg-success hover:bg-[#17643f] disabled:opacity-50 text-white font-semibold shrink-0"
-                                  >
-                                    {bookingSlotId === slot.id
-                                      ? "Booking..."
-                                      : "Pick Slot"}
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()
-                ) : (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Scheduled date
-                        </span>
-                        <span className="font-semibold text-ink mt-0.5 block">
-                          {latestSlot.date}
-                        </span>
-                      </div>
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Slot time
-                        </span>
-                        <span className="font-semibold text-info mt-0.5 block">
-                          {latestSlot.slotTime}
-                        </span>
-                      </div>
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Assigned instructor
-                        </span>
-                        <span className="font-semibold text-maroon-700 mt-0.5 block">
-                          {latestSlot.instructor}
-                        </span>
-                      </div>
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line">
-                        <span className="text-[11px] text-muted block">
-                          Readiness Sign-Off
-                        </span>
-                        <span
-                          className={`font-semibold mt-0.5 block ${
-                            latestSlot.status === "COMPLETED"
-                              ? latestSlot.isPlacementReady
-                                ? "text-success"
-                                : "text-warning"
-                              : "text-muted"
-                          }`}
-                        >
-                          {latestSlot.status === "COMPLETED"
-                            ? latestSlot.isPlacementReady
-                              ? "Placement Ready ✓"
-                              : "Action Required (Remedial Tasks)"
-                            : (() => {
-                                const sRoll = String(
-                                  latestSlot.studentEmail || "",
-                                )
-                                  .split("@")[0]
-                                  .trim()
-                                  .toUpperCase();
-                                const ev = evaluations.find(
-                                  (x: any) =>
-                                    String(x.studentRoll || "")
-                                      .trim()
-                                      .toUpperCase() === sRoll,
-                                );
-                                return latestSlot.status === "COMPLETED" || ev
-                                  ? (
-                                      ev
-                                        ? ev.isPlacementReady
-                                        : latestSlot.isPlacementReady
-                                    )
-                                    ? "Placement Ready (Cleared)"
-                                    : "Remedial Tasks Assigned"
-                                  : "Awaiting 1-on-1 Completion";
-                              })()}
-                        </span>
-                      </div>
+                ) : myRequestedPoolSlot ? (
+                  <div className="card-body stack-sm">
+                    <div className="alert alert-warning">
+                      You picked {fmtDay(myRequestedPoolSlot.date)}, {myRequestedPoolSlot.slotTime} with {myRequestedPoolSlot.instructor}. The coordinator still has to confirm it.
                     </div>
-
-                    {latestSlot.status === "COMPLETED" && (
-                      <div className="p-4 rounded-xl bg-surface-2 border border-[#bfe0cd] space-y-2.5 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-success">
-                            Instructor Feedback ({latestSlot.instructor})
-                          </span>
-                          {latestSlot.completedAt && (
-                            <span className="text-[11px] text-muted">
-                              Completed: {latestSlot.completedAt}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-ink leading-relaxed">
-                          {latestSlot.instructorFeedback}
-                        </p>
-                        {(latestSlot.programmingRating ||
-                          latestSlot.dataScienceRating ||
-                          latestSlot.communicationRating) && (
-                          <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-                            {latestSlot.programmingRating && (
-                              <span className="px-2.5 py-1 rounded-lg bg-white border border-line text-ink">
-                                Programming:{" "}
-                                <strong>
-                                  {latestSlot.programmingRating}/5
-                                </strong>
-                              </span>
-                            )}
-                            {latestSlot.dataScienceRating && (
-                              <span className="px-2.5 py-1 rounded-lg bg-white border border-line text-ink">
-                                Data Science:{" "}
-                                <strong>
-                                  {latestSlot.dataScienceRating}/5
-                                </strong>
-                              </span>
-                            )}
-                            {latestSlot.communicationRating && (
-                              <span className="px-2.5 py-1 rounded-lg bg-white border border-line text-ink">
-                                Communication:{" "}
-                                <strong>
-                                  {latestSlot.communicationRating}/5
-                                </strong>
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {latestSlot.remedialTasks &&
-                          latestSlot.remedialTasks.length > 0 &&
-                          !latestSlot.isPlacementReady && (
-                            <div className="p-3 rounded-lg bg-warning-bg border border-[#f1d9a8] text-warning">
-                              <span className="font-semibold block mb-1">
-                                Recommended next steps from instructor:
-                              </span>
-                              <ul className="list-disc list-inside space-y-0.5">
-                                {latestSlot.remedialTasks.map(
-                                  (task: any, idx: any) => (
-                                    <li key={idx}>{task}</li>
-                                  ),
-                                )}
-                              </ul>
-                            </div>
-                          )}
+                  </div>
+                ) : !progCheck.eligibleForOneOnOne ? (
+                  <div className="empty">
+                    <p className="text-[12.5px]">Pass Level 1 and Level 2 and earn your activity points to book a slot.</p>
+                  </div>
+                ) : openPoolSlots.length === 0 ? (
+                  <div className="empty">
+                    <p className="text-[12.5px]">No open slots right now. Check back later.</p>
+                  </div>
+                ) : (
+                  <>
+                    {studentSlotAlert && (
+                      <div className="card-body">
+                        <div className="alert alert-danger">{studentSlotAlert}</div>
                       </div>
                     )}
-                  </div>
+                    <div className="table-wrap">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>When</th>
+                            <th>Examiner</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {openPoolSlots.map((slot: any) => (
+                            <tr key={slot.id}>
+                              <td className="num">
+                                {fmtDay(slot.date)}
+                                <div className="cell-sub">{slot.slotTime}</div>
+                              </td>
+                              <td>{slot.instructor}</td>
+                              <td>
+                                <div className="table-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary btn-sm"
+                                    disabled={bookingSlotId !== null}
+                                    onClick={() => handleStudentPickSingleSlot(slot.id)}
+                                  >
+                                    {bookingSlotId === slot.id ? "Booking..." : "Pick this slot"}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="card-foot">
+                      <span className="muted text-[12.5px]">You can pick one slot.</span>
+                    </div>
+                  </>
                 )}
-              </div>
+              </section>
             );
           })()}
 
@@ -2992,232 +2559,141 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 })()}
 
                 {/* Parallel IIC Activity Points Portal (1-Year Validity) */}
-                {studentTab === "POINTS" && (
-                <div className="bg-white border border-line rounded-2xl p-6 space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-bold text-ink">
-                        Activity points (valid for one year)
-                      </h3>
-                      <p className="text-xs text-muted mt-0.5">
-                        Table 1 (Common):{" "}
-                        <strong className="text-ink">
-                          {prog.table1Points}/15 pts
-                        </strong>{" "}
-                        (Min 10) • Table 2 (Internship{" "}
-                        {studentTargetDomain === "DATA_SCIENCE" ? "DS" : "Dev"}
-                        ):{" "}
-                        <strong className="text-ink">
-                          {prog.table2Points}/25 pts
-                        </strong>{" "}
-                        (Min 15)
-                        {studentApplyingTrack === "FULL_TIME" && (
-                          <>
-                            {" "}
-                            • Table 3 (Placement{" "}
-                            {studentTargetDomain === "DATA_SCIENCE"
-                              ? "DS"
-                              : "Dev"}
-                            ):{" "}
-                            <strong className="text-ink">
-                              {prog.table3Points}/40 pts
-                            </strong>{" "}
-                            (Min 25)
-                          </>
-                        )}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-maroon-50 border border-maroon-100 text-maroon-700">
-                        Total Earned: {prog.earnedPointsForTrack} /{" "}
-                        {prog.requiredTotalPoints} Required Pts
-                      </span>
-                    </div>
-                  </div>
+                {studentTab === "POINTS" && (() => {
+                  const dev = studentTargetDomain === "DATA_SCIENCE" ? "Data science" : "Development";
+                  const tables: Array<[string, string, number, number, number]> = [
+                    ["TABLE_1", "Common", prog.table1Points, 15, 10],
+                    ["TABLE_2", `${dev} internship`, prog.table2Points, 25, 15],
+                    ...(studentApplyingTrack === "FULL_TIME"
+                      ? ([["TABLE_3", `${dev} placement`, prog.table3Points, 40, 25]] as Array<[string, string, number, number, number]>)
+                      : []),
+                  ];
+                  const activeStudentRoll = resolveActiveStudentRoll();
+                  const subFor = (id: string) =>
+                    activitySubmissions.find(
+                      (s: any) =>
+                        s.activityId === id &&
+                        String(s.studentEmail || "").split("@")[0].trim().toUpperCase() === activeStudentRoll,
+                    );
+                  return (
+                    <div className="stack">
+                      <div className="grid-4">
+                        <div className="card stat">
+                          <div className="stat-label">Points earned</div>
+                          <div className="stat-value">
+                            {prog.earnedPointsForTrack}
+                            <small> / {prog.requiredTotalPoints}</small>
+                          </div>
+                          <div className="stat-meta">Points stay valid for a year</div>
+                        </div>
+                        {tables.map(([k, label, got, max, min]) => (
+                          <div className="card stat" key={k}>
+                            <div className="stat-label">{label}</div>
+                            <div className="stat-value">
+                              {got}
+                              <small> / {max}</small>
+                            </div>
+                            <div className={`progress${got >= min ? "" : " gold"}`}>
+                              <span style={{ width: `${Math.min(100, (got / max) * 100)}%` }} />
+                            </div>
+                            <div className="stat-meta">At least {min} needed</div>
+                          </div>
+                        ))}
+                      </div>
 
-                  {activityAlert && (
-                    <div className="p-3 rounded-xl bg-warning-bg border border-[#f1d9a8] text-warning text-xs">
-                      {activityAlert}
-                    </div>
-                  )}
+                      {activityAlert && <div className="alert alert-warning" role="status">{activityAlert}</div>}
 
-                  {/* Submit Google Drive Evidence Link (PDF / JPG) for Training Coordinator Approval */}
-                  <form
-                    onSubmit={handleLogActivityPoint}
-                    className="space-y-3 bg-surface-2 border border-line p-4 rounded-xl text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-maroon-700 bg-maroon-50 border border-maroon-100 px-3 py-2 rounded-lg">
-                      <span>
-                        <strong>Google Drive submission rule:</strong> Upload
-                        your PDF certificate or JPG screenshot to your{" "}
-                        <code className="text-ink">@ds.study.iitm.ac.in</code>{" "}
-                        Google Drive, set sharing to{" "}
-                        <strong>
-                          &ldquo;Anyone with the link can view&rdquo;
-                        </strong>
-                        , and paste the Drive link below.
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                      <div className="md:col-span-4">
-                        <label className="block text-muted mb-1">
-                          Select IIC Activity (Table 1 / 2 / 3)
-                        </label>
-                        <select
-                          value={selectedActivityToLog}
-                          onChange={(e: any) =>
-                            setSelectedActivityToLog(e.target.value)
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                        >
-                          {relevantActivities.map((act) => (
-                            <option key={act.id} value={act.id}>
-                              [{act.table.replace("_", " ")} • +{act.points}{" "}
-                              pts] {plainTitle(act.title)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="md:col-span-4">
-                        <label className="block text-muted mb-1">
-                          Google Drive Share Link (PDF / JPG)
-                        </label>
-                        <input
-                          type="url"
-                          required
-                          value={activityProofUrl}
-                          onChange={(e: any) =>
-                            setActivityProofUrl(e.target.value)
-                          }
-                          placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
-                          className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                        />
-                      </div>
-                      <div className="md:col-span-2">
-                        <label className="block text-muted mb-1">
-                          Completion date
-                        </label>
-                        <input
-                          type="date"
-                          required
-                          value={activityCompletedDate}
-                          onChange={(e: any) =>
-                            setActivityCompletedDate(e.target.value)
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-white border border-line text-ink"
-                        />
-                      </div>
-                      <div className="md:col-span-2 flex items-end">
-                        <button
-                          type="submit"
-                          className="w-full py-2 px-3 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold"
-                        >
-                          Submit Drive link
-                        </button>
-                      </div>
-                    </div>
-                  </form>
+                      <form className="card" onSubmit={handleLogActivityPoint}>
+                        <div className="card-head">
+                          <div>
+                            <h2>Submit proof</h2>
+                            <p>Share the certificate or screenshot from your IITM Google Drive so anyone with the link can view it.</p>
+                          </div>
+                        </div>
+                        <div className="card-body">
+                          <div className="form-grid">
+                            <div className="field full">
+                              <label htmlFor="act-pick">Activity</label>
+                              <select id="act-pick" className="select" value={selectedActivityToLog} onChange={(e: any) => setSelectedActivityToLog(e.target.value)}>
+                                {relevantActivities.map((act) => (
+                                  <option key={act.id} value={act.id}>
+                                    {plainTitle(act.title)} (+{act.points})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="field">
+                              <label htmlFor="act-url">Drive link</label>
+                              <input id="act-url" className="input" type="url" required value={activityProofUrl} onChange={(e: any) => setActivityProofUrl(e.target.value)} placeholder="https://drive.google.com/..." />
+                            </div>
+                            <div className="field">
+                              <label htmlFor="act-date">Completed on</label>
+                              <input id="act-date" className="input" type="date" required value={activityCompletedDate} onChange={(e: any) => setActivityCompletedDate(e.target.value)} />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="card-foot justify-end">
+                          <button type="submit" className="btn btn-primary">
+                            Submit for review
+                          </button>
+                        </div>
+                      </form>
 
-                  {/* Activity Checklist & Coordinator Verification Status Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                          <th className="py-2 pr-3">Table</th>
-                          <th className="py-2 px-3">Topic & activity</th>
-                          <th className="py-2 px-3">Points</th>
-                          <th className="py-2 px-3">
-                            Submitted PDF / JPG evidence
-                          </th>
-                          <th className="py-2 pl-3">Coordinator status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {relevantActivities.map((act) => {
-                          const activeStudentRoll = resolveActiveStudentRoll();
-                          const sub = activitySubmissions.find(
-                            (s: any) =>
-                              s.activityId === act.id &&
-                              String(s.studentEmail || "")
-                                .split("@")[0]
-                                .trim()
-                                .toUpperCase() === activeStudentRoll,
-                          );
-                          return (
-                            <tr key={act.id}>
-                              <td className="py-2.5 pr-3 font-mono text-[11px] text-maroon-700">
-                                {act.table.replace("_", " ")}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <span className="font-semibold text-ink block">
-                                  {plainTitle(act.title)}
-                                </span>
-                                <span className="text-[11px] text-muted">
-                                  {act.description}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 font-bold text-success">
-                                +{act.points} pts
-                              </td>
-                              <td className="py-2.5 px-3 text-[11px]">
-                                {sub ? (
-                                  <div className="space-y-1">
-                                    <span className="text-maroon-700 font-medium block">
-                                      {sub.evidenceFileName}
-                                    </span>
-                                    <div className="flex items-center gap-2">
-                                      {sub.proofUrl && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setPreviewSubmission(sub)
-                                          }
-                                          className="text-maroon-700 hover:underline font-semibold"
-                                        >
-                                          Preview Drive file
-                                        </button>
-                                      )}
-                                      <span className="text-faint">
-                                        • {sub.completedDate}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <span className="text-faint">
-                                    {act.platformHint}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 pl-3">
-                                {sub ? (
-                                  sub.reviewStatus === "APPROVED" ? (
-                                    <span className="px-2 py-0.5 rounded-full bg-success-bg text-success font-semibold">
-                                      Approved (+{act.points} pts)
-                                    </span>
-                                  ) : sub.reviewStatus ===
-                                    "PENDING_COORDINATOR" ? (
-                                    <span className="px-2 py-0.5 rounded-full bg-warning-bg text-warning font-semibold">
-                                      Awaiting coordinator
-                                    </span>
-                                  ) : (
-                                    <span className="px-2 py-0.5 rounded-full bg-danger-bg text-danger font-semibold">
-                                      Rejected: Re-upload
-                                    </span>
-                                  )
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#efecea] text-muted">
-                                    Not submitted
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                )}
+                      {tables.map(([k, label]) => {
+                        const acts = relevantActivities.filter((a) => a.table === k);
+                        if (acts.length === 0) return null;
+                        return (
+                          <section className="card" key={k}>
+                            <div className="card-head">
+                              <h2>{label} activities</h2>
+                            </div>
+                            <div className="table-wrap">
+                              <table className="table">
+                                <thead>
+                                  <tr>
+                                    <th>Activity</th>
+                                    <th className="right">Points</th>
+                                    <th>Status</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {acts.map((act) => {
+                                    const sub = subFor(act.id);
+                                    return (
+                                      <tr key={act.id}>
+                                        <td>
+                                          <div className="cell-main">{plainTitle(act.title)}</div>
+                                          <div className="cell-sub">{act.description}</div>
+                                        </td>
+                                        <td className="right num">+{act.points}</td>
+                                        <td className="nowrap">
+                                          {!sub ? (
+                                            <span className="muted text-[13px]">Not submitted</span>
+                                          ) : sub.reviewStatus === "APPROVED" ? (
+                                            <span className="badge badge-success">Approved</span>
+                                          ) : sub.reviewStatus === "PENDING_COORDINATOR" ? (
+                                            <span className="badge badge-warning">In review</span>
+                                          ) : (
+                                            <span className="badge badge-danger">Rejected, submit again</span>
+                                          )}
+                                          {sub?.proofUrl && (
+                                            <button type="button" className="link-btn block mt-1 text-[12.5px]" onClick={() => setPreviewSubmission(sub)}>
+                                              View proof
+                                            </button>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </section>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })()}
@@ -3733,555 +3209,74 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
         )}
 
         {/* Final Stage: Examiner Interview Evaluation */}
-        <div className={user.role === "EXAMINER" || (user.role === "STUDENT" && (studentTab !== "VIVA" || isQuizActive)) ? "hidden" : "bg-white border border-line rounded-2xl p-6"}>
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5">
-              <ClipboardCheck className="w-5 h-5 text-maroon-700" />
-              <div>
-                <h2 className="font-semibold text-ink">
-                  {user.role === "EXAMINER"
-                    ? "Viva evaluation"
-                    : "Viva evaluation"}
-                </h2>
-                <p className="text-xs text-muted">
-                  Examiners rate each skill from 1 to 5, record a readiness verdict and set follow-up tasks.
-                </p>
+        {user.role === "STUDENT" && studentTab === "VIVA" && !isQuizActive && (() => {
+          const activeRoll = String(resolveActiveStudentRoll() || user.email.split("@")[0]).trim().toUpperCase();
+          const myEmailLower = user.email.trim().toLowerCase();
+          const mine = evaluations.filter(
+            (ev: any) =>
+              String(ev.studentRoll || "").trim().toUpperCase() === activeRoll ||
+              String(ev.studentEmail || "").trim().toLowerCase() === myEmailLower,
+          );
+          return (
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Viva results</h2>
+                  <p>Your examiner rates each skill out of 5 and decides if you are placement ready.</p>
+                </div>
               </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-6">
-              {user.role !== "EXAMINER" ? (
-                <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-ink-2 space-y-2">
-                  <p className="font-semibold text-maroon-700">
-                    {user.role === "STUDENT"
-                      ? "Only your examiner can fill in this form"
-                      : "Only approved examiners can submit viva scores"}
-                  </p>
-                  <p className="text-muted">
-                    {user.role === "STUDENT"
-                      ? "This evaluation rubric is restricted to the IITM Examiner panel. Once your 1-on-1 readiness interview is completed and marked 'Placement Ready', your scorecard and job applications will unlock automatically."
-                      : "Live 1-on-1 competency scoring and Placement Ready sign-offs can only be submitted by an approved IITM Examiner. Completed verdicts sync automatically to the ledger on the right."}
-                  </p>
+              {mine.length === 0 ? (
+                <div className="empty">
+                  <p className="text-[12.5px]">No results yet. They show up here after your viva.</p>
                 </div>
               ) : (
-                <>
-                  <div className="mb-4 p-4 rounded-xl bg-surface-2 border border-maroon-100 space-y-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-semibold text-maroon-700 block">
-                          Scheduled one-on-one viva slots (synced from training
-                          Coordinator)
-                        </span>
-                        <span className="text-[11px] text-muted">
-                          Select a scheduled student slot below to conduct &amp;
-                          publish feedback directly to their dashboard
-                        </span>
+                <div className="card-body stack">
+                  {mine.map((ev: any) => (
+                    <div key={ev.id} className="stack-sm">
+                      <div className="row-between">
+                        <div className="row gap-sm">
+                          <span className={ev.isPlacementReady ? "badge badge-success" : "badge badge-warning"}>
+                            {ev.isPlacementReady ? "Placement ready" : "Needs another viva"}
+                          </span>
+                          {ev.performingExceptionallyGood && <span className="badge badge-gold">Exceptional</span>}
+                        </div>
+                        <span className="muted text-[12.5px]">{ev.evaluatedAt}</span>
                       </div>
-                      {user.role !== "EXAMINER" && (
-                        <div className="flex gap-1 text-[11px]">
-                          <button
-                            type="button"
-                            onClick={() => setExaminerSlotScope("MINE")}
-                            className={`px-2.5 py-1 rounded-lg font-semibold ${
-                              examinerSlotScope === "MINE"
-                                ? "bg-maroon-700 text-white"
-                                : "bg-white text-muted"
-                            }`}
-                          >
-                            My slots
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setExaminerSlotScope("ALL")}
-                            className={`px-2.5 py-1 rounded-lg font-semibold ${
-                              examinerSlotScope === "ALL"
-                                ? "bg-maroon-700 text-white"
-                                : "bg-white text-muted"
-                            }`}
-                          >
-                            All Slots ({effectiveOneOnOneSlots.length})
-                          </button>
+                      <div className="kv">
+                        <span>Programming</span>
+                        <strong>{ev.programmingRating} / 5</strong>
+                        <span>Data science</span>
+                        <strong>{ev.dataScienceRating} / 5</strong>
+                        <span>Communication</span>
+                        <strong>{ev.communicationRating} / 5</strong>
+                        {ev.skillsets?.length > 0 && (
+                          <>
+                            <span>Skills seen</span>
+                            <strong>{ev.skillsets.join(", ")}</strong>
+                          </>
+                        )}
+                      </div>
+                      {ev.notes && <p className="text-[13.5px]">{ev.notes}</p>}
+                      {!ev.isPlacementReady && ev.remedialTasks?.length > 0 && (
+                        <div className="alert alert-warning">
+                          <div>
+                            <strong>Before your next viva</strong>
+                            <ul className="list-disc list-inside mt-1">
+                              {ev.remedialTasks.map((t: any, k: number) => (
+                                <li key={k}>{t}</li>
+                              ))}
+                            </ul>
+                          </div>
                         </div>
                       )}
                     </div>
-
-                    {(() => {
-                      const visibleSlots = effectiveOneOnOneSlots.filter(
-                        (s: any) => {
-                          if (
-                            user.role !== "EXAMINER" &&
-                            examinerSlotScope === "ALL"
-                          )
-                            return true;
-                          const inst = String(s.instructor || "").toLowerCase();
-                          const uName = String(user.name || "").toLowerCase();
-                          const uPrefix = String(user.email || "")
-                            .split("@")[0]
-                            .toLowerCase();
-                          return (
-                            (uName &&
-                              (inst.includes(uName) || uName.includes(inst))) ||
-                            (uPrefix && inst.includes(uPrefix))
-                          );
-                        },
-                      );
-                      const listToRender = visibleSlots;
-                      return listToRender.length === 0 ? (
-                        <p className="text-muted text-[11px]">
-                          No one-on-one slots scheduled yet.
-                        </p>
-                      ) : (
-                        <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-                          {listToRender.map((slot: any) => {
-                            const isSelected =
-                              selectedSlotIdForEval === slot.id;
-                            return (
-                              <div
-                                key={slot.id}
-                                className={`p-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 ${
-                                  isSelected
-                                    ? "bg-maroon-50 border-maroon-100"
-                                    : "bg-white border-line"
-                                }`}
-                              >
-                                <div>
-                                  <span className="font-semibold text-ink">
-                                    {slot.studentName}
-                                  </span>{" "}
-                                  <span className="text-[11px] font-mono text-muted">
-                                    ({slot.studentEmail})
-                                  </span>
-                                  <div className="text-[11px] text-ink-2 mt-0.5">
-                                    {slot.date} •{" "}
-                                    <span className="text-info">
-                                      {slot.slotTime}
-                                    </span>{" "}
-                                    • Instructor:{" "}
-                                    <span className="text-maroon-700">
-                                      {slot.instructor}
-                                    </span>
-                                  </div>
-                                  {(() => {
-                                    const candReg = (registrations || []).find(
-                                      (r: any) =>
-                                        r.role === "STUDENT" &&
-                                        String(r.email || "").toLowerCase() ===
-                                          String(
-                                            slot.studentEmail || "",
-                                          ).toLowerCase(),
-                                    );
-                                    if (!candReg) return null;
-                                    const det = candReg.studentProfileDetails;
-                                    return (
-                                      <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
-                                        <span className="px-1.5 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-100">
-                                          {det
-                                            ? `${det.programLevel} • Track: ${det.applyingTrack} • ${det.targetDomain} • CGPA ${det.cgpa || "N/A"}`
-                                            : candReg.orgOrDept}
-                                        </span>
-                                      </div>
-                                    );
-                                  })()}
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                      slot.status === "COMPLETED"
-                                        ? "bg-success-bg text-success"
-                                        : "bg-warning-bg text-warning"
-                                    }`}
-                                  >
-                                    {slot.status}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedSlotIdForEval(slot.id);
-                                      if (slot.studentEmail) {
-                                        setCoordTargetRoll(
-                                          slot.studentEmail
-                                            .split("@")[0]
-                                            .trim()
-                                            .toUpperCase(),
-                                        );
-                                      }
-                                      setExaminerNotes("");
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white text-[11px] font-semibold"
-                                  >
-                                    {isSelected
-                                      ? "Evaluating ✓"
-                                      : slot.status === "COMPLETED"
-                                        ? "Re-Evaluate"
-                                        : "Conduct 1-on-1"}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <form
-                    onSubmit={handleSaveExaminerEvaluation}
-                    className="space-y-3.5 text-xs"
-                  >
-                    {evalBanner && (
-                      <div
-                        className={`p-3 rounded-lg border flex items-start gap-2 ${
-                          evalBanner.type === "OK"
-                            ? "bg-success-bg border-[#bfe0cd] text-success"
-                            : "bg-danger-bg border-[#f2c4bf] text-danger"
-                        }`}
-                      >
-                        {evalBanner.type === "OK" ? (
-                          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                        )}
-                        <span>{evalBanner.text}</span>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-muted mb-1">
-                        Skillsets of Student (comma-separated)
-                      </label>
-                      <input
-                        type="text"
-                        value={evalSkillsets}
-                        onChange={(e: any) => setEvalSkillsets(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-muted mb-1">
-                          Technical Skills in Programming (1–5)
-                        </label>
-                        <select
-                          value={progRating}
-                          onChange={(e: any) =>
-                            setProgRating(Number(e.target.value))
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                        >
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n} value={n}>
-                              {n} / 5
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-muted mb-1">
-                          Technical Skills in Data Science (1–5)
-                        </label>
-                        <select
-                          value={dsRating}
-                          onChange={(e: any) =>
-                            setDsRating(Number(e.target.value))
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                        >
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n} value={n}>
-                              {n} / 5
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-muted mb-1">
-                          Communication Skills (1–5)
-                        </label>
-                        <select
-                          value={commRating}
-                          onChange={(e: any) =>
-                            setCommRating(Number(e.target.value))
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                        >
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n} value={n}>
-                              {n} / 5
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line flex items-center justify-between">
-                        <span className="text-ink-2 font-medium">
-                          Readiness for placement
-                        </span>
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setIsPlacementReady(true)}
-                            className={`px-2.5 py-1 rounded font-semibold ${
-                              isPlacementReady
-                                ? "bg-success text-white"
-                                : "bg-white text-muted"
-                            }`}
-                          >
-                            Ready
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsPlacementReady(false)}
-                            className={`px-2.5 py-1 rounded font-semibold ${
-                              !isPlacementReady
-                                ? "bg-gold-400 text-white"
-                                : "bg-white text-muted"
-                            }`}
-                          >
-                            Not ready
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-surface-2 border border-line flex items-center justify-between">
-                        <span className="text-ink-2 font-medium flex items-center gap-1">
-                          <Star className="w-3.5 h-3.5 text-warning" />
-                          Performing exceptionally good
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={performingExceptionallyGood}
-                          onChange={(e: any) =>
-                            setPerformingExceptionallyGood(e.target.checked)
-                          }
-                          className="accent-maroon-700 w-4 h-4"
-                        />
-                      </div>
-                    </div>
-
-                    {!isPlacementReady && (
-                      <div>
-                        <label className="block text-warning font-semibold mb-1">
-                          Mandatory remedial tasks for student (one task per
-                          line)
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={remedialTasksText}
-                          onChange={(e: any) =>
-                            setRemedialTasksText(e.target.value)
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-[#f1d9a8] text-ink"
-                        />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-muted mb-1">
-                        Examiner remarks
-                      </label>
-                      <input
-                        type="text"
-                        value={examinerNotes}
-                        onChange={(e: any) => setExaminerNotes(e.target.value)}
-                        placeholder="Optional interview summary..."
-                        className="w-full px-3 py-2 rounded-lg bg-surface-2 border border-line text-ink"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-2.5 px-4 rounded-lg bg-maroon-700 hover:bg-maroon-800 text-white font-semibold transition"
-                    >
-                      Record final examiner interview evaluation
-                    </button>
-                  </form>
-                </>
+                  ))}
+                </div>
               )}
-            </div>
-
-            <div className="lg:col-span-6 space-y-3">
-              {(() => {
-                const activeRoll = String(
-                  resolveActiveStudentRoll() || user.email.split("@")[0],
-                )
-                  .trim()
-                  .toUpperCase();
-                const myEmailLower = user.email.trim().toLowerCase();
-                const seenRolls = new Set<string>();
-                const uniqueEvaluations = evaluations.filter((ev: any) => {
-                  const r = String(ev.studentRoll || "")
-                    .trim()
-                    .toUpperCase();
-                  if (!r) return true;
-                  if (seenRolls.has(r)) return false;
-                  seenRolls.add(r);
-                  return true;
-                });
-                const visibleEvaluations =
-                  user.role === "STUDENT"
-                    ? uniqueEvaluations.filter(
-                        (ev: any) =>
-                          String(ev.studentRoll || "")
-                            .trim()
-                            .toUpperCase() === activeRoll ||
-                          String(ev.studentEmail || "")
-                            .trim()
-                            .toLowerCase() === myEmailLower,
-                      )
-                    : user.role === "EXAMINER"
-                      ? uniqueEvaluations.filter(
-                          (ev: any) =>
-                            String(ev.examinerEmail || "")
-                              .trim()
-                              .toLowerCase() === myEmailLower,
-                        )
-                      : uniqueEvaluations;
-
-                return (
-                  <>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
-                      {user.role === "STUDENT"
-                        ? `Your viva evaluations (${visibleEvaluations.length})`
-                        : user.role === "EXAMINER"
-                          ? `Your viva evaluations (${visibleEvaluations.length})`
-                          : `Viva evaluations (${visibleEvaluations.length})`}
-                    </h3>
-
-                    {visibleEvaluations.length === 0 ? (
-                      <div className="p-4 rounded-xl bg-surface-2 border border-line text-xs text-muted">
-                        {user.role === "STUDENT"
-                          ? "No 1-on-1 Viva evaluations recorded for your account yet."
-                          : "No final-stage examiner interview evaluations recorded yet."}
-                      </div>
-                    ) : (
-                      visibleEvaluations.map((ev: any) => (
-                        <div
-                          key={ev.id}
-                          className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-line">
-                            <div>
-                              <div className="font-bold text-ink text-xs">
-                                {(() => {
-                                  const cleanRoll = String(ev.studentRoll || "")
-                                    .trim()
-                                    .toUpperCase();
-                                  const matchedSlot = oneOnOneSlots.find(
-                                    (s: any) =>
-                                      String(s.studentEmail || "")
-                                        .split("@")[0]
-                                        .trim()
-                                        .toUpperCase() === cleanRoll,
-                                  );
-                                  return matchedSlot
-                                    ? `${matchedSlot.studentName} • ${cleanRoll} (${matchedSlot.studentEmail})`
-                                    : cleanRoll || "Candidate";
-                                })()}
-                              </div>
-                              {ev.examinerEmail && (
-                                <div className="text-[11px] text-muted">
-                                  Evaluated by:{" "}
-                                  <span className="text-maroon-700 font-mono">
-                                    {ev.examinerEmail}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-[11px] text-faint">
-                              {ev.evaluatedAt}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`px-2 py-0.5 rounded-full font-semibold ${
-                                  ev.isPlacementReady
-                                    ? "bg-success-bg text-success"
-                                    : "bg-warning-bg text-warning"
-                                }`}
-                              >
-                                {ev.isPlacementReady
-                                  ? "PLACEMENT READY"
-                                  : "NOT READY"}
-                              </span>
-                              {ev.performingExceptionallyGood && (
-                                <span className="px-2 py-0.5 rounded-full bg-maroon-50 text-maroon-700 font-semibold flex items-center gap-1">
-                                  <Star className="w-3 h-3" />
-                                  EXCEPTIONALLY GOOD
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-3 gap-2 pt-1">
-                            <div className="p-2 rounded-lg bg-white border border-line">
-                              <span className="text-faint block text-[11px]">
-                                Programming
-                              </span>
-                              <span className="font-bold text-ink">
-                                {ev.programmingRating} / 5
-                              </span>
-                            </div>
-                            <div className="p-2 rounded-lg bg-white border border-line">
-                              <span className="text-faint block text-[11px]">
-                                Data Science
-                              </span>
-                              <span className="font-bold text-ink">
-                                {ev.dataScienceRating} / 5
-                              </span>
-                            </div>
-                            <div className="p-2 rounded-lg bg-white border border-line">
-                              <span className="text-faint block text-[11px]">
-                                Communication
-                              </span>
-                              <span className="font-bold text-ink">
-                                {ev.communicationRating} / 5
-                              </span>
-                            </div>
-                          </div>
-
-                          <div>
-                            <span className="text-faint">
-                              Observed Skillsets:{" "}
-                            </span>
-                            <span className="text-ink">
-                              {ev.skillsets.join(", ")}
-                            </span>
-                          </div>
-                          {ev.notes && (
-                            <div className="text-ink-2 bg-white px-2.5 py-1.5 rounded-lg border border-line">
-                              <span className="text-muted font-semibold">
-                                Examiner Remarks:{" "}
-                              </span>
-                              {ev.notes}
-                            </div>
-                          )}
-
-                          {!ev.isPlacementReady &&
-                            ev.remedialTasks.length > 0 && (
-                              <div className="p-3 rounded-lg bg-warning-bg border border-[#f1d9a8]">
-                                <p className="font-semibold text-warning mb-1">
-                                  Assigned tasks before placement readiness:
-                                </p>
-                                <ul className="list-disc list-inside text-warning space-y-0.5">
-                                  {ev.remedialTasks.map((t: any, i: any) => (
-                                    <li key={i}>{t}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                        </div>
-                      ))
-                    )}
-                    {coordinatorDossier && (
+            </section>
+          );
+        })()}
+        {coordinatorDossier && (
                       <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-3 sm:p-6">
                         <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-surface-2 border border-line-strong rounded-2xl shadow-lg">
                           <div className="sticky top-0 z-10 bg-white border-b border-line p-4 flex items-center justify-between gap-3">
@@ -4299,15 +3294,14 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                       : "bg-warning-bg text-warning"
                                   }`}
                                 >
-                                  {coordinatorDossier.data?.approval_status ||
-                                    coordinatorDossier.reg.status ||
-                                    "UNKNOWN"}
+                                  {(coordinatorDossier.data?.approval_status ||
+                                    coordinatorDossier.reg.status) === "APPROVED"
+                                    ? "Active"
+                                    : "Not active"}
                                 </span>
                               </div>
                               <p className="text-xs text-muted mt-1">
-                                {coordinatorDossier.reg.email} • ID:{" "}
-                                {coordinatorDossier.data?.user_id ||
-                                  coordinatorDossier.reg.id}
+                                {coordinatorDossier.reg.email}
                               </p>
                             </div>
                             <button
@@ -4389,7 +3383,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                                 const sections = [
                                   {
-                                    title: "1. Academic Scorecard & Standing",
+                                    title: "Academics",
                                     content: (
                                       <div className="space-y-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4481,18 +3475,17 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               Program and level
                                             </div>
                                             <div className="text-xs font-semibold text-maroon-700 mt-0.5">
-                                              {d.program || "—"} •{" "}
-                                              {d.current_level || "—"}
+                                              {humanize(d.program)} ·{" "}
+                                              {humanize(d.current_level)}
                                             </div>
                                           </div>
                                           <div className="p-2.5 rounded-lg bg-surface-2 border border-line">
                                             <div className="text-[10px] text-muted">
-                                              Standing / backlogs
+                                              Standing
                                             </div>
                                             <div className="text-xs font-semibold text-ink mt-0.5">
-                                              {d.academic_standing || "—"} (
-                                              {d.active_backlogs ?? "—"}{" "}
-                                              backlogs)
+                                              {humanize(d.academic_standing)}
+                                              {d.active_backlogs ? `, ${d.active_backlogs} backlogs` : ""}
                                             </div>
                                           </div>
                                         </div>
@@ -4500,8 +3493,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         {studentEvals.length > 0 && (
                                           <div className="pt-2 border-t border-line">
                                             <div className="text-[11px] font-semibold text-maroon-700 mb-1.5">
-                                              Examiner assessment and viva
-                                              Scorecards ({studentEvals.length})
+                                              Viva results ({studentEvals.length})
                                             </div>
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                               {studentEvals.map(
@@ -4537,7 +3529,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     ),
                                   },
                                   {
-                                    title: `2. Uploaded Resumes (${resumes.length} Active)`,
+                                    title: `Resumes (${resumes.length})`,
                                     content: (
                                       <div className="space-y-2.5">
                                         {resumes.length === 0 ? (
@@ -4634,8 +3626,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     ),
                                   },
                                   {
-                                    title:
-                                      "3. Personal Details, Skills & Portfolio Links",
+                                    title: "Personal details",
                                     content: (
                                       <div className="space-y-3">
                                         {p.headline && (
@@ -4651,7 +3642,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                                           <div>
                                             <span className="text-muted">
-                                              Personal Email:{" "}
+                                              Personal email:{" "}
                                             </span>
                                             <span className="text-ink">
                                               {p.personal_email || "—"}
@@ -4680,20 +3671,20 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                               Category:{" "}
                                             </span>
                                             <span className="text-ink">
-                                              {p.category || "GENERAL"}
+                                              {humanize(p.category || "GENERAL")}
                                             </span>
                                           </div>
                                           <div>
                                             <span className="text-muted">
-                                              Degree Type:{" "}
+                                              Degree:{" "}
                                             </span>
                                             <span className="text-ink">
-                                              {d.degree_type || "—"}
+                                              {humanize(d.degree_type)}
                                             </span>
                                           </div>
                                           <div>
                                             <span className="text-muted">
-                                              Preferred Roles:{" "}
+                                              Preferred roles:{" "}
                                             </span>
                                             <span className="text-ink">
                                               {p.preferred_roles || "—"}
@@ -4779,7 +3770,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     ),
                                   },
                                   {
-                                    title: `4. Projects (${projects.length})`,
+                                    title: `Projects (${projects.length})`,
                                     content: (
                                       <div className="space-y-2">
                                         {projects.length === 0 ? (
@@ -4846,7 +3837,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     ),
                                   },
                                   {
-                                    title: `5. Work Experience (${experiences.length})`,
+                                    title: `Work experience (${experiences.length})`,
                                     content: (
                                       <div className="space-y-2">
                                         {experiences.length === 0 ? (
@@ -4888,16 +3879,12 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                     ),
                                   },
                                   {
-                                    title: `6. 1-on-1 Viva & Examiner Evaluation Outcomes (${studentEvals.length})`,
+                                    title: `Viva results (${studentEvals.length})`,
                                     content: (
                                       <div className="space-y-2.5">
-                                        <div className="text-[11px] text-maroon-700">
-                                          Stage 3 vetting record
-                                        </div>
                                         {studentEvals.length === 0 ? (
                                           <p className="text-muted">
-                                            No one-on-one examiner viva evaluations
-                                            recorded for this candidate yet.
+                                            No viva yet.
                                           </p>
                                         ) : (
                                           studentEvals.map(
@@ -5025,7 +4012,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                                         key={section.title}
                                         className="bg-white border border-line rounded-xl p-4 space-y-3"
                                       >
-                                        <h3 className="font-bold text-ink uppercase tracking-wider text-[11px]">
+                                        <h3 className="font-semibold text-ink text-[14px]">
                                           {section.title}
                                         </h3>
                                         {section.content}
@@ -5076,12 +4063,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         </div>
                       </div>
                     )}
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
       </div>
     </>
   );

@@ -311,9 +311,8 @@ export default function NotificationManagementPortal() {
               </div>
             </div>
 
-            <p className="text-[11px] text-warning">
-              Email delivery is currently queued for future integration.
-              Selecting the email option does not send an email yet.
+            <p className="hint">
+              Email is not connected yet, so only the in-app notice is sent.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
