@@ -520,7 +520,6 @@ export function fromBackendRole(role: string): Role {
     TRAINING_COORDINATOR: "PLACEMENT_COORDINATOR",
 
     ADMIN: "ADMIN",
-    SUPER_ADMIN: "ADMIN",
   };
 
   return aliases[normalizedRole] ?? "STUDENT";

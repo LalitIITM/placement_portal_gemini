@@ -38,7 +38,7 @@ const DASHBOARD_ROLES: RoleTestCase[] = [
   },
   {
     roleCode: "ADMIN",
-    labelPatterns: [/^admin$/i, /super admin/i, /administrator/i],
+    labelPatterns: [/^admin$/i, /administrator/i],
     expectedNavKeywords: [
       /users|registrations|audit|roles|analytics|helpdesk|overview|dashboard/i,
     ],
