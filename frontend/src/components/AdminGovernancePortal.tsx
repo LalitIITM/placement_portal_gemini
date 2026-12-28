@@ -1,4 +1,5 @@
 import ProfileDialog from "./ProfileDialog";
+import VivaDetails from "./VivaDetails";
 import { useState } from "react";
 import {
   Lock,
@@ -39,7 +40,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     trainingStages,
     trainingStagesByRoll,
     activitySubmissions,
-    oneOnOneSlots,
+    dbSyncStatus,
     badges,
     auditLogs,
     jobs,
@@ -203,7 +204,6 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     const l3s2 = stages.find((s) => s.id === "L3-S2");
     const subs = (activitySubmissions || []).filter((sub: any) => rollOf(sub.studentEmail) === roll);
     const ev = (evaluations || []).find((e: any) => String(e.studentRoll || "").trim().toUpperCase() === roll);
-    const slot = (oneOnOneSlots || []).find((sl: any) => rollOf(sl.studentEmail) === roll);
     return {
       id: st.id,
       name: st.fullName,
@@ -223,9 +223,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       badgeCount: (badges || []).filter(
         (b: any) => !b.studentRoll || String(b.studentRoll).trim().toUpperCase() === roll,
       ).length,
-      verdict: ev ? (ev.isPlacementReady ? "READY" : "REMEDIAL") : null,
       vivaDone: Boolean(ev),
-      slotDate: slot?.date as string | undefined,
     };
   });
   /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -949,13 +947,15 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
         />
       )}
 
-      {/* Consolidated Student Training & Readiness Matrix (L1-L3 + IIC Points + Badges + Viva) */}
+      {show("DASHBOARD") && <VivaDetails syncStatus={dbSyncStatus} />}
+
+      {/* Consolidated Student Training & Readiness Matrix (L1-L3 + IIC Points + Badges) */}
       {show("DASHBOARD") && (
         <section className="card">
           <div className="card-head">
             <div>
               <h2>Training progress</h2>
-              <p>Level 1 needs 80%, Level 2 needs 60%. The viva decides placement readiness.</p>
+              <p>Level 1 needs 80%, Level 2 needs 60%.</p>
             </div>
           </div>
           {trainingRows.length === 0 ? (
@@ -973,7 +973,6 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                     <th>Level 3</th>
                     <th className="right">Activity points</th>
                     <th className="right">Badges</th>
-                    <th>Viva</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1000,17 +999,6 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         {r.pendingCnt > 0 && <div className="cell-sub">{r.pendingCnt} to review</div>}
                       </td>
                       <td className="num right">{r.badgeCount}</td>
-                      <td>
-                        {r.verdict === "READY" ? (
-                          <span className="badge badge-success">Placement ready</span>
-                        ) : r.verdict === "REMEDIAL" ? (
-                          <span className="badge badge-warning">Needs another viva</span>
-                        ) : r.slotDate ? (
-                          <span className="text-[13px]">Booked for {r.slotDate}</span>
-                        ) : (
-                          <span className="muted text-[13px]">Not booked</span>
-                        )}
-                      </td>
                     </tr>
                   ))}
                 </tbody>

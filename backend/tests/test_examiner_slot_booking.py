@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -7,16 +7,54 @@ from sqlalchemy import delete, select
 
 from app.main import app
 from app.modules.portal_state.models import (
+    ActivityPointSubmissionRecord,
     OneOnOneSlotRecordModel,
     PortalExaminerEvaluationRecord,
     PortalStateSnapshot,
+    StudentTrainingStageRecord,
 )
+from app.modules.portal_state.router import DEFAULT_STAGE_ROWS
 from app.shared.database import AsyncSessionLocal
 
 
 @pytest.fixture(autouse=True)
 async def setup_db(isolated_test_database):
     yield
+
+
+async def qualify_for_viva(email: str, roll: str, completed: str | None = None) -> None:
+    """Full marks in every stage, a cleared mock interview, and the internship activity points."""
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            delete(StudentTrainingStageRecord).where(StudentTrainingStageRecord.student_roll == roll)
+        )
+        for row in DEFAULT_STAGE_ROWS:
+            session.add(
+                StudentTrainingStageRecord(
+                    student_roll=roll,
+                    **{
+                        **row,
+                        "obtained_marks": row["max_marks"],
+                        "status_text": "Hire" if row["stage_id"] == "L3-S2" else row["status_text"],
+                    },
+                )
+            )
+        # 10 points from Table 1 and 15 from Table 2 (Data Science).
+        for activity_id in ("T1-PDSA-3", "T1-SYS-1", "T1-CLD-1", "T22-MLC-1"):
+            session.add(
+                ActivityPointSubmissionRecord(
+                    id=uuid4().hex,
+                    student_name="Test Student",
+                    student_email=email,
+                    activity_id=activity_id,
+                    evidence_file_name="evidence.pdf",
+                    evidence_file_type="GDRIVE",
+                    evidence_file_size="Google Drive",
+                    completed_date=completed or date.today().isoformat(),
+                    review_status="APPROVED",
+                )
+            )
+        await session.commit()
 
 
 async def register_approved_student(
@@ -196,6 +234,9 @@ async def test_single_student_slot_locking():
             full_name="Student B",
             roll_number=student_b_roll,
         )
+
+        await qualify_for_viva(student_a_email, student_a_roll)
+        await qualify_for_viva(student_b_email, student_b_roll)
 
         # ADMIN cannot book a student slot
         admin_book = await client.post(
@@ -686,6 +727,8 @@ async def test_bulk_direct_examiner_allotment_creates_sessions():
                 full_name="Bulk Student B",
                 roll_number=student_b_roll,
             )
+            await qualify_for_viva(student_a_email, student_a_roll)
+            await qualify_for_viva(student_b_email, student_b_roll)
 
             # Submit both direct allotments in one batch
             allotment = await client.post(
@@ -834,6 +877,8 @@ async def test_bulk_direct_examiner_allotment_rejects_invalid_batches_atomically
                 full_name="Bulk Security Student B",
                 roll_number=student_b_roll,
             )
+            await qualify_for_viva(student_a_email, student_a_roll)
+            await qualify_for_viva(student_b_email, student_b_roll)
 
             base_slot = {
                 "student_email": student_a_email,
@@ -1295,6 +1340,7 @@ async def test_bulk_direct_allotment_reuses_matching_open_availability():
             full_name="Availability Reuse Student",
             roll_number=student_roll,
         )
+        await qualify_for_viva(student_email, student_roll)
 
         availability = await client.post(
             "/api/v1/portal-state/examiner-slots/availability/bulk",

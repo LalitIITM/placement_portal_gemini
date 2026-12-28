@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateDriveEligibility,
+  isActivityPointValid,
   type EligibilityContext,
 } from "../utils/eligibilityEngine.js";
 import { INITIAL_JOBS, INITIAL_TRACKS } from "../data/seedCatalog.js";
@@ -148,4 +149,10 @@ test("BRULE-25 requires >=75% track quiz badge, examiner readiness, and required
   assert.equal(res.eligible, false);
   const brule25Reasons = res.reasons.filter((r) => r.startsWith("BRULE-25:"));
   assert.equal(brule25Reasons.length, 2);
+});
+
+test("BRULE-16: activity points count for 180 days", () => {
+  const today = new Date(2026, 11, 28);
+  assert.equal(isActivityPointValid("2026-07-01", today), true); // 180 days
+  assert.equal(isActivityPointValid("2026-06-30", today), false); // 181 days
 });

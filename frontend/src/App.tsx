@@ -4,7 +4,7 @@ import {
   normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
-import { evaluateDriveEligibility, type EligibilityResult } from "./utils/eligibilityEngine";
+import { evaluateDriveEligibility, isActivityPointValid, type EligibilityResult } from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
 import React, {
   lazy,
@@ -5735,6 +5735,7 @@ export default function App() {
   };
 
   // Increment 3: Live Eligibility Engine Evaluation (BRULE-21 to BRULE-25)
+  // The server repeats the viva conditions in portal_state/viva_rules.py. Change both together.
   const computeTrainingAndActivityProgress = () => {
     const l1Stages = trainingStages.filter((s) => s.level === 1);
     const l1Max = l1Stages.reduce((acc, s) => acc + s.maxMarks, 0);
@@ -5761,10 +5762,6 @@ export default function App() {
       l3TechTest.obtainedMarks >= l3TechTest.minRequired &&
       l3AiMock.statusText === "Hire";
 
-    // Filter valid activity submissions (within 1-year validity)
-    const oneYearAgo = new Date();
-    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-
     const activeRollForPoints = resolveActiveStudentRoll();
     const validSubmittedIds = new Set(
       activitySubmissions
@@ -5776,7 +5773,7 @@ export default function App() {
           return (
             subRoll === activeRollForPoints &&
             sub.reviewStatus === "APPROVED" &&
-            new Date(sub.completedDate) >= oneYearAgo
+            isActivityPointValid(sub.completedDate)
           );
         })
         .map((sub) => sub.activityId),
@@ -7423,6 +7420,7 @@ export default function App() {
                 manualSlotTime,
                 marksheet,
                 oneOnOneSlots,
+                dbSyncStatus,
                 setOneOnOneSlots,
                 performingExceptionallyGood,
                 progRating,

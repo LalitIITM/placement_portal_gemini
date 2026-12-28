@@ -33,6 +33,15 @@ export interface EligibilityResult {
   checks: EligibilityCheck[];
 }
 
+/** BRULE-16: activity points count for 180 days from the day the activity was completed. */
+export const ACTIVITY_POINT_VALID_DAYS = 180;
+
+export function isActivityPointValid(completedDate: string, today = new Date()): boolean {
+  const done = new Date(`${completedDate.slice(0, 10)}T00:00:00`);
+  const oldest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ACTIVITY_POINT_VALID_DAYS);
+  return done >= oldest;
+}
+
 const LEVEL_LABELS: Record<ProgramLevelOption, string> = {
   FOUNDATION: "Foundation",
   DIPLOMA: "Diploma",

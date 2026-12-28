@@ -31,6 +31,7 @@ from app.modules.recruitment.models import (
 )
 from app.modules.student.models import ProgramType, Student, StudentProfile
 from app.shared.database import AsyncSessionLocal
+from tests.test_examiner_slot_booking import qualify_for_viva
 
 TestSessionLocal = AsyncSessionLocal
 
@@ -758,6 +759,8 @@ async def test_brule_21_prevent_evaluator_slot_double_booking(register_approved_
             full_name="Student Two",
             roll_number="23F1000002",
         )
+        await qualify_for_viva("23f1000001@ds.study.iitm.ac.in", "23F1000001")
+        await qualify_for_viva("23f1000002@ds.study.iitm.ac.in", "23F1000002")
 
         # Register and approve an examiner.
         examiner_email = "brule21.examiner@test.iitm.ac.in"
@@ -2177,6 +2180,8 @@ async def test_examiner_evaluation_sync_enforces_role_and_identity(register_appr
                 )
             )
             assert result.scalar_one_or_none() is None
+
+        await qualify_for_viva("21f3001013@ds.study.iitm.ac.in", "21F3001013")
 
         # Admin assigns a session to the authenticated examiner.
         slot_response = await client.post(
