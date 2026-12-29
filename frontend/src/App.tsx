@@ -4,7 +4,12 @@ import {
   normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
-import { evaluateDriveEligibility, isActivityPointValid, type EligibilityResult } from "./utils/eligibilityEngine";
+import {
+  evaluateDriveEligibility,
+  isLevelPassed,
+  isActivityPointValid,
+  type EligibilityResult,
+} from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
 import React, {
   lazy,
@@ -33,8 +38,12 @@ import {
   ScrollText,
   UserRound,
   Users,
+  FileSpreadsheet,
 } from "lucide-react";
-import AppShell, { type NavEntry, type SearchItem } from "./components/layout/AppShell";
+import AppShell, {
+  type NavEntry,
+  type SearchItem,
+} from "./components/layout/AppShell";
 import StudentOverview from "./components/StudentOverview";
 import StudentJobs from "./components/StudentJobs";
 import StudentApplications from "./components/StudentApplications";
@@ -44,6 +53,7 @@ import {
   fromBackendRole,
   toBackendRole,
   type ActiveTab,
+  type ActivityCatalogItem,
   type ActivitySubmission,
   type AppStatusOption,
   type AuditEntry,
@@ -87,16 +97,15 @@ import {
   INITIAL_OFFERS,
   INITIAL_TRACKS,
   INITIAL_TRAINING_STAGES,
-  QUESTIONS_PER_QUIZ,
   QUIZ_DURATION_SECONDS,
   buildInitialQuestionBank,
   dedupeEvaluationsByRoll,
-  drawRandomQuestions,
   mergeSeededQuestionBank,
 } from "./data/seedCatalog";
 import {
   API_BASE_URL,
   JWT_STORAGE_KEY,
+  apiErrorText,
   apiFetch,
   clearAccessToken,
   getAccessToken,
@@ -107,6 +116,9 @@ export { ACTIVITY_CATALOG };
 
 const AdminGovernancePortal = lazy(
   () => import("./components/AdminGovernancePortal"),
+);
+const ActivityCatalogueManagement = lazy(
+  () => import("./components/ActivityCatalogueManagement"),
 );
 const TrainingAndVettingPortal = lazy(
   () => import("./components/TrainingAndVettingPortal"),
@@ -474,14 +486,27 @@ export default function App() {
             .trim()
             .toUpperCase() === st.roll,
       );
-      const approvedSubs = subs.filter((s) => s.reviewStatus === "APPROVED");
       const pendingSubs = subs.filter(
         (s) => s.reviewStatus === "PENDING_COORDINATOR",
       );
-      const approvedPts = approvedSubs.reduce((acc, s) => {
-        const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
-        return acc + (cat?.points || 0);
-      }, 0);
+      const approvedPts = Array.from(
+        new Map(
+          subs
+            .filter(
+              (s) =>
+                s.reviewStatus === "APPROVED" &&
+                isActivityPointValid(s.completedDate),
+            )
+            .map((s) => [s.activityId, s]),
+        ).values(),
+      ).reduce(
+        (total, s) =>
+          total +
+          (s.activityPointsSnapshot ??
+            activityCatalogue.find((c) => c.id === s.activityId)?.points ??
+            0),
+        0,
+      );
 
       const studentBadges = badges.filter((b) => {
         const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
@@ -509,11 +534,11 @@ export default function App() {
         st.status,
         l1Obt,
         l1Max,
-        l1Obt >= Math.round(l1Max * 0.8) ? "PASSED" : "IN_PROGRESS",
+        isLevelPassed(l1, 80) ? "PASSED" : "IN_PROGRESS",
         l1.map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`).join(" | "),
         l2Obt,
         l2Max,
-        l2Obt >= Math.round(l2Max * 0.6) ? "PASSED" : "IN_PROGRESS",
+        isLevelPassed(l2, 60) ? "PASSED" : "IN_PROGRESS",
         l2.map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`).join(" | "),
         l3s1
           ? `${l3s1.obtainedMarks}/${l3s1.maxMarks} (${l3s1.statusText})`
@@ -524,7 +549,7 @@ export default function App() {
         pendingSubs.length,
         subs
           .map((s) => {
-            const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
+            const cat = activityCatalogue.find((c) => c.id === s.activityId);
             return `${cat?.title || s.activityId} [${s.reviewStatus}]`;
           })
           .join(" | "),
@@ -971,21 +996,32 @@ export default function App() {
               .trim()
               .toUpperCase() === roll,
         );
-        const approvedPts = activitySubmissions
-          .filter(
-            (sub) =>
-              String(sub.studentEmail || "")
-                .split("@")[0]
-                .trim()
-                .toUpperCase() === roll && sub.reviewStatus === "APPROVED",
-          )
-          .reduce(
-            (acc, sub) =>
-              acc +
-              (ACTIVITY_CATALOG.find((c) => c.id === sub.activityId)?.points ||
-                0),
-            0,
-          );
+        const studentSubs = activitySubmissions.filter(
+          (sub) =>
+            String(sub.studentEmail || "")
+              .split("@")[0]
+              .trim()
+              .toUpperCase() === roll,
+        );
+
+        const approvedPts = Array.from(
+          new Map(
+            studentSubs
+              .filter(
+                (s) =>
+                  s.reviewStatus === "APPROVED" &&
+                  isActivityPointValid(s.completedDate),
+              )
+              .map((s) => [s.activityId, s]),
+          ).values(),
+        ).reduce(
+          (total, s) =>
+            total +
+            (s.activityPointsSnapshot ??
+              activityCatalogue.find((c) => c.id === s.activityId)?.points ??
+              0),
+          0,
+        );
         lines.push(
           [
             roll,
@@ -1137,7 +1173,9 @@ export default function App() {
   const isPersistedUuid = (val: string) =>
     val.includes("-") && val.length >= 32;
 
-  const handleAdminCreateUser = async (e: React.FormEvent): Promise<boolean> => {
+  const handleAdminCreateUser = async (
+    e: React.FormEvent,
+  ): Promise<boolean> => {
     e.preventDefault();
     if (
       !adminNewFullName.trim() ||
@@ -1548,6 +1586,12 @@ export default function App() {
   const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<
     Record<string, TrainingStageScore[]>
   >({});
+  const [activityCatalogue, setActivityCatalogue] = useState<
+    ActivityCatalogItem[]
+  >([]);
+  const [, setActivityCatalogueVersion] = useState<number | null>(null);
+  const [, setActivityCatalogueLoading] = useState(false);
+
   const [activitySubmissions, setActivitySubmissions] = useState<
     ActivitySubmission[]
   >([]);
@@ -1558,6 +1602,7 @@ export default function App() {
     useState<string>("");
   const [activityCompletedDate, setActivityCompletedDate] =
     useState<string>("2026-11-15");
+  const [marksReason, setMarksReason] = useState("");
   const [activityAlert, setActivityAlert] = useState<string | null>(null);
   const [coordTargetRoll, setCoordTargetRoll] = useState<string | null>(null);
   const [coordFeedback, setCoordFeedback] = useState<{
@@ -1614,6 +1659,8 @@ export default function App() {
   const [drawnQuestions, setDrawnQuestions] = useState<BankQuestionItem[]>([]);
   const [isQuizActive, setIsQuizActive] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(QUIZ_DURATION_SECONDS);
+  const [quizAttemptId, setQuizAttemptId] = useState<string | null>(null);
+  const quizRequestRef = useRef(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizBanner, setQuizBanner] = useState<{
     type: "PASS" | "FAIL" | "BLOCKED";
@@ -2099,8 +2146,7 @@ export default function App() {
     "HYBRID" | "ONSITE" | "REMOTE"
   >("HYBRID");
   const [newOpeningsCount, setNewOpeningsCount] = useState("1");
-  const [newApplicationDeadline, setNewApplicationDeadline] =
-    useState("");
+  const [newApplicationDeadline, setNewApplicationDeadline] = useState("");
   const [newSelectionRounds, setNewSelectionRounds] = useState("");
   const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState("");
   const [newMaxBacklogs, setNewMaxBacklogs] = useState("0");
@@ -2248,6 +2294,11 @@ export default function App() {
   ]);
 
   const [dbHydrated, setDbHydrated] = useState<boolean>(false);
+  // Until the stored data has arrived, anything typed would be overwritten by it.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadTry, setLoadTry] = useState(0);
+  const [saveTry, setSaveTry] = useState(0);
   const [dbSyncStatus, setDbSyncStatus] = useState<
     "SYNCED" | "SYNCING" | "LOCAL_FALLBACK"
   >("SYNCING");
@@ -2351,9 +2402,7 @@ export default function App() {
               orgOrDept: String(r.organization_or_dept || "IITM BS Portal"),
               status:
                 (r.approval_status as RegistrationApprovalStatus) || "PENDING",
-              submittedAt: r.created_at
-                ? formatDate(r.created_at)
-                : "—",
+              submittedAt: r.created_at ? formatDate(r.created_at) : "—",
               recruiterProfileDetails: r.recruiter_profile
                 ? (r.recruiter_profile as RecruiterOnboardingDetails)
                 : undefined,
@@ -2454,6 +2503,7 @@ export default function App() {
     const rollToFetch = resolveActiveStudentRoll();
     loadedRollRef.current = null;
     setDbHydrated(false);
+    setLoadFailed(false);
 
     (async () => {
       try {
@@ -2465,6 +2515,52 @@ export default function App() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
+        setActivityCatalogueLoading(true);
+
+        try {
+          const catalogueRes = await apiFetch(
+            "/api/v1/activities/catalogue/current",
+          );
+
+          if (catalogueRes.ok) {
+            const catalogueData = await catalogueRes.json();
+
+            if (!cancelled) {
+              const mappedActivities: ActivityCatalogItem[] = (
+                Array.isArray(catalogueData.activities)
+                  ? catalogueData.activities
+                  : []
+              ).map((item: Record<string, unknown>) => ({
+                id: String(item.activity_id),
+                table:
+                  item.domain === "COMMON"
+                    ? "TABLE_1"
+                    : item.type === "INTERNSHIP"
+                      ? "TABLE_2"
+                      : "TABLE_3",
+                domain: item.domain as ActivityCatalogItem["domain"],
+                topic: String(item.topic || ""),
+                title: String(item.title || ""),
+                description: String(item.description || ""),
+                points: Number(item.points || 0),
+                platformHint: String(item.platform_url || ""),
+              }));
+
+              setActivityCatalogue(mappedActivities);
+              setActivityCatalogueVersion(
+                typeof catalogueData.version_number === "number"
+                  ? catalogueData.version_number
+                  : null,
+              );
+            }
+          }
+        } catch (error) {
+          console.error("Failed to load activity catalogue:", error);
+        } finally {
+          if (!cancelled) {
+            setActivityCatalogueLoading(false);
+          }
+        }
 
         const snap = data.snapshot || {};
         const snapByRoll: Record<string, TrainingStageScore[]> =
@@ -2494,6 +2590,10 @@ export default function App() {
         }
         if (Array.isArray(data.activitySubmissions)) {
           setActivitySubmissions(data.activitySubmissions);
+        }
+        // Students get their own badges with their quiz progress.
+        if (user?.role !== "STUDENT" && Array.isArray(data.studentBadges)) {
+          setBadges(data.studentBadges);
         }
         if (
           Array.isArray(snap.registrations) &&
@@ -2607,6 +2707,9 @@ export default function App() {
           if (prof.targetDomain) setStudentTargetDomain(prof.targetDomain);
           setPersonalEmail(prof.personalEmail ?? "");
           setMobileNumber(prof.mobileNumber ?? "");
+          setGender(prof.gender ?? "");
+          setStateName(prof.state ?? "");
+          setCategory(prof.category ?? "GENERAL");
           setLinkedinId(prof.linkedinUrl ?? "");
           setGithubUsername(prof.githubUrl ?? "");
           setKaggleUsername(prof.kaggleUrl ?? "");
@@ -2618,9 +2721,11 @@ export default function App() {
             : null,
         );
         loadedRollRef.current = rollToFetch;
+        setLoadedFor(`${user.role}:${user.email}`);
         setDbSyncStatus("SYNCED");
       } catch {
         if (!cancelled) {
+          setLoadFailed(true);
           setDbSyncStatus("LOCAL_FALLBACK");
         }
       } finally {
@@ -2631,7 +2736,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, authToken, user?.email, user?.role, coordTargetRoll]);
+  }, [authReady, authToken, user?.email, user?.role, coordTargetRoll, loadTry]);
 
   // Write-through sync to PostgreSQL scoped strictly to loadedRollRef.current
   useEffect(() => {
@@ -2645,6 +2750,7 @@ export default function App() {
     });
     setDbSyncStatus("SYNCING");
 
+    let retry: number | undefined;
     const timer = window.setTimeout(async () => {
       try {
         const role = user?.role;
@@ -2661,28 +2767,19 @@ export default function App() {
         }
 
         if (isStudent || isStaff) {
-          syncPayload.activitySubmissions = activitySubmissions;
           syncPayload.helpdeskTickets = helpdeskTickets;
         }
 
-        if (isStaff) {
-          if (rollToSave) {
-            snapshot.trainingStagesByRoll = {
-              ...trainingStagesByRoll,
-              [rollToSave]: trainingStages,
-            };
-          }
-        }
-
-        if (canSyncTraining && rollToSave) {
-          syncPayload.trainingStages = trainingStages;
-        }
+        // Marks and activity proof have their own requests, so an old page cannot write them back.
         if (isStudent || (canSyncTraining && !!rollToSave)) {
           syncPayload.studentProfile = {
             studentRoll: rollToSave,
             fullName,
             personalEmail,
             mobileNumber,
+            gender: gender || null,
+            category,
+            state: stateName || null,
             program: studentProgram,
             cgpa: cgpaInput.trim() || null,
             activeBacklogs,
@@ -2740,16 +2837,27 @@ export default function App() {
           body: JSON.stringify(syncPayload),
         });
 
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          setDbSyncStatus("LOCAL_FALLBACK");
+          // A refused save would be refused again; a server error may pass.
+          if (res.status >= 500)
+            retry = window.setTimeout(() => setSaveTry((n) => n + 1), 5000);
+          return;
+        }
         setDbSyncStatus("SYNCED");
       } catch {
         setDbSyncStatus("LOCAL_FALLBACK");
+        retry = window.setTimeout(() => setSaveTry((n) => n + 1), 5000);
       }
     }, 450);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(retry);
+    };
   }, [
     dbHydrated,
+    saveTry,
     user?.email,
     user?.role,
     coordTargetRoll,
@@ -2777,6 +2885,9 @@ export default function App() {
     studentTargetDomain,
     personalEmail,
     mobileNumber,
+    gender,
+    category,
+    stateName,
     linkedinId,
     githubUsername,
     kaggleUsername,
@@ -2805,155 +2916,134 @@ export default function App() {
     [],
   );
 
-  const activeTrack =
-    (user?.role === "STUDENT"
-      ? tracks.find(
+  // Full-time students can take both quizzes of their domain, internship students only the first.
+  const allowedTracks =
+    user?.role === "STUDENT"
+      ? tracks.filter(
           (t) =>
             t.domain === studentTargetDomain &&
             (studentApplyingTrack === "FULL_TIME" || t.track === "INTERNSHIP"),
         )
-      : tracks.find((t) => t.id === activeTrackId)) || tracks[0];
+      : tracks;
+  const activeTrack =
+    allowedTracks.find(
+      (t) => t.id === activeTrackId || t.code === activeTrackId,
+    ) ||
+    allowedTracks[0] ||
+    tracks[0];
+
+  /** Tries, results, badges and finished modules are kept on the server. */
+  const loadTrainingProgress = useCallback(async (): Promise<
+    TrainingTrack[]
+  > => {
+    const res = await apiFetch("/api/v1/training/courses");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const courses: any[] = await res.json();
+    const loaded = INITIAL_TRACKS.map((t) => {
+      const c = courses.find((course) => course.code === t.code);
+      if (!c) return t;
+      return {
+        ...t,
+        id: c.id,
+        skillTag: c.skill_tag,
+        passThresholdPct: c.pass_threshold_pct,
+        attemptsUsed: Math.min(c.attempts_used, c.max_attempts),
+        maxAttempts: c.max_attempts,
+        bestScorePct: c.best_score_pct,
+        poolSize: c.question_pool_size,
+        modules: c.modules.map((m: any) => ({
+          id: m.id,
+          title: m.title,
+          durationMinutes: m.duration_minutes,
+          summary: m.summary,
+          completed: m.completed,
+        })),
+      };
+    });
+    setTracks(loaded);
+    setBadges(
+      courses
+        .filter((c) => c.badge)
+        .map(({ badge }) => ({
+          code: badge.verification_code,
+          courseCode: badge.course_code,
+          skillName: badge.skill_name,
+          scorePct: badge.score_pct,
+          issuedAt: badge.issued_at,
+        })),
+    );
+    return loaded;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !authToken || user?.role !== "STUDENT") return;
+    // On failure the quiz button loads this again before it starts.
+    void loadTrainingProgress().catch(() => undefined);
+  }, [authReady, authToken, user?.email, user?.role, loadTrainingProgress]);
 
   const finalizeQuizAttempt = useCallback(
-    (reason: "NORMAL" | "TIMEOUT" | "TAB_SWITCH_VIOLATION") => {
-      if (!user) return;
-
-      if (activeTrack.attemptsUsed >= activeTrack.maxAttempts) {
+    async (reason: "NORMAL" | "TIMEOUT" | "TAB_SWITCH_VIOLATION") => {
+      if (!quizAttemptId || quizRequestRef.current) return;
+      quizRequestRef.current = true;
+      if (reason !== "NORMAL") setIsQuizActive(false);
+      try {
+        const res = await apiFetch(
+          `/api/v1/training/quiz-sessions/${quizAttemptId}/submit`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              answers: quizAnswers,
+              termination_reason: reason,
+            }),
+          },
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const result = await res.json();
         setIsQuizActive(false);
-        setQuizBanner({
-          type: "BLOCKED",
-          text: `BRULE-12 Enforcement: Maximum ${activeTrack.maxAttempts} assessment attempts exhausted for ${activeTrack.code}.`,
-        });
-        appendAudit(
-          user.email,
-          user.role,
-          "BRULE_12_BLOCKED",
-          `${activeTrack.code} (Attempt #${activeTrack.attemptsUsed + 1})`,
-          "BLOCKED",
-        );
-        return;
-      }
+        setQuizAttemptId(null);
+        await loadTrainingProgress().catch(() => undefined);
 
-      const nextAttemptNum = activeTrack.attemptsUsed + 1;
-      const totalQ = drawnQuestions.length || QUESTIONS_PER_QUIZ;
-      let correctCount = 0;
-      let scorePct = 0;
-      let passed = false;
-
-      if (reason === "NORMAL") {
-        correctCount = drawnQuestions.reduce(
-          (acc, q) => (quizAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
-          0,
-        );
-        scorePct = Math.round((correctCount / totalQ) * 100);
-        passed = scorePct >= activeTrack.passThresholdPct;
-      }
-
-      setIsQuizActive(false);
-      setTracks((prev) =>
-        prev.map((t) =>
-          t.id === activeTrack.id
-            ? {
-                ...t,
-                attemptsUsed: nextAttemptNum,
-                bestScorePct: Math.max(t.bestScorePct ?? 0, scorePct),
-              }
-            : t,
-        ),
-      );
-
-      if (reason === "TAB_SWITCH_VIOLATION") {
-        appendAudit(
-          user.email,
-          user.role,
-          "ASSESSMENT_TAB_VIOLATION",
-          `${activeTrack.code} • Attempt ${nextAttemptNum}/${activeTrack.maxAttempts} auto-failed (0%)`,
-          "BLOCKED",
-        );
-        setQuizBanner({
-          type: "BLOCKED",
-          text: `Proctoring Violation: Tab/window switch detected! Attempt #${nextAttemptNum} automatically failed (0%). ${
-            activeTrack.maxAttempts - nextAttemptNum
-          } attempt(s) remaining.`,
-        });
-        return;
-      }
-
-      if (reason === "TIMEOUT") {
-        appendAudit(
-          user.email,
-          user.role,
-          "ASSESSMENT_TIMEOUT",
-          `${activeTrack.code} • 30:00 timer expired on Attempt ${nextAttemptNum}/${activeTrack.maxAttempts}`,
-          "BLOCKED",
-        );
-        setQuizBanner({
-          type: "FAIL",
-          text: `Time Expired (30:00)! Attempt #${nextAttemptNum} recorded as failed (0%). ${
-            activeTrack.maxAttempts - nextAttemptNum
-          } attempt(s) remaining.`,
-        });
-        return;
-      }
-
-      appendAudit(
-        user.email,
-        user.role,
-        passed ? "ASSESSMENT_PASSED" : "ASSESSMENT_FAILED",
-        `${activeTrack.code} • ${correctCount}/${totalQ} correct (${scorePct}%) on Attempt ${nextAttemptNum}/${activeTrack.maxAttempts}`,
-        "SUCCESS",
-      );
-
-      if (passed) {
-        const activeStudentRoll = normalizeStudentRoll(
-          resolveActiveStudentRoll() || user.email,
-        );
-        const alreadyHasBadge = badges.some((b) => {
-          const bRoll = normalizeStudentRoll(b.studentRoll || b.studentEmail);
-          return (
-            b.courseCode === activeTrack.code &&
-            (!bRoll || bRoll === activeStudentRoll)
-          );
-        });
-        if (!alreadyHasBadge) {
-          const hash = Math.random()
-            .toString(36)
-            .substring(2, 10)
-            .toUpperCase();
-          const code = `BADGE-IITM-${activeTrack.code.replace(/-/g, "")}-${hash}`;
-          const newBadge: SkillBadgeItem = {
-            code,
-            courseCode: activeTrack.code,
-            skillName: activeTrack.skillTag,
-            scorePct,
-            issuedAt:
-              new Date().toLocaleTimeString("en-IN", { hour12: false }) +
-              " IST",
-            studentRoll: activeStudentRoll,
-            studentEmail: user.email,
-          };
-          setBadges((prev) => [newBadge, ...prev]);
-          appendAudit(
-            user.email,
-            user.role,
-            "BADGE_ISSUED",
-            `${code} (${activeTrack.skillTag})`,
-            "SUCCESS",
-          );
+        const left = result.attempts_remaining;
+        const triesLeft =
+          left === 0
+            ? "You have no tries left."
+            : `You have ${left} ${left === 1 ? "try" : "tries"} left.`;
+        const score = `${result.correct_count} of ${result.total_questions} correct (${result.score_pct}%)`;
+        if (result.termination_reason === "TAB_SWITCH_VIOLATION") {
+          setQuizBanner({
+            type: "BLOCKED",
+            text: `You left the quiz tab, so this try was marked as failed. ${triesLeft}`,
+          });
+        } else if (result.termination_reason === "TIMEOUT") {
+          setQuizBanner({
+            type: "FAIL",
+            text: `Time ran out, so this try was marked as failed. ${triesLeft}`,
+          });
+        } else if (result.passed) {
+          setQuizBanner({
+            type: "PASS",
+            text: `You passed: ${score}. "${result.badge?.skill_name}" is now on your profile.`,
+          });
+        } else {
+          setQuizBanner({
+            type: "FAIL",
+            text: `Not passed: ${score}. You need ${result.pass_threshold_pct}%. ${triesLeft}`,
+          });
         }
-        setQuizBanner({
-          type: "PASS",
-          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}%): PASSED! Verified credential "${activeTrack.skillTag}" issued.`,
-        });
-      } else {
-        const remaining = activeTrack.maxAttempts - nextAttemptNum;
+      } catch {
         setQuizBanner({
           type: "FAIL",
-          text: `Auto-Evaluated: ${correctCount}/${totalQ} correct (${scorePct}% • Required: ${activeTrack.passThresholdPct}%). ${remaining} attempt(s) remaining under BRULE-12.`,
+          text:
+            reason === "NORMAL"
+              ? "Your answers were not sent. Check your connection and submit again."
+              : "This try has ended, but the result could not be saved. It still counts as one try.",
         });
+      } finally {
+        quizRequestRef.current = false;
       }
     },
-    [activeTrack, appendAudit, badges, drawnQuestions, quizAnswers, user],
+    [loadTrainingProgress, quizAnswers, quizAttemptId],
   );
 
   useEffect(() => {
@@ -4452,30 +4542,35 @@ export default function App() {
     appendAudit(user.email, user.role, "RESUME_ARCHIVED", title, "SUCCESS");
   };
 
-  const toggleModuleComplete = (trackId: string, moduleId: string) => {
-    if (!user) return;
-    setTracks((prev) =>
-      prev.map((t) => {
-        if (t.id !== trackId) return t;
-        return {
+  const toggleModuleComplete = async (trackId: string, moduleId: string) => {
+    const current = tracks
+      .find((t) => t.id === trackId)
+      ?.modules.find((m) => m.id === moduleId);
+    if (!user || !current) return;
+    const mark = (completed: boolean) =>
+      setTracks((prev) =>
+        prev.map((t) => ({
           ...t,
-          modules: t.modules.map((m) => {
-            if (m.id !== moduleId) return m;
-            const nextState = !m.completed;
-            if (nextState) {
-              appendAudit(
-                user.email,
-                user.role,
-                "MODULE_COMPLETED",
-                `${t.code}: ${m.title}`,
-                "SUCCESS",
-              );
-            }
-            return { ...m, completed: nextState };
-          }),
-        };
-      }),
-    );
+          modules: t.modules.map((m) =>
+            m.id === moduleId ? { ...m, completed } : m,
+          ),
+        })),
+      );
+    mark(!current.completed);
+    if (user.role !== "STUDENT") return;
+    try {
+      const res = await apiFetch(
+        `/api/v1/training/modules/${moduleId}/complete`,
+        { method: current.completed ? "DELETE" : "POST" },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch {
+      mark(current.completed);
+      setQuizBanner({
+        type: "FAIL",
+        text: "The module could not be saved. Try again.",
+      });
+    }
   };
 
   // Increment 4: Interviews & Offers State (hydrated from PostgreSQL)
@@ -4924,31 +5019,48 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleStartRandomQuiz = () => {
-    if (!user) return;
-    if (activeTrack.attemptsUsed >= activeTrack.maxAttempts) {
-      setQuizBanner({
-        type: "BLOCKED",
-        text: `BRULE-12 Enforcement: Maximum ${activeTrack.maxAttempts} assessment attempts exhausted for ${activeTrack.code}.`,
-      });
-      return;
-    }
-    const pool = questionBank.filter(
-      (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
-    );
-    const randomFifteen = drawRandomQuestions(pool, QUESTIONS_PER_QUIZ);
-    setDrawnQuestions(randomFifteen);
-    setQuizAnswers({});
+  const handleStartRandomQuiz = async () => {
+    if (!user || quizRequestRef.current) return;
+    quizRequestRef.current = true;
     setQuizBanner(null);
-    setSecondsLeft(QUIZ_DURATION_SECONDS);
-    setIsQuizActive(true);
-    appendAudit(
-      user.email,
-      user.role,
-      "ASSESSMENT_SESSION_STARTED",
-      `${activeTrack.code} • Randomly drew ${randomFifteen.length}/${pool.length} questions (30:00 timer)`,
-      "SUCCESS",
-    );
+    try {
+      const latest = await loadTrainingProgress();
+      const course = latest.find((t) => t.code === activeTrack.code);
+      if (!course) throw new Error("Unknown course");
+      const res = await apiFetch(
+        `/api/v1/training/courses/${course.id}/sessions/start`,
+        { method: "POST" },
+      );
+      if (!res.ok) {
+        setQuizBanner({
+          type: "BLOCKED",
+          text: await apiErrorText(res, "The quiz could not start. Try again."),
+        });
+        return;
+      }
+      const session = await res.json();
+      setDrawnQuestions(
+        session.questions.map((q: any) => ({
+          id: q.id,
+          domain: course.domain,
+          track: course.track,
+          prompt: q.prompt,
+          options: q.options,
+          correctIndex: -1, // only the server knows the answers
+        })),
+      );
+      setQuizAnswers({});
+      setSecondsLeft(session.time_limit_seconds);
+      setQuizAttemptId(session.attempt_id);
+      setIsQuizActive(true);
+    } catch {
+      setQuizBanner({
+        type: "FAIL",
+        text: "The quiz could not start. Check your connection and try again.",
+      });
+    } finally {
+      quizRequestRef.current = false;
+    }
   };
 
   const handleSubmitQuiz = (e: React.FormEvent) => {
@@ -5779,23 +5891,27 @@ export default function App() {
         .map((sub) => sub.activityId),
     );
 
-    const table1Points = ACTIVITY_CATALOG.filter(
-      (a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table1Points = activityCatalogue
+      .filter((a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id))
+      .reduce((sum, a) => sum + a.points, 0);
 
-    const table2Points = ACTIVITY_CATALOG.filter(
-      (a) =>
-        a.table === "TABLE_2" &&
-        a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table2Points = activityCatalogue
+      .filter(
+        (a) =>
+          a.table === "TABLE_2" &&
+          a.domain === studentTargetDomain &&
+          validSubmittedIds.has(a.id),
+      )
+      .reduce((sum, a) => sum + a.points, 0);
 
-    const table3Points = ACTIVITY_CATALOG.filter(
-      (a) =>
-        a.table === "TABLE_3" &&
-        a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table3Points = activityCatalogue
+      .filter(
+        (a) =>
+          a.table === "TABLE_3" &&
+          a.domain === studentTargetDomain &&
+          validSubmittedIds.has(a.id),
+      )
+      .reduce((sum, a) => sum + a.points, 0);
 
     const requiredTotalPoints = studentApplyingTrack === "INTERNSHIP" ? 25 : 50;
     const earnedPointsForTrack =
@@ -5883,7 +5999,7 @@ export default function App() {
     };
   };
 
-  const handleLogActivityPoint = (e: React.FormEvent) => {
+  const handleLogActivityPoint = async (e: React.FormEvent) => {
     e.preventDefault();
     setActivityAlert(null);
     const parsedDrive = parseGoogleDriveLink(activityProofUrl);
@@ -5893,148 +6009,154 @@ export default function App() {
       );
       return;
     }
-    const item = ACTIVITY_CATALOG.find((a) => a.id === selectedActivityToLog);
+    const item = activityCatalogue.find((a) => a.id === selectedActivityToLog);
     if (!item) return;
 
     const cleanLabel =
       activityEvidenceLabel.trim() ||
       `Google Drive • ${item.title} (${parsedDrive.fileId ? `ID: ${parsedDrive.fileId.slice(0, 8)}...` : "Shared File"})`;
 
-    setActivitySubmissions((prev) => {
-      const filtered = prev.filter((s) => s.activityId !== item.id);
-      return [
-        {
-          id: `ACT-${Math.floor(205 + Math.random() * 790)}`,
-          studentName: fullName || user?.name || "Student",
-          studentEmail: user?.email || "student@ds.study.iitm.ac.in",
+    try {
+      const res = await apiFetch("/api/v1/portal-state/activity-submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           activityId: item.id,
-          evidenceFileName: cleanLabel,
-          evidenceFileType: "GDRIVE",
-          evidenceFileSize: "Google Drive",
           proofUrl: parsedDrive.viewUrl,
-          completedDate: activityCompletedDate || "2026-11-15",
-          reviewStatus: "PENDING_COORDINATOR",
-        },
-        ...filtered,
-      ];
-    });
-    setActivityProofUrl("");
-    setActivityEvidenceLabel("");
-    appendAudit(
-      user?.email || "student@ds.study.iitm.ac.in",
-      user?.role || "STUDENT",
-      "GDRIVE_EVIDENCE_SUBMITTED",
-      `${item.title} -> Google Drive Link submitted for Training Coordinator review`,
-      "SUCCESS",
-    );
+          completedDate: activityCompletedDate,
+          label: cleanLabel.slice(0, 255),
+        }),
+      });
+      if (!res.ok) {
+        setActivityAlert(
+          await apiErrorText(res, "The proof was not sent. Try again."),
+        );
+        return;
+      }
+      const saved: ActivitySubmission = await res.json();
+      setActivitySubmissions((prev) => [saved, ...prev]);
+      setActivityProofUrl("");
+      setActivityEvidenceLabel("");
+    } catch {
+      setActivityAlert(
+        "The proof was not sent. Check your connection and try again.",
+      );
+    }
   };
 
-  const handleCoordinatorReviewActivity = (
+  const handleCoordinatorReviewActivity = async (
     submissionId: string,
     decision: "APPROVED" | "REJECTED",
-    note?: string,
   ) => {
-    setActivitySubmissions((prev) =>
-      prev.map((sub) =>
-        sub.id === submissionId
-          ? {
-              ...sub,
-              reviewStatus: decision,
-              reviewerNote:
-                note ||
-                (decision === "APPROVED"
-                  ? "Evidence verified by IIC Training Coordinator"
-                  : "Evidence unclear or invalid — re-upload valid PDF/JPG"),
-            }
-          : sub,
-      ),
-    );
-    appendAudit(
-      user?.email || "coordinator@iitm.ac.in",
-      "PLACEMENT_COORDINATOR",
-      `ACTIVITY_${decision}`,
-      `Submission ${submissionId} marked ${decision}`,
-      "SUCCESS",
-    );
+    setActivityAlert(null);
+    try {
+      const res = await apiFetch(
+        `/api/v1/portal-state/activity-submissions/${encodeURIComponent(submissionId)}/review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision }),
+        },
+      );
+      if (!res.ok) {
+        setActivityAlert(
+          await apiErrorText(res, "The review was not saved. Try again."),
+        );
+        return;
+      }
+      const saved: ActivitySubmission = await res.json();
+      setActivitySubmissions((prev) =>
+        prev.map((sub) => (sub.id === saved.id ? saved : sub)),
+      );
+    } catch {
+      setActivityAlert(
+        "The review was not saved. Check your connection and try again.",
+      );
+    }
   };
 
-  const handleCoordinatorUpdateStageScore = (
+  /** Saves one student's results. The server checks the training rules and answers with every stage. */
+  const saveTrainingResults = async (
+    roll: string,
+    results: Array<{
+      stageId: string;
+      attempt: number;
+      marks?: number;
+      outcome?: string;
+    }>,
+    reason?: string,
+  ): Promise<TrainingStageScore[]> => {
+    const res = await apiFetch("/api/v1/portal-state/training-results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentRoll: roll,
+        results,
+        reason: reason?.trim() || null,
+      }),
+    });
+    if (!res.ok)
+      throw new Error(
+        await apiErrorText(res, "The marks were not saved. Try again."),
+      );
+    const stages: TrainingStageScore[] = (await res.json()).trainingStages;
+    setTrainingStagesByRoll((prev) => ({ ...prev, [roll]: stages }));
+    if (resolveActiveStudentRoll() === roll) setTrainingStages(stages);
+    return stages;
+  };
+
+  const handleCoordinatorUpdateStageScore = async (
     stageId: string,
     newMarksOrOutcome: string,
     incrementAttempt: boolean,
-  ) => {
+  ): Promise<boolean> => {
     setCoordFeedback(null);
+    const roll = resolveActiveStudentRoll();
     const stage = trainingStages.find((s) => s.id === stageId);
-    if (!stage || stage.evaluationType === "ONE_ON_ONE") return;
+    if (!stage || !roll || stage.evaluationType === "ONE_ON_ONE") return false;
 
-    if (incrementAttempt && stage.attemptsUsed >= stage.maxAttempts) {
+    const isMarks = stage.evaluationType === "MARKS";
+    const marks = Number(newMarksOrOutcome);
+    if (
+      isMarks &&
+      (!newMarksOrOutcome.trim() ||
+        !Number.isInteger(marks) ||
+        marks < 0 ||
+        marks > stage.maxMarks)
+    ) {
       setCoordFeedback({
         type: "ERR",
-        text: `Blocked: ${stage.id} (${stage.title}) has already used ${stage.maxAttempts}/${stage.maxAttempts} attempts.`,
+        text: `${stage.title}: enter whole marks from 0 to ${stage.maxMarks}.`,
       });
-      return;
+      return false;
     }
-
-    const nextAttempt = incrementAttempt
-      ? Math.min(stage.maxAttempts, stage.attemptsUsed + 1)
+    const attempt = incrementAttempt
+      ? stage.attemptsUsed + 1
       : Math.max(1, stage.attemptsUsed);
-
-    if (stage.evaluationType === "MARKS") {
-      const parsed = Number(newMarksOrOutcome);
-      if (Number.isNaN(parsed) || parsed < 0 || parsed > stage.maxMarks) {
-        setCoordFeedback({
-          type: "ERR",
-          text: `Invalid marks for ${stage.id}: Enter a value between 0 and ${stage.maxMarks}.`,
-        });
-        return;
-      }
-      setTrainingStages((prev) =>
-        prev.map((s) =>
-          s.id === stageId
-            ? {
-                ...s,
-                obtainedMarks: parsed,
-                attemptsUsed: nextAttempt,
-                statusText: parsed >= s.minRequired ? "PASSED" : "BELOW_CUTOFF",
-              }
-            : s,
-        ),
+    try {
+      await saveTrainingResults(
+        roll,
+        [
+          {
+            stageId,
+            attempt,
+            ...(isMarks ? { marks } : { outcome: newMarksOrOutcome }),
+          },
+        ],
+        marksReason,
       );
+      setMarksReason("");
       setCoordFeedback({
         type: "OK",
-        text: `Updated ${coordTargetRoll} • ${stage.id} (${stage.title}): ${parsed}/${stage.maxMarks} (Attempt ${nextAttempt}/${stage.maxAttempts}).`,
+        text: `Saved for ${roll}: ${stage.title}, ${isMarks ? `${marks} of ${stage.maxMarks}` : newMarksOrOutcome}, attempt ${attempt} of ${stage.maxAttempts}.`,
       });
-      appendAudit(
-        user?.email || "coordinator@iitm.ac.in",
-        "PLACEMENT_COORDINATOR",
-        "TRAINING_STAGE_UPDATED",
-        `${coordTargetRoll} • ${stage.id}: ${parsed}/${stage.maxMarks} (Attempt ${nextAttempt}/2)`,
-        "SUCCESS",
-      );
-    } else if (stage.evaluationType === "AI_MOCK") {
-      const outcome = newMarksOrOutcome === "Hire" ? "Hire" : "No-Hire";
-      setTrainingStages((prev) =>
-        prev.map((s) =>
-          s.id === stageId
-            ? {
-                ...s,
-                attemptsUsed: nextAttempt,
-                statusText: outcome,
-              }
-            : s,
-        ),
-      );
+      return true;
+    } catch (err) {
       setCoordFeedback({
-        type: "OK",
-        text: `Updated ${coordTargetRoll} • ${stage.id} (${stage.title}): ${outcome} (Attempt ${nextAttempt}/${stage.maxAttempts}).`,
+        type: "ERR",
+        text: err instanceof Error ? err.message : "The marks were not saved.",
       });
-      appendAudit(
-        user?.email || "coordinator@iitm.ac.in",
-        "PLACEMENT_COORDINATOR",
-        "AI_MOCK_OUTCOME_UPDATED",
-        `${coordTargetRoll} • ${stage.id}: ${outcome} (Attempt ${nextAttempt}/2)`,
-        "SUCCESS",
-      );
+      return false;
     }
   };
 
@@ -6125,7 +6247,13 @@ export default function App() {
         }
         if (stage.evaluationType === "MARKS") {
           const score = Number(rawVal);
-          if (Number.isNaN(score) || score < 0 || score > stage.maxMarks) {
+          if (
+            Number.isNaN(score) ||
+            score < 0 ||
+            score > stage.maxMarks ||
+            !Number.isInteger(score) ||
+            !rawVal
+          ) {
             errors.push(
               `Row ${i + 1} (${stage.id}): Score '${rawVal}' out of range 0-${stage.maxMarks}.`,
             );
@@ -6139,113 +6267,43 @@ export default function App() {
         appliedCount++;
       }
 
-      const applyStageUpdates = (
-        baseStages: TrainingStageScore[],
-        stageMap: Map<string, { attemptNo: number; rawVal: string }>,
-      ): TrainingStageScore[] =>
-        baseStages.map((st) => {
-          const upd = stageMap.get(st.id);
-          if (!upd) return st;
-          if (st.evaluationType === "MARKS") {
-            const score = Number(upd.rawVal);
-            return {
-              ...st,
-              attemptsUsed: upd.attemptNo,
-              obtainedMarks: score,
-              statusText: score >= st.minRequired ? "PASSED" : "BELOW_CUTOFF",
-            };
-          }
-          const outcome =
-            upd.rawVal.toLowerCase() === "hire" ? "Hire" : "No-Hire";
-          return {
-            ...st,
-            attemptsUsed: upd.attemptNo,
-            statusText: outcome,
-          };
-        });
-
       const activeCoordRoll = (coordTargetRoll || "").trim().toUpperCase();
-      const persistedRolls: string[] = [];
+      const savedRolls: string[] = [];
+      appliedCount = 0;
       for (const [rollNo, stageMap] of updatesByRoll.entries()) {
         try {
-          const bootRes = await apiFetch(
-            `${API_BASE_URL}/api/v1/portal-state/bootstrap?student_roll=${encodeURIComponent(rollNo)}&scope_student_only=true`,
+          await saveTrainingResults(
+            rollNo,
+            Array.from(stageMap, ([stageId, { attemptNo, rawVal }]) => ({
+              stageId,
+              attempt: attemptNo,
+              ...(stageId === "L3-S2"
+                ? {
+                    outcome:
+                      rawVal.toLowerCase() === "hire" ? "Hire" : "No-Hire",
+                  }
+                : { marks: Number(rawVal) }),
+            })),
+            marksReason,
           );
-          const bootData = bootRes.ok ? await bootRes.json() : {};
-          const existingStages: TrainingStageScore[] =
-            Array.isArray(bootData.trainingStages) &&
-            bootData.trainingStages.length > 0
-              ? bootData.trainingStages
-              : INITIAL_TRAINING_STAGES;
-          const mergedStages = applyStageUpdates(existingStages, stageMap);
-
-          if (rollNo === activeCoordRoll) {
-            setTrainingStages(mergedStages);
-          }
-
-          const syncRes = await apiFetch(
-            `${API_BASE_URL}/api/v1/portal-state/sync`,
-            {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                studentRoll: rollNo,
-                trainingStages: mergedStages,
-              }),
-            },
-          );
-          if (!syncRes.ok) {
-            const errTxt = await syncRes.text();
-            errors.push(
-              `Roll ${rollNo}: Backend sync failed (${syncRes.status} ${errTxt})`,
-            );
-          } else {
-            persistedRolls.push(rollNo);
-          }
+          savedRolls.push(rollNo);
+          appliedCount += stageMap.size;
         } catch (err) {
-          errors.push(`Roll ${rollNo}: Network error during sync`);
-          if (rollNo === activeCoordRoll) {
-            setTrainingStages((prev) => applyStageUpdates(prev, stageMap));
-          }
+          errors.push(
+            `${rollNo}: ${err instanceof Error ? err.message : "not saved."}`,
+          );
         }
       }
-
-      setTrainingStagesByRoll((prev) => {
-        const next = { ...prev };
-        for (const [rNo, sMap] of updatesByRoll.entries()) {
-          const base =
-            Array.isArray(next[rNo]) && next[rNo].length > 0
-              ? next[rNo]
-              : INITIAL_TRAINING_STAGES;
-          next[rNo] = applyStageUpdates(base, sMap);
-        }
-        return next;
-      });
-      const uploadedRolls = Array.from(updatesByRoll.keys());
-      const focusRoll = uploadedRolls[uploadedRolls.length - 1];
-      if (focusRoll && !updatesByRoll.has(activeCoordRoll)) {
+      const focusRoll = savedRolls[savedRolls.length - 1];
+      if (focusRoll && !savedRolls.includes(activeCoordRoll)) {
         setCoordTargetRoll(focusRoll);
       }
-
-      appendAudit(
-        user?.email || "coordinator@iitm.ac.in",
-        "PLACEMENT_COORDINATOR",
-        "BATCH_TRAINING_CSV_UPLOADED",
-        `Applied ${appliedCount} stage updates across ${updatesByRoll.size} student(s) (${errors.length} rejected)`,
-        appliedCount > 0 ? "SUCCESS" : "BLOCKED",
-      );
-
-      if (appliedCount > 0) {
-        setCoordFeedback({
-          type: "OK",
-          text: `Batch CSV processed: ${appliedCount} stage record(s) updated & persisted to PostgreSQL across ${updatesByRoll.size} student(s) (${Array.from(updatesByRoll.keys()).join(", ")}).${errors.length > 0 ? ` (${errors.length} row(s) skipped)` : ""}`,
-        });
-      } else {
-        setCoordFeedback({
-          type: "ERR",
-          text: errors[0] || "No valid stage updates found in CSV.",
-        });
-      }
+      const skipped =
+        errors.length > 0 ? ` Not saved: ${errors.join(" ")}` : "";
+      setCoordFeedback({
+        type: errors.length > 0 ? "ERR" : "OK",
+        text: `Saved ${appliedCount} ${appliedCount === 1 ? "result" : "results"} for ${savedRolls.length} ${savedRolls.length === 1 ? "student" : "students"}.${skipped}`,
+      });
       e.target.value = "";
     };
     reader.readAsText(file);
@@ -6591,9 +6649,11 @@ export default function App() {
     );
   }
 
-  const activePoolSize = questionBank.filter(
-    (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
-  ).length;
+  const activePoolSize =
+    activeTrack.poolSize ??
+    questionBank.filter(
+      (q) => q.domain === activeTrack.domain && q.track === activeTrack.track,
+    ).length;
 
   const handleSignOut = () => {
     if (authToken) {
@@ -6635,7 +6695,8 @@ export default function App() {
         j.companyName.toLowerCase().includes(recruiterCompanyKey)),
   ).length;
   const openHelpdeskCount = helpdeskTickets.filter(
-    (t) => t.status !== "RESOLVED" &&
+    (t) =>
+      t.status !== "RESOLVED" &&
       t.status !== "CLOSED" &&
       (user.role === "ADMIN" ||
         user.role === "PLACEMENT_COORDINATOR" ||
@@ -6665,7 +6726,7 @@ export default function App() {
   const studentMatchingJobs = jobs.filter(
     (j) =>
       j.domain === studentTargetDomain &&
-      j.roleType === studentApplyingTrack &&
+      (studentApplyingTrack === "FULL_TIME" || j.roleType === "INTERNSHIP") &&
       !isJobClosed(j.applicationDeadline),
   );
   const recruiterScopedJobIds = new Set(
@@ -6685,7 +6746,8 @@ export default function App() {
   const shellSearchItems: SearchItem[] = (() => {
     if (isQuizActive) return [];
     const items: SearchItem[] = [];
-    const roleTypeLabel = (t: string) => (t === "FULL_TIME" ? "Full-time" : "Internship");
+    const roleTypeLabel = (t: string) =>
+      t === "FULL_TIME" ? "Full-time" : "Internship";
     if (user.role !== "EXAMINER") {
       const visibleJobs =
         user.role === "RECRUITER"
@@ -6813,17 +6875,32 @@ export default function App() {
       },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+      },
     ],
     EXAMINER: [
       { group: "Evaluation" },
       { tab: "TRAINING", label: "Viva sessions", icon: ClipboardCheck },
       { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+      },
     ],
     PLACEMENT_COORDINATOR: [
       { group: "Training" },
+      {
+        tab: "ACTIVITY_CATALOGUE",
+        label: "Activity Catalogue",
+        icon: FileSpreadsheet,
+      },
       {
         tab: "TRAINING",
         label: "Training review",
@@ -6835,7 +6912,13 @@ export default function App() {
       { group: "Communication" },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        todo: true,
+      },
     ],
     ADMIN: [
       { group: "Overview" },
@@ -6848,9 +6931,19 @@ export default function App() {
         todo: true,
       },
       { group: "Placements" },
-      { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
+      {
+        tab: "RECRUITMENT",
+        label: "Job drives",
+        icon: Briefcase,
+        count: jobs.length,
+      },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
       { group: "Training" },
+      {
+        tab: "ACTIVITY_CATALOGUE",
+        label: "Activity Catalogue",
+        icon: FileSpreadsheet,
+      },
       {
         tab: "TRAINING",
         label: "Training review",
@@ -6862,7 +6955,13 @@ export default function App() {
       { group: "Governance" },
       { tab: "AUDIT", label: "Audit log", icon: ScrollText },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        todo: true,
+      },
     ],
   };
 
@@ -6926,7 +7025,9 @@ export default function App() {
 
   const isStaffRole =
     user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR";
-  const pageHeads: Partial<Record<ActiveTab, { title: string; description: string }>> = {
+  const pageHeads: Partial<
+    Record<ActiveTab, { title: string; description: string }>
+  > = {
     IDENTITY: {
       title: "My profile",
       description:
@@ -6959,7 +7060,8 @@ export default function App() {
           }
         : {
             title: "Job drives",
-            description: "Every drive on the portal and the students who applied.",
+            description:
+              "Every drive on the portal and the students who applied.",
           },
     RECRUITER_COMPANY: {
       title: "Company profile",
@@ -6996,7 +7098,8 @@ export default function App() {
     },
     NOTIFICATIONS: {
       title: "Notifications",
-      description: "Send notices to students and staff, and see who has read them.",
+      description:
+        "Send notices to students and staff, and see who has read them.",
     },
     GOVERNANCE: {
       title: "Dashboard",
@@ -7019,6 +7122,11 @@ export default function App() {
         ? "Answer questions from students, recruiters and examiners."
         : "Ask the placement office a question and follow the replies.",
     },
+    ACTIVITY_CATALOGUE: {
+      title: "Activity Catalogue",
+      description:
+        "Download, validate and publish the activity catalogue used for student activity-point submissions.",
+    },
   };
   const pageHead = pageHeads[activeTab];
 
@@ -7040,7 +7148,11 @@ export default function App() {
             className={`sync${dbSyncStatus === "SYNCED" || dbSyncStatus === "SYNCING" ? "" : " fail"}`}
             role="status"
           >
-            {dbSyncStatus === "SYNCED" ? <Check /> : dbSyncStatus === "SYNCING" ? null : <CloudOff />}
+            {dbSyncStatus === "SYNCED" ? (
+              <Check />
+            ) : dbSyncStatus === "SYNCING" ? null : (
+              <CloudOff />
+            )}
             {dbSyncStatus === "SYNCED"
               ? "Saved"
               : dbSyncStatus === "SYNCING"
@@ -7048,528 +7160,46 @@ export default function App() {
                 : "Not saved"}
           </span>
           {isPlaced && (
-            <span className="badge badge-success" title="Placed students can't apply to more full-time drives">
+            <span
+              className="badge badge-success"
+              title="Placed students can't apply to more full-time drives"
+            >
               Placed
             </span>
           )}
         </>
       }
     >
-      {pageHead && (
-        <div className="page-head">
-          <div>
-            <h1>{pageHead.title}</h1>
-            <p>{pageHead.description}</p>
+      {loadedFor !== `${user.role}:${user.email}` ? (
+        <div className="card">
+          <div className="empty" role="status">
+            {loadFailed ? (
+              <>
+                <h3>Your data could not be loaded</h3>
+                <button
+                  type="button"
+                  className="btn btn-primary mt-3"
+                  onClick={() => setLoadTry((n) => n + 1)}
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
+              <p>Loading your data...</p>
+            )}
           </div>
         </div>
-      )}
-        {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
+      ) : (
+        <>
+          {pageHead && (
+            <div className="page-head">
+              <div>
+                <h1>{pageHead.title}</h1>
+                <p>{pageHead.description}</p>
               </div>
-            }
-          >
-            <RecruiterCompanyPortal
-              ctx={{
-                user,
-                registrations,
-                setRegistrations,
-                editingRecruiterProfile,
-                setEditingRecruiterProfile,
-                recruiterEditDraft,
-                setRecruiterEditDraft,
-                setActiveTab,
-                appendAudit,
-                jobs,
-                applications,
-                offers,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "OVERVIEW" && user.role === "STUDENT" && (() => {
-          const prog = computeTrainingAndActivityProgress();
-          return (
-            <StudentOverview
-              name={user.name || fullName}
-              training={prog}
-              quizPassed={prog.domainTrackQuizPassed}
-              matchingJobs={studentMatchingJobs}
-              eligibleJobs={studentMatchingJobs.filter(
-                (j) => evaluateEligibilityForDrive(j).eligible,
-              )}
-              applications={myStudentApplications}
-              interviews={myStudentInterviews}
-              offers={myStudentOffers}
-              resumeCount={resumes.length}
-              hasGradeCard={Boolean(marksheet)}
-              onNavigate={setActiveTab}
-            />
-          );
-        })()}
-
-        {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
-          <div className="mb-6">
-            <CandidateBoard
-              applications={recruiterScopedApplications}
-              onMove={handleUpdateApplicationStatus}
-              onOpenCandidate={handleOpenRecruiterCandidateDossier}
-            />
-          </div>
-        )}
-
-        {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
-          <StudentApplications
-            applications={myStudentApplications}
-            interviews={myStudentInterviews}
-            offers={myStudentOffers}
-            onRespondToOffer={handleRespondToOffer}
-            alert={placementAlert}
-            onNavigate={setActiveTab}
-          />
-        )}
-
-        {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
-          <StudentJobs
-            jobs={studentMatchingJobs}
-            applications={myStudentApplications}
-            resumes={resumes}
-            selectedResumeId={selectedResumeIdForApply}
-            onSelectResume={setSelectedResumeIdForApply}
-            evaluate={evaluateEligibilityForDrive}
-            onApply={handleApplyToDrive}
-            alert={jobAlert}
-          />
-        )}
-
-        {(activeTab === "RECRUITER_DRIVES" ||
-          activeTab === "CANDIDATES" ||
-          (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <RecruitmentPortal
-              ctx={{
-                adminCommandAlert,
-                setAdminCommandAlert,
-                editingJobId,
-                setEditingJobId,
-                editJobDraft,
-                setEditJobDraft,
-                handleAdminStartEditJob,
-                handleAdminSaveEditJob,
-                handleAdminDeleteJob,
-                studentSection: "JOBS",
-                recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
-                activeBacklogs,
-                activeJdModalJob,
-                applications,
-                cgpaInput,
-                evaluateEligibilityForDrive,
-                fullName,
-                getActiveStudentBadges,
-                getActiveStudentEvaluation,
-                handleApplyToDrive,
-                handleCreateNewDrive,
-                handleJdPdfUpload,
-                handleOpenRecruiterCandidateDossier,
-                handleUpdateApplicationStatus,
-                interviews,
-                isPlacementReady,
-                jobAlert,
-                jobs,
-                newApplicationDeadline,
-                newCompany,
-                newCompensation,
-                newJdPdfName,
-                newJdText,
-                newJobCode,
-                newJobDomain,
-                newJobTitle,
-                newLocation,
-                newMaxBacklogs,
-                newMinCgpa,
-                newOpeningsCount,
-                newRequireReady,
-                newRequiredSkillsInput,
-                newRoleType,
-                newSelectionRounds,
-                newWorkMode,
-                offers,
-                opportunityDomainFilter,
-                opportunitySearchQuery,
-                opportunityTrackFilter,
-                programLevel,
-                recruiterShowAllDrives,
-                recruiterWorkspaceView:
-                  activeTab === "CANDIDATES"
-                    ? "ATS_PIPELINE"
-                    : user.role === "RECRUITER" &&
-                        recruiterWorkspaceView === "ATS_PIPELINE"
-                      ? "MY_DRIVES"
-                      : recruiterWorkspaceView,
-                registrations,
-                resolveActiveStudentRoll,
-                resumes,
-                selectedResumeIdForApply,
-                setActiveJdModalJob,
-                setActiveTab,
-                setJobAlert,
-                setNewApplicationDeadline,
-                setNewCompany,
-                setNewCompensation,
-                setNewJdPdfDataUrl,
-                setNewJdPdfName,
-                setNewJdText,
-                setNewJobCode,
-                setNewJobDomain,
-                setNewJobTitle,
-                setNewLocation,
-                setNewMaxBacklogs,
-                setNewMinCgpa,
-                setNewOpeningsCount,
-                setNewRequireReady,
-                setNewRequiredSkillsInput,
-                setNewRoleType,
-                setNewSelectionRounds,
-                setNewWorkMode,
-                setOpportunityDomainFilter,
-                setOpportunitySearchQuery,
-                setOpportunityTrackFilter,
-                setRecruiterWorkspaceView,
-                setSelectedResumeIdForApply,
-                studentApplyingTrack,
-                studentTargetDomain,
-                user,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "IDENTITY" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <IdentityPortal
-              ctx={{
-                activeBacklogs,
-                category,
-                cgpaInput,
-                currentCtc,
-                degreeType,
-                fullName,
-                gender,
-                githubUsername,
-                handleAddResume,
-                handleDeleteResume,
-                handleSaveHandles,
-                handleSaveRegistration,
-                handleUploadMarksheet,
-                handlesSavedBanner,
-                isWorkingProf,
-                kaggleUsername,
-                linkedinId,
-                marksheet,
-                marksheetAlert,
-                marksheetDriveUrl,
-                mobileNumber,
-                newResumeDriveUrl,
-                newResumeTitle,
-                newTarget,
-                personalEmail,
-                presentCompany,
-                programLevel,
-                regAlert,
-                resolveStudentRegMeta,
-                resumes,
-                setActiveBacklogs,
-                setCategory,
-                setCgpaInput,
-                setCurrentCtc,
-                setDegreeType,
-                setDriveDocPreview,
-                setFullName,
-                setGender,
-                setGithubUsername,
-                setHandlesSavedBanner,
-                setIsWorkingProf,
-                setKaggleUsername,
-                setLinkedinId,
-                setMarksheetDriveUrl,
-                setMobileNumber,
-                setNewResumeDriveUrl,
-                setNewResumeTitle,
-                setNewTarget,
-                setPersonalEmail,
-                setPresentCompany,
-                setProgramLevel,
-                setStateName,
-                setWorkDomain,
-                setWorkLocation,
-                setYearsExp,
-                stateName,
-                studentApplyingTrack,
-                studentTargetDomain,
-                user,
-                vaultAlert,
-                workDomain,
-                workLocation,
-                yearsExp,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
-          <QuestionBankExplorerCard
-            questionBank={questionBank}
-            onUpdateQuestion={handleUpdateQuestionInBank}
-            onDeleteQuestion={handleDeleteQuestionFromBank}
-            onDownloadCsv={handleDownloadQuestionBankCsv}
-            title="Quiz question pools"
-            subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
-            showCreateButton={false}
-            readOnly
-          />
-        )}
-
-        {(activeTab === "TRAINING" ||
-          (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <TrainingAndVettingPortal
-              ctx={{
-                questionBanksOnly: activeTab === "QUESTION_BANKS",
-                activePoolSize,
-                activeTrack,
-                examinerSlots,
-                setExaminerSlots,
-                registrations,
-                ingestParsedSlotRows,
-                activityAlert,
-                activityCompletedDate,
-                activityProofUrl,
-                activitySubmissions,
-                badges,
-                bulkImporting,
-                bulkQDomain,
-                bulkQMode,
-                bulkQStatus,
-                bulkQTrack,
-                bulkSheetUrl,
-                commRating,
-                computeTrainingAndActivityProgress,
-                coordCsvInputRef,
-                coordFeedback,
-                coordTargetRoll,
-                drawnQuestions,
-                dsRating,
-                evalBanner,
-                evalSkillsets,
-                evaluations,
-                examinerNotes,
-                examinerSlotScope,
-                formatTimer,
-                handleAddQuestionToBank,
-                handleCreateQuestionDirect,
-                handleUpdateQuestionInBank,
-                handleDeleteQuestionFromBank,
-                handleDownloadQuestionBankCsv,
-                handleAddSingleSlot,
-                handleBatchTrainingCsvUpload,
-                handleCoordinatorReviewActivity,
-                handleCoordinatorUpdateStageScore,
-                handleDownloadSampleQuestionCsv,
-                handleDownloadSampleSlotsCsv,
-                handleDownloadSampleTrainingCsv,
-                handleDownloadFullTrainingReportCsv,
-                handleDownloadExaminerVivaReportCsv,
-                handleDownloadRecruiterDrivesReportCsv,
-                handleDownloadMasterAllDataCsv,
-                trainingStagesByRoll,
-                handleLogActivityPoint,
-                handlePasteSlotRowsSubmit,
-                handleQuestionBankFileUpload,
-                handleQuestionBankSheetUrlImport,
-                handleSaveExaminerEvaluation,
-                handleSpreadsheetSlotFileUpload,
-                handleStartRandomQuiz,
-                handleSubmitQuiz,
-                isPlacementReady,
-                isQuizActive,
-                manualSlotDate,
-                manualSlotEmail,
-                manualSlotInstructor,
-                manualSlotName,
-                manualSlotTime,
-                marksheet,
-                oneOnOneSlots,
-                dbSyncStatus,
-                setOneOnOneSlots,
-                performingExceptionallyGood,
-                progRating,
-                qbBanner,
-                qbCorrectIdx,
-                qbDomain,
-                qbOpt0,
-                qbOpt1,
-                qbOpt2,
-                qbOpt3,
-                qbPrompt,
-                qbTrack,
-                questionBank,
-                quizAnswers,
-                quizBanner,
-                remedialTasksText,
-                resolveActiveStudentRoll,
-                resumes,
-                secondsLeft,
-                selectedActivityToLog,
-                selectedSlotIdForEval,
-                setActiveTrackId,
-                setActivityCompletedDate,
-                setActivityProofUrl,
-                setBulkQDomain,
-                setBulkQMode,
-                setBulkQStatus,
-                setBulkQTrack,
-                setBulkSheetUrl,
-                setCommRating,
-                setCoordTargetRoll,
-                setDrawnQuestions,
-                setDriveDocPreview,
-                setDsRating,
-                setEvalSkillsets,
-                setExaminerNotes,
-                setExaminerSlotScope,
-                setIsPlacementReady,
-                setManualSlotDate,
-                setManualSlotEmail,
-                setManualSlotInstructor,
-                setManualSlotName,
-                setManualSlotTime,
-                setPerformingExceptionallyGood,
-                setPreviewSubmission,
-                setProgRating,
-                setQbCorrectIdx,
-                setQbDomain,
-                setQbOpt0,
-                setQbOpt1,
-                setQbOpt2,
-                setQbOpt3,
-                setQbPrompt,
-                setQbTrack,
-                setQuizAnswers,
-                setQuizBanner,
-                setRemedialTasksText,
-                setSelectedActivityToLog,
-                setSelectedSlotIdForEval,
-                setSlotPasteText,
-                setSlotProgressFilter,
-                setSlotUploadAlert,
-                slotPasteText,
-                slotProgressFilter,
-                slotUploadAlert,
-                studentApplyingTrack,
-                studentTargetDomain,
-                toggleModuleComplete,
-                tracks,
-                trainingStages,
-                user,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <PlacementOffersPortal
-              ctx={{
-                user,
-                registrations,
-                newCompany,
-                jobs,
-                applications,
-                interviews,
-                offers,
-                placementAlert,
-                setPlacementAlert,
-                handleRespondToOffer,
-                handleUpdateInterviewStatus,
-                handleIssueOfferLetter,
-                ofrAppId,
-                setOfrAppId,
-                ofrCtcLpa,
-                setOfrCtcLpa,
-                ofrJoiningDate,
-                setOfrJoiningDate,
-                ofrExpiresAt,
-                setOfrExpiresAt,
-                handleScheduleInterview,
-                ivAppId,
-                setIvAppId,
-                ivRoundType,
-                setIvRoundType,
-                ivDateTime,
-                setIvDateTime,
-                ivMode,
-                setIvMode,
-                ivPanelist,
-                setIvPanelist,
-                ivMeetingLink,
-                setIvMeetingLink,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {(activeTab === "GOVERNANCE" ||
-          activeTab === "ACCOUNTS" ||
-          activeTab === "AUDIT") &&
-          user.role === "ADMIN" && (
-            <Suspense
-              fallback={
-                <div className="p-8 text-center text-sm text-muted">Loading...</div>
-              }
-            >
-              <AdminGovernancePortal
-                ctx={{
-                  ...adminGovernanceCtx,
-                  adminSection:
-                    activeTab === "ACCOUNTS"
-                      ? "ACCOUNTS"
-                      : activeTab === "AUDIT"
-                        ? "AUDIT"
-                        : "DASHBOARD",
-                }}
-              />
-            </Suspense>
+            </div>
           )}
-
-        {activeTab === "NOTIFICATIONS" &&
-          (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
+          {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
             <Suspense
               fallback={
                 <div className="p-8 text-center text-sm text-muted">
@@ -7577,58 +7207,585 @@ export default function App() {
                 </div>
               }
             >
-              <NotificationManagementPortal />
+              <RecruiterCompanyPortal
+                ctx={{
+                  user,
+                  registrations,
+                  setRegistrations,
+                  editingRecruiterProfile,
+                  setEditingRecruiterProfile,
+                  recruiterEditDraft,
+                  setRecruiterEditDraft,
+                  setActiveTab,
+                  appendAudit,
+                  jobs,
+                  applications,
+                  offers,
+                }}
+              />
             </Suspense>
           )}
 
-        <SharedModals
-          ctx={{
-            previewSubmission,
-            setPreviewSubmission,
-            driveDocPreview,
-            setDriveDocPreview,
-          }}
-        />
-        {recruiterCandidateDossier && (
-          <ProfileDialog
-            name={recruiterCandidateDossier.name}
-            role="STUDENT"
-            loading={recruiterCandidateDossier.loading}
-            error={recruiterCandidateDossier.error}
-            student={recruiterCandidateDossier.data}
-            onClose={() => setRecruiterCandidateDossier(null)}
-          />
-        )}
-        {activeTab === "HELPDESK" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <HelpdeskPortal
-              ctx={{
-                user,
-                fullName,
-                helpdeskTickets,
-                setHelpdeskTickets,
-                hdFilterStatus,
-                setHdFilterStatus,
-                hdSubject,
-                setHdSubject,
-                hdCategory,
-                setHdCategory,
-                hdPriority,
-                setHdPriority,
-                hdDescription,
-                setHdDescription,
-                hdReplyDrafts,
-                setHdReplyDrafts,
-              }}
+          {activeTab === "OVERVIEW" &&
+            user.role === "STUDENT" &&
+            (() => {
+              const prog = computeTrainingAndActivityProgress();
+              return (
+                <StudentOverview
+                  name={user.name || fullName}
+                  training={prog}
+                  quizPassed={prog.domainTrackQuizPassed}
+                  matchingJobs={studentMatchingJobs}
+                  eligibleJobs={studentMatchingJobs.filter(
+                    (j) => evaluateEligibilityForDrive(j).eligible,
+                  )}
+                  applications={myStudentApplications}
+                  interviews={myStudentInterviews}
+                  offers={myStudentOffers}
+                  resumeCount={resumes.length}
+                  hasGradeCard={Boolean(marksheet)}
+                  onNavigate={setActiveTab}
+                />
+              );
+            })()}
+
+          {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
+            <div className="mb-6">
+              <CandidateBoard
+                applications={recruiterScopedApplications}
+                onMove={handleUpdateApplicationStatus}
+                onOpenCandidate={handleOpenRecruiterCandidateDossier}
+              />
+            </div>
+          )}
+
+          {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
+            <StudentApplications
+              applications={myStudentApplications}
+              interviews={myStudentInterviews}
+              offers={myStudentOffers}
+              onRespondToOffer={handleRespondToOffer}
+              alert={placementAlert}
+              onNavigate={setActiveTab}
             />
-          </Suspense>
-        )}
+          )}
+
+          {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
+            <StudentJobs
+              jobs={studentMatchingJobs}
+              applications={myStudentApplications}
+              resumes={resumes}
+              selectedResumeId={selectedResumeIdForApply}
+              onSelectResume={setSelectedResumeIdForApply}
+              evaluate={evaluateEligibilityForDrive}
+              onApply={handleApplyToDrive}
+              alert={jobAlert}
+            />
+          )}
+
+          {(activeTab === "RECRUITER_DRIVES" ||
+            activeTab === "CANDIDATES" ||
+            (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
+                </div>
+              }
+            >
+              <RecruitmentPortal
+                ctx={{
+                  adminCommandAlert,
+                  setAdminCommandAlert,
+                  editingJobId,
+                  setEditingJobId,
+                  editJobDraft,
+                  setEditJobDraft,
+                  handleAdminStartEditJob,
+                  handleAdminSaveEditJob,
+                  handleAdminDeleteJob,
+                  studentSection: "JOBS",
+                  recruiterSection:
+                    activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
+                  activeBacklogs,
+                  activeJdModalJob,
+                  applications,
+                  cgpaInput,
+                  evaluateEligibilityForDrive,
+                  fullName,
+                  getActiveStudentBadges,
+                  getActiveStudentEvaluation,
+                  handleApplyToDrive,
+                  handleCreateNewDrive,
+                  handleJdPdfUpload,
+                  handleOpenRecruiterCandidateDossier,
+                  handleUpdateApplicationStatus,
+                  interviews,
+                  isPlacementReady,
+                  jobAlert,
+                  jobs,
+                  newApplicationDeadline,
+                  newCompany,
+                  newCompensation,
+                  newJdPdfName,
+                  newJdText,
+                  newJobCode,
+                  newJobDomain,
+                  newJobTitle,
+                  newLocation,
+                  newMaxBacklogs,
+                  newMinCgpa,
+                  newOpeningsCount,
+                  newRequireReady,
+                  newRequiredSkillsInput,
+                  newRoleType,
+                  newSelectionRounds,
+                  newWorkMode,
+                  offers,
+                  opportunityDomainFilter,
+                  opportunitySearchQuery,
+                  opportunityTrackFilter,
+                  programLevel,
+                  recruiterShowAllDrives,
+                  recruiterWorkspaceView:
+                    activeTab === "CANDIDATES"
+                      ? "ATS_PIPELINE"
+                      : user.role === "RECRUITER" &&
+                          recruiterWorkspaceView === "ATS_PIPELINE"
+                        ? "MY_DRIVES"
+                        : recruiterWorkspaceView,
+                  registrations,
+                  resolveActiveStudentRoll,
+                  resumes,
+                  selectedResumeIdForApply,
+                  setActiveJdModalJob,
+                  setActiveTab,
+                  setJobAlert,
+                  setNewApplicationDeadline,
+                  setNewCompany,
+                  setNewCompensation,
+                  setNewJdPdfDataUrl,
+                  setNewJdPdfName,
+                  setNewJdText,
+                  setNewJobCode,
+                  setNewJobDomain,
+                  setNewJobTitle,
+                  setNewLocation,
+                  setNewMaxBacklogs,
+                  setNewMinCgpa,
+                  setNewOpeningsCount,
+                  setNewRequireReady,
+                  setNewRequiredSkillsInput,
+                  setNewRoleType,
+                  setNewSelectionRounds,
+                  setNewWorkMode,
+                  setOpportunityDomainFilter,
+                  setOpportunitySearchQuery,
+                  setOpportunityTrackFilter,
+                  setRecruiterWorkspaceView,
+                  setSelectedResumeIdForApply,
+                  studentApplyingTrack,
+                  studentTargetDomain,
+                  user,
+                }}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === "IDENTITY" && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
+                </div>
+              }
+            >
+              <IdentityPortal
+                ctx={{
+                  activeBacklogs,
+                  category,
+                  cgpaInput,
+                  currentCtc,
+                  degreeType,
+                  fullName,
+                  gender,
+                  githubUsername,
+                  handleAddResume,
+                  handleDeleteResume,
+                  handleSaveHandles,
+                  handleSaveRegistration,
+                  handleUploadMarksheet,
+                  handlesSavedBanner,
+                  isWorkingProf,
+                  kaggleUsername,
+                  linkedinId,
+                  marksheet,
+                  marksheetAlert,
+                  marksheetDriveUrl,
+                  mobileNumber,
+                  newResumeDriveUrl,
+                  newResumeTitle,
+                  newTarget,
+                  personalEmail,
+                  presentCompany,
+                  programLevel,
+                  regAlert,
+                  resolveStudentRegMeta,
+                  resumes,
+                  setActiveBacklogs,
+                  setCategory,
+                  setCgpaInput,
+                  setCurrentCtc,
+                  setDegreeType,
+                  setDriveDocPreview,
+                  setFullName,
+                  setGender,
+                  setGithubUsername,
+                  setHandlesSavedBanner,
+                  setIsWorkingProf,
+                  setKaggleUsername,
+                  setLinkedinId,
+                  setMarksheetDriveUrl,
+                  setMobileNumber,
+                  setNewResumeDriveUrl,
+                  setNewResumeTitle,
+                  setNewTarget,
+                  setPersonalEmail,
+                  setPresentCompany,
+                  setProgramLevel,
+                  setStateName,
+                  setWorkDomain,
+                  setWorkLocation,
+                  setYearsExp,
+                  stateName,
+                  studentApplyingTrack,
+                  studentTargetDomain,
+                  user,
+                  vaultAlert,
+                  workDomain,
+                  workLocation,
+                  yearsExp,
+                }}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
+            <QuestionBankExplorerCard
+              questionBank={questionBank}
+              onUpdateQuestion={handleUpdateQuestionInBank}
+              onDeleteQuestion={handleDeleteQuestionFromBank}
+              onDownloadCsv={handleDownloadQuestionBankCsv}
+              title="Quiz question pools"
+              subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
+              showCreateButton={false}
+              readOnly
+            />
+          )}
+
+          {(activeTab === "TRAINING" ||
+            (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
+                </div>
+              }
+            >
+              <TrainingAndVettingPortal
+                ctx={{
+                  questionBanksOnly: activeTab === "QUESTION_BANKS",
+                  activePoolSize,
+                  activeTrack,
+                  examinerSlots,
+                  setExaminerSlots,
+                  registrations,
+                  ingestParsedSlotRows,
+                  activityAlert,
+                  activityCompletedDate,
+                  activityProofUrl,
+                  activitySubmissions,
+                  badges,
+                  bulkImporting,
+                  bulkQDomain,
+                  bulkQMode,
+                  bulkQStatus,
+                  bulkQTrack,
+                  bulkSheetUrl,
+                  commRating,
+                  computeTrainingAndActivityProgress,
+                  coordCsvInputRef,
+                  coordFeedback,
+                  coordTargetRoll,
+                  drawnQuestions,
+                  dsRating,
+                  evalBanner,
+                  evalSkillsets,
+                  evaluations,
+                  examinerNotes,
+                  examinerSlotScope,
+                  formatTimer,
+                  handleAddQuestionToBank,
+                  handleCreateQuestionDirect,
+                  handleUpdateQuestionInBank,
+                  handleDeleteQuestionFromBank,
+                  handleDownloadQuestionBankCsv,
+                  handleAddSingleSlot,
+                  handleBatchTrainingCsvUpload,
+                  handleCoordinatorReviewActivity,
+                  handleCoordinatorUpdateStageScore,
+                  handleDownloadSampleQuestionCsv,
+                  handleDownloadSampleSlotsCsv,
+                  handleDownloadSampleTrainingCsv,
+                  handleDownloadFullTrainingReportCsv,
+                  handleDownloadExaminerVivaReportCsv,
+                  handleDownloadRecruiterDrivesReportCsv,
+                  handleDownloadMasterAllDataCsv,
+                  trainingStagesByRoll,
+                  handleLogActivityPoint,
+                  handlePasteSlotRowsSubmit,
+                  handleQuestionBankFileUpload,
+                  handleQuestionBankSheetUrlImport,
+                  handleSaveExaminerEvaluation,
+                  handleSpreadsheetSlotFileUpload,
+                  handleStartRandomQuiz,
+                  handleSubmitQuiz,
+                  isPlacementReady,
+                  isQuizActive,
+                  manualSlotDate,
+                  manualSlotEmail,
+                  manualSlotInstructor,
+                  manualSlotName,
+                  manualSlotTime,
+                  marksheet,
+                  oneOnOneSlots,
+                  dbSyncStatus,
+                  setOneOnOneSlots,
+                  performingExceptionallyGood,
+                  progRating,
+                  qbBanner,
+                  qbCorrectIdx,
+                  qbDomain,
+                  qbOpt0,
+                  qbOpt1,
+                  qbOpt2,
+                  qbOpt3,
+                  qbPrompt,
+                  qbTrack,
+                  questionBank,
+                  quizAnswers,
+                  quizBanner,
+                  remedialTasksText,
+                  resolveActiveStudentRoll,
+                  resumes,
+                  secondsLeft,
+                  selectedActivityToLog,
+                  selectedSlotIdForEval,
+                  setActiveTrackId,
+                  setActivityCompletedDate,
+                  setActivityProofUrl,
+                  setBulkQDomain,
+                  setBulkQMode,
+                  setBulkQStatus,
+                  setBulkQTrack,
+                  setBulkSheetUrl,
+                  setCommRating,
+                  setCoordTargetRoll,
+                  setDrawnQuestions,
+                  setDriveDocPreview,
+                  setDsRating,
+                  setEvalSkillsets,
+                  setExaminerNotes,
+                  setExaminerSlotScope,
+                  setIsPlacementReady,
+                  setManualSlotDate,
+                  setManualSlotEmail,
+                  setManualSlotInstructor,
+                  setManualSlotName,
+                  setManualSlotTime,
+                  setPerformingExceptionallyGood,
+                  setPreviewSubmission,
+                  setProgRating,
+                  setQbCorrectIdx,
+                  setQbDomain,
+                  setQbOpt0,
+                  setQbOpt1,
+                  setQbOpt2,
+                  setQbOpt3,
+                  setQbPrompt,
+                  setQbTrack,
+                  setQuizAnswers,
+                  setQuizBanner,
+                  setRemedialTasksText,
+                  setSelectedActivityToLog,
+                  setSelectedSlotIdForEval,
+                  setSlotPasteText,
+                  setSlotProgressFilter,
+                  setSlotUploadAlert,
+                  slotPasteText,
+                  slotProgressFilter,
+                  slotUploadAlert,
+                  studentApplyingTrack,
+                  studentTargetDomain,
+                  toggleModuleComplete,
+                  tracks,
+                  trainingStages,
+                  user,
+                }}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
+                </div>
+              }
+            >
+              <PlacementOffersPortal
+                ctx={{
+                  user,
+                  registrations,
+                  newCompany,
+                  jobs,
+                  applications,
+                  interviews,
+                  offers,
+                  placementAlert,
+                  setPlacementAlert,
+                  handleRespondToOffer,
+                  handleUpdateInterviewStatus,
+                  handleIssueOfferLetter,
+                  ofrAppId,
+                  setOfrAppId,
+                  ofrCtcLpa,
+                  setOfrCtcLpa,
+                  ofrJoiningDate,
+                  setOfrJoiningDate,
+                  ofrExpiresAt,
+                  setOfrExpiresAt,
+                  handleScheduleInterview,
+                  ivAppId,
+                  setIvAppId,
+                  ivRoundType,
+                  setIvRoundType,
+                  ivDateTime,
+                  setIvDateTime,
+                  ivMode,
+                  setIvMode,
+                  ivPanelist,
+                  setIvPanelist,
+                  ivMeetingLink,
+                  setIvMeetingLink,
+                }}
+              />
+            </Suspense>
+          )}
+          {activeTab === "ACTIVITY_CATALOGUE" &&
+            (user.role === "ADMIN" ||
+              user.role === "PLACEMENT_COORDINATOR") && (
+              <Suspense
+                fallback={
+                  <div className="p-8 text-center text-sm text-muted">
+                    Loading Activity Catalogue Management...
+                  </div>
+                }
+              >
+                <ActivityCatalogueManagement />
+              </Suspense>
+            )}
+          {(activeTab === "GOVERNANCE" ||
+            activeTab === "ACCOUNTS" ||
+            activeTab === "AUDIT") &&
+            user.role === "ADMIN" && (
+              <Suspense
+                fallback={
+                  <div className="p-8 text-center text-sm text-muted">
+                    Loading...
+                  </div>
+                }
+              >
+                <AdminGovernancePortal
+                  ctx={{
+                    ...adminGovernanceCtx,
+                    adminSection:
+                      activeTab === "ACCOUNTS"
+                        ? "ACCOUNTS"
+                        : activeTab === "AUDIT"
+                          ? "AUDIT"
+                          : "DASHBOARD",
+                  }}
+                />
+              </Suspense>
+            )}
+          {activeTab === "NOTIFICATIONS" &&
+            (user.role === "ADMIN" ||
+              user.role === "PLACEMENT_COORDINATOR") && (
+              <Suspense
+                fallback={
+                  <div className="p-8 text-center text-sm text-muted">
+                    Loading...
+                  </div>
+                }
+              >
+                <NotificationManagementPortal />
+              </Suspense>
+            )}
+
+          <SharedModals
+            ctx={{
+              previewSubmission,
+              setPreviewSubmission,
+              driveDocPreview,
+              setDriveDocPreview,
+            }}
+          />
+
+          {recruiterCandidateDossier && (
+            <ProfileDialog
+              name={recruiterCandidateDossier.name}
+              role="STUDENT"
+              loading={recruiterCandidateDossier.loading}
+              error={recruiterCandidateDossier.error}
+              student={recruiterCandidateDossier.data}
+              onClose={() => setRecruiterCandidateDossier(null)}
+            />
+          )}
+
+          {activeTab === "HELPDESK" && (
+            <Suspense
+              fallback={
+                <div className="p-8 text-center text-sm text-muted">
+                  Loading...
+                </div>
+              }
+            >
+              <HelpdeskPortal
+                ctx={{
+                  user,
+                  fullName,
+                  helpdeskTickets,
+                  setHelpdeskTickets,
+                  hdFilterStatus,
+                  setHdFilterStatus,
+                  hdSubject,
+                  setHdSubject,
+                  hdCategory,
+                  setHdCategory,
+                  hdPriority,
+                  setHdPriority,
+                  hdDescription,
+                  setHdDescription,
+                  hdReplyDrafts,
+                  setHdReplyDrafts,
+                }}
+              />
+            </Suspense>
+          )}
+        </>
+      )}
     </AppShell>
   );
 }

@@ -7,6 +7,10 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from app.main import app
+from app.modules.activities.models import (
+    ActivityCatalogueItem,
+    ActivityCatalogueVersion,
+)
 from app.modules.iam.models import User
 from app.modules.placement.models import OfferLetter, OfferStatus
 from app.modules.portal_state.models import (
@@ -357,7 +361,7 @@ async def test_portal_state_roundtrip_persistence(register_approved_student) -> 
         assert len(initial["trainingStages"]) >= 1
 
         first_stage = dict(initial["trainingStages"][0])
-        first_stage["obtainedMarks"] = 88
+        first_stage["obtainedMarks"] = 18
         first_stage["attemptsUsed"] = 1
         first_stage["statusText"] = "PASSED"
 
@@ -511,7 +515,7 @@ async def test_portal_state_roundtrip_persistence(register_approved_student) -> 
 
         assert data["studentProfile"]["fullName"] == "Priya Nair"
         assert data["studentProfile"]["cgpa"] == "9.12"
-        assert data["trainingStages"][0]["obtainedMarks"] == 88
+        assert data["trainingStages"][0]["obtainedMarks"] == 18
         # An admin-created ticket must not appear in a student's scoped view.
         assert len(data["helpdeskTickets"]) == 0
 
@@ -1418,7 +1422,33 @@ async def test_activity_submission_identity_and_review_protection(register_appro
         )
         assert coordinator_login.status_code == 200
         coordinator_headers = {"Authorization": f"Bearer {coordinator_login.json()['access_token']}"}
+        # Create a published catalogue for activity submissions.
+        async with AsyncSessionLocal() as db:
+            catalogue_version = ActivityCatalogueVersion(
+                version_number=1,
+                source_filename="test_catalogue.csv",
+                source_checksum="a" * 64,
+                status="PUBLISHED",
+                published_at=datetime.now(timezone.utc),
+            )
+            db.add(catalogue_version)
+            await db.flush()
 
+            db.add(
+                ActivityCatalogueItem(
+                    catalogue_version_id=catalogue_version.id,
+                    activity_id="ACTIVITY-001",
+                    activity_type="INTERNSHIP",
+                    domain="COMMON",
+                    topic="Testing",
+                    title="Test Activity",
+                    description="Activity used for submission tests.",
+                    points=7,
+                    platform_url="https://example.com",
+                    is_active=True,
+                )
+            )
+            await db.commit()
         submission = {
             "id": "ACT-SECURITY-001",
             "studentName": "Impersonated Student",
@@ -1451,6 +1481,12 @@ async def test_activity_submission_identity_and_review_protection(register_appro
             assert record.student_name == "Activity Test Student"
             assert record.review_status == "PENDING_COORDINATOR"
             assert record.reviewer_note is None
+            # Verify immutable catalogue snapshots.
+            assert record.activity_title_snapshot == "Test Activity"
+            assert record.activity_points_snapshot == 7
+            assert record.activity_domain_snapshot == "COMMON"
+            assert record.activity_type_snapshot == "INTERNSHIP"
+            assert record.catalogue_version_snapshot == 1
 
         # Coordinator approves the submission
         approved_submission = {

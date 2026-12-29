@@ -132,6 +132,11 @@ def evaluate_student_eligibility(
     if student.is_placed and job.role_type == JobRoleType.FULL_TIME:
         reasons.append("BRULE-21: Student already holds an accepted full-time placement offer.")
 
+    # Internship-track students take internships only; full-time students may take both.
+    track = student.applying_track
+    if job.role_type == JobRoleType.FULL_TIME and track is not None and track.value == "INTERNSHIP":
+        reasons.append("Full-time drives are for students on the full-time track.")
+
     # BRULE-22: Academic standing must be GOOD_STANDING
     if student.academic_standing != AcademicStanding.GOOD_STANDING:
         reasons.append(

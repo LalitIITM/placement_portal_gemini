@@ -1,11 +1,14 @@
 import type {
+  ActivitySubmission,
   ExaminerEvaluationRecord,
   JobDriveItem,
   ProgramLevelOption,
   SkillBadgeItem,
   StudentTrackOption,
   TrainingTrack,
+  TrainingStageScore,
 } from "../types/portal.js";
+import { ACTIVITY_CATALOG } from "../data/seedCatalog.js";
 
 export interface EligibilityContext {
   cgpa: number;
@@ -40,6 +43,29 @@ export function isActivityPointValid(completedDate: string, today = new Date()):
   const done = new Date(`${completedDate.slice(0, 10)}T00:00:00`);
   const oldest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ACTIVITY_POINT_VALID_DAYS);
   return done >= oldest;
+}
+
+/** Points from approved activities that still count. Sending one activity twice does not count twice. */
+export function approvedActivityPoints(
+  submissions: Array<Pick<ActivitySubmission, "activityId" | "reviewStatus" | "completedDate">>,
+  today = new Date(),
+): number {
+  const ids = new Set(
+    submissions
+      .filter((s) => s.reviewStatus === "APPROVED" && isActivityPointValid(s.completedDate, today))
+      .map((s) => s.activityId),
+  );
+  return ACTIVITY_CATALOG.filter((a) => ids.has(a.id)).reduce((sum, a) => sum + a.points, 0);
+}
+
+/** Every stage at its pass mark, and the level total at least passPct. */
+export function isLevelPassed(
+  stages: Array<Pick<TrainingStageScore, "obtainedMarks" | "minRequired" | "maxMarks">>,
+  passPct: number,
+): boolean {
+  const got = stages.reduce((sum, s) => sum + s.obtainedMarks, 0);
+  const max = stages.reduce((sum, s) => sum + s.maxMarks, 0);
+  return max > 0 && stages.every((s) => s.obtainedMarks >= s.minRequired) && got * 100 >= passPct * max;
 }
 
 const LEVEL_LABELS: Record<ProgramLevelOption, string> = {

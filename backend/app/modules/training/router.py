@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -34,7 +34,7 @@ from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/training", tags=["Training & Assessment"])
 
-MAX_QUIZ_ATTEMPTS = 3  # BRULE-12
+MAX_QUIZ_ATTEMPTS = 2  # BRULE-12
 MAX_QUIZ_DURATION_SECONDS = 1800  # 30 minutes
 QUESTIONS_PER_QUIZ = 15  # 15 randomly drawn questions per quiz
 
@@ -429,6 +429,22 @@ async def complete_course_module(
     return {"status": "completed", "module_id": str(module.id)}
 
 
+@router.delete("/modules/{module_id}/complete", status_code=status.HTTP_200_OK)
+async def reopen_course_module(
+    module_id: uuid.UUID,
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.STUDENT)),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    student = await _get_or_create_student(db, principal)
+    await db.execute(
+        delete(ModuleProgress).where(
+            ModuleProgress.student_id == student.id,
+            ModuleProgress.module_id == module_id,
+        )
+    )
+    return {"status": "open", "module_id": str(module_id)}
+
+
 @router.post("/courses/{course_id}/sessions/start", response_model=QuizSessionStartOut)
 async def start_random_quiz_session(
     course_id: uuid.UUID,
@@ -441,6 +457,9 @@ async def start_random_quiz_session(
     course = (await db.execute(select(Course).where(Course.id == course_id))).scalar_one_or_none()
     if course is None:
         raise HTTPException(status_code=404, detail="Training course not found")
+
+    # Two starts at once must not both see a free attempt.
+    await db.execute(select(Student.id).where(Student.id == student.id).with_for_update())
 
     prior_attempts = (
         (
@@ -696,7 +715,7 @@ async def submit_random_quiz_session(
 
     return AttemptResultOut(
         attempt_number=attempt.attempt_number,
-        attempts_remaining=MAX_QUIZ_ATTEMPTS - attempt.attempt_number,
+        attempts_remaining=max(0, MAX_QUIZ_ATTEMPTS - attempt.attempt_number),
         total_questions=total_questions,
         correct_count=correct_count,
         score_pct=score_pct,

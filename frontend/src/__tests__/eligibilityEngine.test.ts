@@ -4,6 +4,8 @@ import {
   evaluateDriveEligibility,
   isActivityPointValid,
   type EligibilityContext,
+  approvedActivityPoints,
+  isLevelPassed,
 } from "../utils/eligibilityEngine.js";
 import { INITIAL_JOBS, INITIAL_TRACKS } from "../data/seedCatalog.js";
 import type { JobDriveItem } from "../types/portal.js";
@@ -155,4 +157,34 @@ test("BRULE-16: activity points count for 180 days", () => {
   const today = new Date(2026, 11, 28);
   assert.equal(isActivityPointValid("2026-07-01", today), true); // 180 days
   assert.equal(isActivityPointValid("2026-06-30", today), false); // 181 days
+});
+
+test("approvedActivityPoints uses the catalogue points and counts each valid activity once", () => {
+  const today = new Date(2026, 11, 29);
+  const sub = (activityId: string, reviewStatus: "APPROVED" | "REJECTED", completedDate = "2026-12-01") => ({
+    activityId,
+    reviewStatus,
+    completedDate,
+  });
+  assert.equal(
+    approvedActivityPoints(
+      [
+        sub("T1-PDSA-3", "APPROVED"), // 4
+        sub("T22-MLC-1", "APPROVED"), // 15
+        sub("T22-MLC-1", "APPROVED"),
+        sub("T1-CLD-1", "REJECTED"),
+        sub("T1-SYS-1", "APPROVED", "2026-01-01"), // expired
+      ],
+      today,
+    ),
+    19,
+  );
+});
+
+test("isLevelPassed needs every stage and the total", () => {
+  const stage = (obtainedMarks: number) => ({ obtainedMarks, minRequired: 14, maxMarks: 20 });
+  assert.equal(isLevelPassed([stage(16), stage(16)], 80), true);
+  assert.equal(isLevelPassed([stage(20), stage(13)], 80), false);
+  assert.equal(isLevelPassed([stage(14), stage(14)], 80), false);
+  assert.equal(isLevelPassed([], 80), false);
 });

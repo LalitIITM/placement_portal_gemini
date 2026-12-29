@@ -1479,7 +1479,7 @@ export const INITIAL_TRACKS: TrainingTrack[] = [
     skillTag: "Data Science Internship Ready",
     passThresholdPct: 75,
     attemptsUsed: 0,
-    maxAttempts: 3,
+    maxAttempts: 2,
     bestScorePct: null,
     modules: [
       {
@@ -1507,7 +1507,7 @@ export const INITIAL_TRACKS: TrainingTrack[] = [
     skillTag: "Production ML & Data Engineering",
     passThresholdPct: 75,
     attemptsUsed: 0,
-    maxAttempts: 3,
+    maxAttempts: 2,
     bestScorePct: null,
     modules: [
       {
@@ -1536,7 +1536,7 @@ export const INITIAL_TRACKS: TrainingTrack[] = [
     skillTag: "Software Dev Internship Ready",
     passThresholdPct: 75,
     attemptsUsed: 0,
-    maxAttempts: 3,
+    maxAttempts: 2,
     bestScorePct: null,
     modules: [
       {
@@ -1564,7 +1564,7 @@ export const INITIAL_TRACKS: TrainingTrack[] = [
     skillTag: "Full-Stack & Distributed SDE",
     passThresholdPct: 75,
     attemptsUsed: 0,
-    maxAttempts: 3,
+    maxAttempts: 2,
     bestScorePct: null,
     modules: [
       {

@@ -2169,6 +2169,21 @@ export default function AuthOnboardingPortal({ ctx }: { ctx: any }) {
               </div>
             )}
 
+            {authMode === "SIGN_UP" && selectedRole === "PLACEMENT_COORDINATOR" && (
+              <div className="field">
+                <label htmlFor="reg-department">Department or office</label>
+                <input
+                  id="reg-department"
+                  className="input"
+                  type="text"
+                  required
+                  value={regOrgOrDept}
+                  onChange={(e) => setRegOrgOrDept(e.target.value)}
+                  placeholder="Placement office, IIT Madras"
+                />
+              </div>
+            )}
+
             {authMode === "SIGN_UP" && selectedRole === "STUDENT" && (
               <div>
                 <label className="label block mb-1.5">

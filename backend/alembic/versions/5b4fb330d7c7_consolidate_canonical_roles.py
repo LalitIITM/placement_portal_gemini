@@ -81,6 +81,11 @@ def _check_no_assignment_conflicts(conn, source_id, target_id, source_name):
 
 
 def upgrade() -> None:
+    if op.get_context().as_sql:
+        raise RuntimeError(
+            "This migration requires online execution because it performs data-dependent role consolidation."
+        )
+
     conn = op.get_bind()
 
     # 1. Find legacy roles that actually need to be merged.
@@ -271,6 +276,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_context().as_sql:
+        raise RuntimeError(
+            "This migration requires online execution because it restores data-dependent role assignments."
+        )
+
     conn = op.get_bind()
 
     # 1. Restore the original seven-value enum.
