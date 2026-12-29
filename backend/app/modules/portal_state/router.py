@@ -39,6 +39,13 @@ from app.modules.portal_state.models import (
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
+from app.modules.portal_state.slot_times import overlaps_any, require_slot_time
+from app.modules.portal_state.training_records import (
+    StageResultIn,
+    apply_stage_results,
+    check_new_proof,
+    stages_by_roll,
+)
 from app.modules.portal_state.viva_rules import list_viva_candidates, viva_booking_blockers
 from app.modules.recruitment.models import (
     ApplicationStatus,
@@ -67,6 +74,8 @@ from app.modules.student.models import (
     StudentTargetDomain,
     WorkDomain,
 )
+from app.modules.training.models import Course, SkillBadge
+from app.modules.training.seed import mirror_question_bank
 from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1/portal-state", tags=["Portal Persistence"])
@@ -794,6 +803,8 @@ class PortalSyncPayload(BaseModel):
     studentProfile: Optional[StudentProfileDTO] = None
     helpdeskTickets: list[HelpdeskTicketDTO] = Field(default_factory=list)
     snapshot: dict[str, Any] = Field(default_factory=dict)
+    # Outside the snapshot, because clients send the snapshot back when they save.
+    studentBadges: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DirectExaminerSlotDTO(BaseModel):
@@ -1212,16 +1223,15 @@ async def get_portal_bootstrap_state(
     if not can_view_training_data:
         global_payload.pop("trainingStagesByRoll", None)
     else:
-        stages_by_roll = global_payload.get("trainingStagesByRoll")
+        # The stored rows win over the snapshot, which only holds what one page last saw.
+        saved = global_payload.get("trainingStagesByRoll")
+        saved = saved if isinstance(saved, dict) else {}
         if not is_staff:
-            if isinstance(stages_by_roll, dict):
-                global_payload["trainingStagesByRoll"] = (
-                    {normalized_roll: stages_by_roll[normalized_roll]}
-                    if normalized_roll in stages_by_roll
-                    else {}
-                )
-            else:
-                global_payload.pop("trainingStagesByRoll", None)
+            saved = {normalized_roll: saved[normalized_roll]} if normalized_roll in saved else {}
+        global_payload["trainingStagesByRoll"] = {
+            **saved,
+            **await stages_by_roll(db, None if is_staff else normalized_roll),
+        }
 
     if is_student:
         examiner_slots = global_payload.get("examinerSlots", [])
@@ -1333,6 +1343,7 @@ async def get_portal_bootstrap_state(
     global_payload["evaluations"] = [
         {
             "id": e.id,
+            "slotId": e.slot_id,
             "studentRoll": e.student_roll,
             "examinerEmail": e.examiner_email,
             "skillsets": e.skillsets or [],
@@ -1347,6 +1358,26 @@ async def get_portal_bootstrap_state(
         }
         for e in eval_rows
     ]
+
+    student_badges: list[dict[str, Any]] = []
+    if is_staff:
+        badge_rows = await db.execute(
+            select(SkillBadge, Course.code, Student.roll_number)
+            .join(Course, SkillBadge.course_id == Course.id)
+            .join(Student, SkillBadge.student_id == Student.id)
+            .order_by(SkillBadge.issued_at)
+        )
+        student_badges = [
+            {
+                "code": badge.verification_code,
+                "courseCode": course_code,
+                "skillName": badge.skill_name,
+                "scorePct": badge.score_pct,
+                "issuedAt": badge.issued_at.isoformat(),
+                "studentRoll": roll_number,
+            }
+            for badge, course_code, roll_number in badge_rows
+        ]
 
     if app_rows:
         global_payload["applications"] = [
@@ -1450,6 +1481,9 @@ async def get_portal_bootstrap_state(
                 iitmEmail=student_user.email,
                 personalEmail=student_row.profile.personal_email or "",
                 mobileNumber=student_row.profile.phone or "",
+                gender=student_row.profile.gender,
+                category=student_row.profile.category,
+                state=student_row.profile.state,
                 cgpa=str(student_row.cgpa),
                 activeBacklogs=student_row.active_backlogs,
                 program=student_row.program,
@@ -1513,6 +1547,7 @@ async def get_portal_bootstrap_state(
             for t in ticket_rows
         ],
         snapshot=global_payload,
+        studentBadges=student_badges,
     )
 
 
@@ -1560,6 +1595,7 @@ async def sync_portal_state(
 
         existing_stages = await _ensure_roll_stages(db, normalized_roll)
         stage_map = {s.stage_id: s for s in existing_stages}
+        changed = []
         for st in payload.trainingStages:
             if st.attemptsUsed > 2:
                 raise HTTPException(
@@ -1567,10 +1603,20 @@ async def sync_portal_state(
                     detail=f"Stage {st.id} exceeds maximum 2 attempts limit (BRULE-09).",
                 )
             rec = stage_map.get(st.id)
-            if rec:
-                rec.obtained_marks = st.obtainedMarks
-                rec.attempts_used = st.attemptsUsed
-                rec.status_text = st.statusText
+            if rec is None or st.attemptsUsed < 1 or rec.evaluation_type == "ONE_ON_ONE":
+                continue
+            is_marks = rec.evaluation_type == "MARKS"
+            if not is_marks and st.statusText not in {"Hire", "No-Hire"}:
+                continue
+            changed.append(
+                StageResultIn(
+                    stageId=st.id,
+                    attempt=st.attemptsUsed,
+                    marks=st.obtainedMarks if is_marks else None,
+                    outcome=None if is_marks else st.statusText,
+                )
+            )
+        await apply_stage_results(db, principal, normalized_roll, existing_stages, changed, None)
 
         # 2. Activity ledger submissions
     if payload.activitySubmissions:
@@ -1580,7 +1626,19 @@ async def sync_portal_state(
 
                 # Students cannot overwrite existing submissions or reviews.
                 if existing:
+                    if existing.student_email.strip().lower() != principal.user.email.strip().lower():
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="This proof was not saved. Submit it again.",
+                        )
                     continue
+                await check_new_proof(
+                    db,
+                    email=principal.user.email,
+                    activity_id=sub.activityId,
+                    proof_url=sub.proofUrl,
+                    completed=sub.completedDate,
+                )
 
                 await db.merge(
                     ActivityPointSubmissionRecord(
@@ -2838,6 +2896,10 @@ async def sync_portal_state(
             if key in snap_copy and any(not isinstance(item, dict) for item in snap_copy[key]):
                 raise HTTPException(status_code=400, detail=f"{key} entries must be objects.")
 
+        old_bank = snap_row.payload.get("questionBank") if snap_row and isinstance(snap_row.payload, dict) else None
+        if "questionBank" in snap_copy and snap_copy["questionBank"] != old_bank:
+            await mirror_question_bank(db, snap_copy["questionBank"])
+
         if snap_row is None:
             db.add(PortalStateSnapshot(scope_key="GLOBAL_PORTAL_STATE", payload=snap_copy))
         else:
@@ -2936,6 +2998,7 @@ async def create_examiner_availability(
                 status_code=422,
                 detail=f"Row {row_number}: slot time is required.",
             )
+        slot_range = require_slot_time(slot_time, row_number)
 
         examiner = (
             await db.execute(
@@ -3006,7 +3069,6 @@ async def create_examiner_availability(
                         func.lower(OneOnOneSlotRecordModel.instructor_email)
                         == examiner.email.strip().lower(),
                         OneOnOneSlotRecordModel.date == date_value,
-                        func.lower(OneOnOneSlotRecordModel.slot_time) == slot_time.casefold(),
                         func.upper(OneOnOneSlotRecordModel.status).in_(
                             ["OPEN", "REQUESTED", "ALLOTTED", "SCHEDULED"]
                         ),
@@ -3015,10 +3077,17 @@ async def create_examiner_availability(
                 )
             )
             .scalars()
-            .first()
+            .all()
         )
 
-        if existing_time is not None:
+        busy_times = [row.slot_time for row in existing_time] + [
+            other["slot_time"]
+            for other in planned
+            if other["instructor_email"] == examiner_key[0] and other["date"] == date_value
+        ]
+        if any(busy.casefold() == slot_time.casefold() for busy in busy_times) or overlaps_any(
+            slot_range, busy_times
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=f"Row {row_number}: examiner already has availability or an appointment at this time.",
@@ -3555,6 +3624,7 @@ async def bulk_allot_examiner_slots(
                 status_code=422,
                 detail=f"Row {row_number}: slot time is required.",
             )
+        slot_range = require_slot_time(slot_time, row_number)
 
         student_stmt = select(Student, User).join(User, Student.user_id == User.id)
 
@@ -3729,8 +3799,7 @@ async def bulk_allot_examiner_slots(
                     .where(
                         OneOnOneSlotRecordModel.instructor_email == examiner.email,
                         OneOnOneSlotRecordModel.date == date_value,
-                        OneOnOneSlotRecordModel.slot_time == slot_time,
-                        OneOnOneSlotRecordModel.status.in_(["REQUESTED", "ALLOTTED", "SCHEDULED"]),
+                        OneOnOneSlotRecordModel.status.in_(["OPEN", "REQUESTED", "ALLOTTED", "SCHEDULED"]),
                     )
                     .with_for_update()
                 )
@@ -3739,7 +3808,20 @@ async def bulk_allot_examiner_slots(
             .all()
         )
 
-        if any(conflict.id != (existing.id if existing else None) for conflict in conflicts):
+        busy_times = [
+            conflict.slot_time
+            for conflict in conflicts
+            if conflict.id != (existing.id if existing else None)
+            # An open slot at exactly this time is the one being allotted.
+            and not (conflict.status == "OPEN" and conflict.slot_time.casefold() == slot_time.casefold())
+        ] + [
+            other_time
+            for other_examiner, other_date, other_time in seen_examiner_slots
+            if (other_examiner, other_date) == examiner_key[:2] and other_time != examiner_key[2]
+        ]
+        if any(busy.casefold() == slot_time.casefold() for busy in busy_times) or overlaps_any(
+            slot_range, busy_times
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=f"Row {row_number}: examiner already has a session at this date and time.",

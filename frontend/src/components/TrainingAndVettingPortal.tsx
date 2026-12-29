@@ -112,6 +112,12 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     setExaminerSlots,
     registrations = [],
     activityAlert,
+    marksReason,
+    dbHydrated,
+    cgpaInput,
+    activeBacklogs,
+    programLevel,
+    setMarksReason,
     activityCompletedDate,
     activityProofUrl,
     activitySubmissions,
@@ -578,15 +584,16 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           !ctx.questionBanksOnly &&
           coordTab === "SLOTS" &&
           (() => {
-            const totalSlots = effectiveOneOnOneSlots.length;
-            const completedSlots = effectiveOneOnOneSlots.filter(
+            const bookedSlots = effectiveOneOnOneSlots.filter((s: any) => s.studentEmail && s.status !== "REQUESTED");
+            const totalSlots = bookedSlots.length;
+            const completedSlots = bookedSlots.filter(
               (s: any) => s.status === "COMPLETED",
             ).length;
             const pendingSlots = totalSlots - completedSlots;
             const readySlots = effectiveOneOnOneSlots.filter(
               (s: any) => s.status === "COMPLETED" && s.isPlacementReady,
             ).length;
-            const filteredSlots = effectiveOneOnOneSlots.filter((s: any) =>
+            const filteredSlots = bookedSlots.filter((s: any) =>
               slotProgressFilter === "ALL"
                 ? true
                 : slotProgressFilter === "SCHEDULED"
@@ -1226,6 +1233,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                 </div>
               ) : (
                 <div className="table-wrap">
+                  {activityAlert && <div className="alert alert-danger m-4" role="status">{activityAlert}</div>}
                   <table className="table">
                     <thead>
                       <tr>
@@ -1363,6 +1371,20 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     {coordFeedback && (
                       <div className={`alert ${coordFeedback.type === "OK" ? "alert-success" : "alert-danger"}`} role="status">
                         <span>{String(coordFeedback.text).replace(/^BRULE-\d+:?\s*/, "")}</span>
+                      </div>
+                    )}
+
+                    {matchedReg && (
+                      <div className="field">
+                        <label htmlFor="marks-reason">Reason for a change</label>
+                        <input
+                          id="marks-reason"
+                          className="input"
+                          maxLength={500}
+                          value={marksReason}
+                          onChange={(e: any) => setMarksReason(e.target.value)}
+                        />
+                        <span className="hint">Only needed when you change a result that is already saved. It goes in the audit log.</span>
                       </div>
                     )}
 
@@ -2462,7 +2484,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             </div>
                             <div className="field">
                               <label htmlFor="act-date">Completed on</label>
-                              <input id="act-date" className="input" type="date" required value={activityCompletedDate} onChange={(e: any) => setActivityCompletedDate(e.target.value)} />
+                              <input id="act-date" className="input" type="date" required max={new Date().toLocaleDateString("en-CA")} value={activityCompletedDate} onChange={(e: any) => setActivityCompletedDate(e.target.value)} />
                             </div>
                           </div>
                         </div>
@@ -2555,9 +2577,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                       )
                     : tracks
                   ).map((t: any) => {
-                    const poolCount = questionBank.filter(
-                      (q: any) => q.domain === t.domain && q.track === t.track,
-                    ).length;
+                    const poolCount =
+                      t.poolSize ??
+                      questionBank.filter(
+                        (q: any) => q.domain === t.domain && q.track === t.track,
+                      ).length;
                     const earned = badges.some(
                       (b: any) => b.courseCode === t.code,
                     );
@@ -2566,7 +2590,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         key={t.id}
                         disabled={isQuizActive}
                         onClick={() => {
-                          setActiveTrackId(t.id);
+                          setActiveTrackId(t.code);
                           setDrawnQuestions([]);
                           setQuizAnswers({});
                           setQuizBanner(null);
@@ -2707,8 +2731,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
                 {!isQuizActive && (
                   <p className="mb-4 text-[13px] text-ink-2">
-                    15 questions, 30 minutes, pass mark {activeTrack.passThresholdPct}%. Leaving the tab during the quiz
-                    fails the attempt.
+                    15 questions, 30 minutes, pass mark {activeTrack.passThresholdPct}%. Starting uses up one try,
+                    and leaving the tab during the quiz fails it.
                   </p>
                 )}
 
@@ -2982,6 +3006,11 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
             })}
             evaluations={evaluations}
             registrations={registrations}
+            loadedStudent={
+              dbHydrated && coordTargetRoll
+                ? { roll: coordTargetRoll, cgpa: cgpaInput, activeBacklogs, programLevel, targetDomain: studentTargetDomain, applyingTrack: studentApplyingTrack }
+                : null
+            }
             selectedSlotId={selectedSlotIdForEval}
             onSelectSlot={(slot) => {
               setSelectedSlotIdForEval(slot.id);

@@ -291,6 +291,8 @@ export interface TrainingTrack {
   attemptsUsed: number;
   maxAttempts: number;
   bestScorePct: number | null;
+  /** Questions in the bank the server draws from. */
+  poolSize?: number;
   modules: CourseModuleItem[];
 }
 

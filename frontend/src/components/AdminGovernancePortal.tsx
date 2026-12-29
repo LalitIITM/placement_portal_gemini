@@ -1,4 +1,5 @@
 import ProfileDialog from "./ProfileDialog";
+import { approvedActivityPoints, isLevelPassed } from "../utils/eligibilityEngine";
 import VivaDetails from "./VivaDetails";
 import { useState } from "react";
 import {
@@ -37,7 +38,6 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
     handleDownloadExaminerVivaReportCsv,
     handleDownloadRecruiterDrivesReportCsv,
     handleDownloadMasterAllDataCsv,
-    trainingStages,
     trainingStagesByRoll,
     activitySubmissions,
     dbSyncStatus,
@@ -192,7 +192,7 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const trainingRows = (studentRegs as RegistrationRequestRecord[]).map((st) => {
     const roll = rollOf(st.email);
-    const stages: any[] = (trainingStagesByRoll && trainingStagesByRoll[roll]) || trainingStages || [];
+    const stages: any[] = trainingStagesByRoll?.[roll] ?? [];
     const sum = (list: any[], key: string) => list.reduce((acc, s) => acc + (s[key] || 0), 0);
     const l1 = stages.filter((s) => s.level === 1);
     const l2 = stages.filter((s) => s.level === 2);
@@ -210,15 +210,13 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
       roll,
       l1Obt,
       l1Max,
-      l1Passed: l1Obt >= Math.round(l1Max * 0.8),
+      l1Passed: isLevelPassed(l1, 80),
       l2Obt,
       l2Max,
-      l2Passed: l2Obt >= Math.round(l2Max * 0.6),
+      l2Passed: isLevelPassed(l2, 60),
       l3Test: l3s1 ? `${l3s1.obtainedMarks} / ${l3s1.maxMarks}` : "not taken",
       l3Mock: l3s2?.statusText ? String(l3s2.statusText).toLowerCase() : "not done",
-      points: subs
-        .filter((s: any) => s.reviewStatus === "APPROVED")
-        .reduce((acc: number, s: any) => acc + (s.pointsAwarded || 5), 0),
+      points: approvedActivityPoints(subs),
       pendingCnt: subs.filter((s: any) => s.reviewStatus === "PENDING_COORDINATOR").length,
       badgeCount: (badges || []).filter(
         (b: any) => !b.studentRoll || String(b.studentRoll).trim().toUpperCase() === roll,

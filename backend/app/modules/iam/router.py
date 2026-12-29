@@ -45,7 +45,12 @@ from app.shared.database import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["IAM & Audit"])
 
-SELF_REGISTERABLE_ROLES = {RoleName.STUDENT, RoleName.RECRUITER, RoleName.EXAMINER}
+SELF_REGISTERABLE_ROLES = {
+    RoleName.STUDENT,
+    RoleName.RECRUITER,
+    RoleName.EXAMINER,
+    RoleName.PLACEMENT_COORDINATOR,
+}
 
 
 class LoginRequest(BaseModel):
@@ -525,7 +530,7 @@ async def register_account(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> PendingRegistrationOut:
-    """Registers a new STUDENT, RECRUITER, or EXAMINER account in PENDING state awaiting Admin approval."""
+    """Registers any account except ADMIN in PENDING state awaiting Admin approval."""
     if payload.role not in SELF_REGISTERABLE_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -534,6 +539,16 @@ async def register_account(
 
     validate_email_for_role(payload.email, payload.role)
     normalized_email = payload.email.strip().lower()
+
+    if payload.role == RoleName.PLACEMENT_COORDINATOR:
+        domain = normalized_email.rsplit("@", 1)[-1]
+        is_iitm = domain == "iitm.ac.in" or domain.endswith(".iitm.ac.in")
+        # ds.study.iitm.ac.in and the like are student addresses.
+        if not is_iitm or domain.endswith(".study.iitm.ac.in"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Coordinator accounts need an IIT Madras staff email address.",
+            )
 
     existing = (
         await db.execute(select(User).where(func.lower(User.email) == normalized_email))

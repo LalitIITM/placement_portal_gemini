@@ -66,12 +66,23 @@ ACTIVITIES = {
 }
 
 
-def _is_current(completed_date: str, today: date) -> bool:
+def activity_is_current(completed_date: str, today: date) -> bool:
     try:
         completed = date.fromisoformat(completed_date[:10])
     except ValueError:
         return False
     return completed >= today - timedelta(days=ACTIVITY_POINT_VALID_DAYS)
+
+
+def level_passed(level: int, stages: dict[str, StudentTrainingStageRecord]) -> bool:
+    """Level 1 or 2: every stage at its pass mark and the level total high enough."""
+    stage_ids, pass_pct = LEVEL_STAGES[level]
+    rows = [stages[stage_id] for stage_id in stage_ids if stage_id in stages]
+    return (
+        len(rows) == len(stage_ids)
+        and all(row.obtained_marks >= row.min_required for row in rows)
+        and sum(row.obtained_marks for row in rows) * 100 >= pass_pct * sum(row.max_marks for row in rows)
+    )
 
 
 def viva_blockers(
@@ -89,15 +100,8 @@ def viva_blockers(
     stages = {stage.stage_id: stage for stage in stage_rows}
     blockers: list[str] = []
 
-    for level, (stage_ids, pass_pct) in LEVEL_STAGES.items():
-        rows = [stages[stage_id] for stage_id in stage_ids if stage_id in stages]
-        total = sum(row.max_marks for row in rows)
-        passed = (
-            len(rows) == len(stage_ids)
-            and all(row.obtained_marks >= row.min_required for row in rows)
-            and sum(row.obtained_marks for row in rows) * 100 >= pass_pct * total
-        )
-        if not passed:
+    for level in LEVEL_STAGES:
+        if not level_passed(level, stages):
             blockers.append(f"Pass Level {level}.")
 
     tech_test, mock = stages.get("L3-S1"), stages.get("L3-S2")
@@ -108,7 +112,7 @@ def viva_blockers(
 
     today = datetime.now(INDIA).date()
     # Each activity counts once, however many times it was submitted.
-    earned = {row.activity_id for row in approved_points if has_viva or _is_current(row.completed_date, today)}
+    earned = {row.activity_id for row in approved_points if has_viva or activity_is_current(row.completed_date, today)}
     domain = student.target_domain.value if student.target_domain else None
     points = {"TABLE_1": 0, "TABLE_2": 0, "TABLE_3": 0}
     for activity_id in earned & ACTIVITIES.keys():

@@ -542,6 +542,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 <div className="field">
                   <label htmlFor="pf-gender">Gender</label>
                   <select id="pf-gender" className="select" value={gender} onChange={(e) => setGender(e.target.value)}>
+                    {!gender && <option value="">Not given</option>}
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -551,6 +552,7 @@ export default function IdentityPortal({ ctx }: { ctx: any }) {
                 <div className="field">
                   <label htmlFor="pf-state">State</label>
                   <select id="pf-state" className="select" value={stateName} onChange={(e) => setStateName(e.target.value)}>
+                    {!stateName && <option value="">Not given</option>}
                     {INDIAN_STATES.map((st: string) => (
                       <option key={st} value={st}>
                         {st}
