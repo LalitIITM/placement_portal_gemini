@@ -4,7 +4,11 @@ import {
   normalizePhoneNumber,
   parseGoogleDriveLink,
 } from "./utils/validation";
-import { evaluateDriveEligibility, isActivityPointValid, type EligibilityResult } from "./utils/eligibilityEngine";
+import {
+  evaluateDriveEligibility,
+  isActivityPointValid,
+  type EligibilityResult,
+} from "./utils/eligibilityEngine";
 import * as XLSX from "xlsx";
 import React, {
   lazy,
@@ -33,8 +37,12 @@ import {
   ScrollText,
   UserRound,
   Users,
+  FileSpreadsheet,
 } from "lucide-react";
-import AppShell, { type NavEntry, type SearchItem } from "./components/layout/AppShell";
+import AppShell, {
+  type NavEntry,
+  type SearchItem,
+} from "./components/layout/AppShell";
 import StudentOverview from "./components/StudentOverview";
 import StudentJobs from "./components/StudentJobs";
 import StudentApplications from "./components/StudentApplications";
@@ -44,6 +52,7 @@ import {
   fromBackendRole,
   toBackendRole,
   type ActiveTab,
+  type ActivityCatalogItem,
   type ActivitySubmission,
   type AppStatusOption,
   type AuditEntry,
@@ -107,6 +116,9 @@ export { ACTIVITY_CATALOG };
 
 const AdminGovernancePortal = lazy(
   () => import("./components/AdminGovernancePortal"),
+);
+const ActivityCatalogueManagement = lazy(
+  () => import("./components/ActivityCatalogueManagement"),
 );
 const TrainingAndVettingPortal = lazy(
   () => import("./components/TrainingAndVettingPortal"),
@@ -479,7 +491,7 @@ export default function App() {
         (s) => s.reviewStatus === "PENDING_COORDINATOR",
       );
       const approvedPts = approvedSubs.reduce((acc, s) => {
-        const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
+        const cat = activityCatalogue.find((c) => c.id === s.activityId);
         return acc + (cat?.points || 0);
       }, 0);
 
@@ -524,7 +536,7 @@ export default function App() {
         pendingSubs.length,
         subs
           .map((s) => {
-            const cat = ACTIVITY_CATALOG.find((c) => c.id === s.activityId);
+            const cat = activityCatalogue.find((c) => c.id === s.activityId);
             return `${cat?.title || s.activityId} [${s.reviewStatus}]`;
           })
           .join(" | "),
@@ -982,7 +994,7 @@ export default function App() {
           .reduce(
             (acc, sub) =>
               acc +
-              (ACTIVITY_CATALOG.find((c) => c.id === sub.activityId)?.points ||
+              (activityCatalogue.find((c) => c.id === sub.activityId)?.points ||
                 0),
             0,
           );
@@ -1137,7 +1149,9 @@ export default function App() {
   const isPersistedUuid = (val: string) =>
     val.includes("-") && val.length >= 32;
 
-  const handleAdminCreateUser = async (e: React.FormEvent): Promise<boolean> => {
+  const handleAdminCreateUser = async (
+    e: React.FormEvent,
+  ): Promise<boolean> => {
     e.preventDefault();
     if (
       !adminNewFullName.trim() ||
@@ -1548,6 +1562,12 @@ export default function App() {
   const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<
     Record<string, TrainingStageScore[]>
   >({});
+  const [activityCatalogue, setActivityCatalogue] = useState<
+    ActivityCatalogItem[]
+  >([]);
+  const [, setActivityCatalogueVersion] = useState<number | null>(null);
+  const [, setActivityCatalogueLoading] = useState(false);
+
   const [activitySubmissions, setActivitySubmissions] = useState<
     ActivitySubmission[]
   >([]);
@@ -2099,8 +2119,7 @@ export default function App() {
     "HYBRID" | "ONSITE" | "REMOTE"
   >("HYBRID");
   const [newOpeningsCount, setNewOpeningsCount] = useState("1");
-  const [newApplicationDeadline, setNewApplicationDeadline] =
-    useState("");
+  const [newApplicationDeadline, setNewApplicationDeadline] = useState("");
   const [newSelectionRounds, setNewSelectionRounds] = useState("");
   const [newRequiredSkillsInput, setNewRequiredSkillsInput] = useState("");
   const [newMaxBacklogs, setNewMaxBacklogs] = useState("0");
@@ -2351,9 +2370,7 @@ export default function App() {
               orgOrDept: String(r.organization_or_dept || "IITM BS Portal"),
               status:
                 (r.approval_status as RegistrationApprovalStatus) || "PENDING",
-              submittedAt: r.created_at
-                ? formatDate(r.created_at)
-                : "—",
+              submittedAt: r.created_at ? formatDate(r.created_at) : "—",
               recruiterProfileDetails: r.recruiter_profile
                 ? (r.recruiter_profile as RecruiterOnboardingDetails)
                 : undefined,
@@ -2465,6 +2482,52 @@ export default function App() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
+        setActivityCatalogueLoading(true);
+
+        try {
+          const catalogueRes = await apiFetch(
+            "/api/v1/activities/catalogue/current",
+          );
+
+          if (catalogueRes.ok) {
+            const catalogueData = await catalogueRes.json();
+
+            if (!cancelled) {
+              const mappedActivities: ActivityCatalogItem[] = (
+                Array.isArray(catalogueData.activities)
+                  ? catalogueData.activities
+                  : []
+              ).map((item: Record<string, unknown>) => ({
+                id: String(item.activity_id),
+                table:
+                  item.domain === "COMMON"
+                    ? "TABLE_1"
+                    : item.type === "INTERNSHIP"
+                      ? "TABLE_2"
+                      : "TABLE_3",
+                domain: item.domain as ActivityCatalogItem["domain"],
+                topic: String(item.topic || ""),
+                title: String(item.title || ""),
+                description: String(item.description || ""),
+                points: Number(item.points || 0),
+                platformHint: String(item.platform_url || ""),
+              }));
+
+              setActivityCatalogue(mappedActivities);
+              setActivityCatalogueVersion(
+                typeof catalogueData.version_number === "number"
+                  ? catalogueData.version_number
+                  : null,
+              );
+            }
+          }
+        } catch (error) {
+          console.error("Failed to load activity catalogue:", error);
+        } finally {
+          if (!cancelled) {
+            setActivityCatalogueLoading(false);
+          }
+        }
 
         const snap = data.snapshot || {};
         const snapByRoll: Record<string, TrainingStageScore[]> =
@@ -5779,23 +5842,27 @@ export default function App() {
         .map((sub) => sub.activityId),
     );
 
-    const table1Points = ACTIVITY_CATALOG.filter(
-      (a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table1Points = activityCatalogue
+      .filter((a) => a.table === "TABLE_1" && validSubmittedIds.has(a.id))
+      .reduce((sum, a) => sum + a.points, 0);
 
-    const table2Points = ACTIVITY_CATALOG.filter(
-      (a) =>
-        a.table === "TABLE_2" &&
-        a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table2Points = activityCatalogue
+      .filter(
+        (a) =>
+          a.table === "TABLE_2" &&
+          a.domain === studentTargetDomain &&
+          validSubmittedIds.has(a.id),
+      )
+      .reduce((sum, a) => sum + a.points, 0);
 
-    const table3Points = ACTIVITY_CATALOG.filter(
-      (a) =>
-        a.table === "TABLE_3" &&
-        a.domain === studentTargetDomain &&
-        validSubmittedIds.has(a.id),
-    ).reduce((sum, a) => sum + a.points, 0);
+    const table3Points = activityCatalogue
+      .filter(
+        (a) =>
+          a.table === "TABLE_3" &&
+          a.domain === studentTargetDomain &&
+          validSubmittedIds.has(a.id),
+      )
+      .reduce((sum, a) => sum + a.points, 0);
 
     const requiredTotalPoints = studentApplyingTrack === "INTERNSHIP" ? 25 : 50;
     const earnedPointsForTrack =
@@ -5893,7 +5960,7 @@ export default function App() {
       );
       return;
     }
-    const item = ACTIVITY_CATALOG.find((a) => a.id === selectedActivityToLog);
+    const item = activityCatalogue.find((a) => a.id === selectedActivityToLog);
     if (!item) return;
 
     const cleanLabel =
@@ -6635,7 +6702,8 @@ export default function App() {
         j.companyName.toLowerCase().includes(recruiterCompanyKey)),
   ).length;
   const openHelpdeskCount = helpdeskTickets.filter(
-    (t) => t.status !== "RESOLVED" &&
+    (t) =>
+      t.status !== "RESOLVED" &&
       t.status !== "CLOSED" &&
       (user.role === "ADMIN" ||
         user.role === "PLACEMENT_COORDINATOR" ||
@@ -6685,7 +6753,8 @@ export default function App() {
   const shellSearchItems: SearchItem[] = (() => {
     if (isQuizActive) return [];
     const items: SearchItem[] = [];
-    const roleTypeLabel = (t: string) => (t === "FULL_TIME" ? "Full-time" : "Internship");
+    const roleTypeLabel = (t: string) =>
+      t === "FULL_TIME" ? "Full-time" : "Internship";
     if (user.role !== "EXAMINER") {
       const visibleJobs =
         user.role === "RECRUITER"
@@ -6813,17 +6882,32 @@ export default function App() {
       },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+      },
     ],
     EXAMINER: [
       { group: "Evaluation" },
       { tab: "TRAINING", label: "Viva sessions", icon: ClipboardCheck },
       { tab: "QUESTION_BANKS", label: "Question banks", icon: Library },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+      },
     ],
     PLACEMENT_COORDINATOR: [
       { group: "Training" },
+      {
+        tab: "ACTIVITY_CATALOGUE",
+        label: "Activity Catalogue",
+        icon: FileSpreadsheet,
+      },
       {
         tab: "TRAINING",
         label: "Training review",
@@ -6835,7 +6919,13 @@ export default function App() {
       { group: "Communication" },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
       { group: "Support" },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        todo: true,
+      },
     ],
     ADMIN: [
       { group: "Overview" },
@@ -6848,9 +6938,19 @@ export default function App() {
         todo: true,
       },
       { group: "Placements" },
-      { tab: "RECRUITMENT", label: "Job drives", icon: Briefcase, count: jobs.length },
+      {
+        tab: "RECRUITMENT",
+        label: "Job drives",
+        icon: Briefcase,
+        count: jobs.length,
+      },
       { tab: "PLACEMENT", label: "Interviews and offers", icon: CalendarCheck },
       { group: "Training" },
+      {
+        tab: "ACTIVITY_CATALOGUE",
+        label: "Activity Catalogue",
+        icon: FileSpreadsheet,
+      },
       {
         tab: "TRAINING",
         label: "Training review",
@@ -6862,7 +6962,13 @@ export default function App() {
       { group: "Governance" },
       { tab: "AUDIT", label: "Audit log", icon: ScrollText },
       { tab: "NOTIFICATIONS", label: "Notifications", icon: Bell },
-      { tab: "HELPDESK", label: "Helpdesk", icon: LifeBuoy, count: openHelpdeskCount, todo: true },
+      {
+        tab: "HELPDESK",
+        label: "Helpdesk",
+        icon: LifeBuoy,
+        count: openHelpdeskCount,
+        todo: true,
+      },
     ],
   };
 
@@ -6926,7 +7032,9 @@ export default function App() {
 
   const isStaffRole =
     user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR";
-  const pageHeads: Partial<Record<ActiveTab, { title: string; description: string }>> = {
+  const pageHeads: Partial<
+    Record<ActiveTab, { title: string; description: string }>
+  > = {
     IDENTITY: {
       title: "My profile",
       description:
@@ -6959,7 +7067,8 @@ export default function App() {
           }
         : {
             title: "Job drives",
-            description: "Every drive on the portal and the students who applied.",
+            description:
+              "Every drive on the portal and the students who applied.",
           },
     RECRUITER_COMPANY: {
       title: "Company profile",
@@ -6996,7 +7105,8 @@ export default function App() {
     },
     NOTIFICATIONS: {
       title: "Notifications",
-      description: "Send notices to students and staff, and see who has read them.",
+      description:
+        "Send notices to students and staff, and see who has read them.",
     },
     GOVERNANCE: {
       title: "Dashboard",
@@ -7019,6 +7129,11 @@ export default function App() {
         ? "Answer questions from students, recruiters and examiners."
         : "Ask the placement office a question and follow the replies.",
     },
+    ACTIVITY_CATALOGUE: {
+      title: "Activity Catalogue",
+      description:
+        "Download, validate and publish the activity catalogue used for student activity-point submissions.",
+    },
   };
   const pageHead = pageHeads[activeTab];
 
@@ -7040,7 +7155,11 @@ export default function App() {
             className={`sync${dbSyncStatus === "SYNCED" || dbSyncStatus === "SYNCING" ? "" : " fail"}`}
             role="status"
           >
-            {dbSyncStatus === "SYNCED" ? <Check /> : dbSyncStatus === "SYNCING" ? null : <CloudOff />}
+            {dbSyncStatus === "SYNCED" ? (
+              <Check />
+            ) : dbSyncStatus === "SYNCING" ? null : (
+              <CloudOff />
+            )}
             {dbSyncStatus === "SYNCED"
               ? "Saved"
               : dbSyncStatus === "SYNCING"
@@ -7048,7 +7167,10 @@ export default function App() {
                 : "Not saved"}
           </span>
           {isPlaced && (
-            <span className="badge badge-success" title="Placed students can't apply to more full-time drives">
+            <span
+              className="badge badge-success"
+              title="Placed students can't apply to more full-time drives"
+            >
               Placed
             </span>
           )}
@@ -7063,34 +7185,34 @@ export default function App() {
           </div>
         </div>
       )}
-        {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <RecruiterCompanyPortal
-              ctx={{
-                user,
-                registrations,
-                setRegistrations,
-                editingRecruiterProfile,
-                setEditingRecruiterProfile,
-                recruiterEditDraft,
-                setRecruiterEditDraft,
-                setActiveTab,
-                appendAudit,
-                jobs,
-                applications,
-                offers,
-              }}
-            />
-          </Suspense>
-        )}
+      {activeTab === "RECRUITER_COMPANY" && user.role === "RECRUITER" && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <RecruiterCompanyPortal
+            ctx={{
+              user,
+              registrations,
+              setRegistrations,
+              editingRecruiterProfile,
+              setEditingRecruiterProfile,
+              recruiterEditDraft,
+              setRecruiterEditDraft,
+              setActiveTab,
+              appendAudit,
+              jobs,
+              applications,
+              offers,
+            }}
+          />
+        </Suspense>
+      )}
 
-        {activeTab === "OVERVIEW" && user.role === "STUDENT" && (() => {
+      {activeTab === "OVERVIEW" &&
+        user.role === "STUDENT" &&
+        (() => {
           const prog = computeTrainingAndActivityProgress();
           return (
             <StudentOverview
@@ -7111,495 +7233,448 @@ export default function App() {
           );
         })()}
 
-        {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
-          <div className="mb-6">
-            <CandidateBoard
-              applications={recruiterScopedApplications}
-              onMove={handleUpdateApplicationStatus}
-              onOpenCandidate={handleOpenRecruiterCandidateDossier}
-            />
-          </div>
-        )}
-
-        {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
-          <StudentApplications
-            applications={myStudentApplications}
-            interviews={myStudentInterviews}
-            offers={myStudentOffers}
-            onRespondToOffer={handleRespondToOffer}
-            alert={placementAlert}
-            onNavigate={setActiveTab}
+      {activeTab === "CANDIDATES" && user.role === "RECRUITER" && (
+        <div className="mb-6">
+          <CandidateBoard
+            applications={recruiterScopedApplications}
+            onMove={handleUpdateApplicationStatus}
+            onOpenCandidate={handleOpenRecruiterCandidateDossier}
           />
-        )}
+        </div>
+      )}
 
-        {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
-          <StudentJobs
-            jobs={studentMatchingJobs}
-            applications={myStudentApplications}
-            resumes={resumes}
-            selectedResumeId={selectedResumeIdForApply}
-            onSelectResume={setSelectedResumeIdForApply}
-            evaluate={evaluateEligibilityForDrive}
-            onApply={handleApplyToDrive}
-            alert={jobAlert}
-          />
-        )}
-
-        {(activeTab === "RECRUITER_DRIVES" ||
-          activeTab === "CANDIDATES" ||
-          (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <RecruitmentPortal
-              ctx={{
-                adminCommandAlert,
-                setAdminCommandAlert,
-                editingJobId,
-                setEditingJobId,
-                editJobDraft,
-                setEditJobDraft,
-                handleAdminStartEditJob,
-                handleAdminSaveEditJob,
-                handleAdminDeleteJob,
-                studentSection: "JOBS",
-                recruiterSection: activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
-                activeBacklogs,
-                activeJdModalJob,
-                applications,
-                cgpaInput,
-                evaluateEligibilityForDrive,
-                fullName,
-                getActiveStudentBadges,
-                getActiveStudentEvaluation,
-                handleApplyToDrive,
-                handleCreateNewDrive,
-                handleJdPdfUpload,
-                handleOpenRecruiterCandidateDossier,
-                handleUpdateApplicationStatus,
-                interviews,
-                isPlacementReady,
-                jobAlert,
-                jobs,
-                newApplicationDeadline,
-                newCompany,
-                newCompensation,
-                newJdPdfName,
-                newJdText,
-                newJobCode,
-                newJobDomain,
-                newJobTitle,
-                newLocation,
-                newMaxBacklogs,
-                newMinCgpa,
-                newOpeningsCount,
-                newRequireReady,
-                newRequiredSkillsInput,
-                newRoleType,
-                newSelectionRounds,
-                newWorkMode,
-                offers,
-                opportunityDomainFilter,
-                opportunitySearchQuery,
-                opportunityTrackFilter,
-                programLevel,
-                recruiterShowAllDrives,
-                recruiterWorkspaceView:
-                  activeTab === "CANDIDATES"
-                    ? "ATS_PIPELINE"
-                    : user.role === "RECRUITER" &&
-                        recruiterWorkspaceView === "ATS_PIPELINE"
-                      ? "MY_DRIVES"
-                      : recruiterWorkspaceView,
-                registrations,
-                resolveActiveStudentRoll,
-                resumes,
-                selectedResumeIdForApply,
-                setActiveJdModalJob,
-                setActiveTab,
-                setJobAlert,
-                setNewApplicationDeadline,
-                setNewCompany,
-                setNewCompensation,
-                setNewJdPdfDataUrl,
-                setNewJdPdfName,
-                setNewJdText,
-                setNewJobCode,
-                setNewJobDomain,
-                setNewJobTitle,
-                setNewLocation,
-                setNewMaxBacklogs,
-                setNewMinCgpa,
-                setNewOpeningsCount,
-                setNewRequireReady,
-                setNewRequiredSkillsInput,
-                setNewRoleType,
-                setNewSelectionRounds,
-                setNewWorkMode,
-                setOpportunityDomainFilter,
-                setOpportunitySearchQuery,
-                setOpportunityTrackFilter,
-                setRecruiterWorkspaceView,
-                setSelectedResumeIdForApply,
-                studentApplyingTrack,
-                studentTargetDomain,
-                user,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "IDENTITY" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <IdentityPortal
-              ctx={{
-                activeBacklogs,
-                category,
-                cgpaInput,
-                currentCtc,
-                degreeType,
-                fullName,
-                gender,
-                githubUsername,
-                handleAddResume,
-                handleDeleteResume,
-                handleSaveHandles,
-                handleSaveRegistration,
-                handleUploadMarksheet,
-                handlesSavedBanner,
-                isWorkingProf,
-                kaggleUsername,
-                linkedinId,
-                marksheet,
-                marksheetAlert,
-                marksheetDriveUrl,
-                mobileNumber,
-                newResumeDriveUrl,
-                newResumeTitle,
-                newTarget,
-                personalEmail,
-                presentCompany,
-                programLevel,
-                regAlert,
-                resolveStudentRegMeta,
-                resumes,
-                setActiveBacklogs,
-                setCategory,
-                setCgpaInput,
-                setCurrentCtc,
-                setDegreeType,
-                setDriveDocPreview,
-                setFullName,
-                setGender,
-                setGithubUsername,
-                setHandlesSavedBanner,
-                setIsWorkingProf,
-                setKaggleUsername,
-                setLinkedinId,
-                setMarksheetDriveUrl,
-                setMobileNumber,
-                setNewResumeDriveUrl,
-                setNewResumeTitle,
-                setNewTarget,
-                setPersonalEmail,
-                setPresentCompany,
-                setProgramLevel,
-                setStateName,
-                setWorkDomain,
-                setWorkLocation,
-                setYearsExp,
-                stateName,
-                studentApplyingTrack,
-                studentTargetDomain,
-                user,
-                vaultAlert,
-                workDomain,
-                workLocation,
-                yearsExp,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
-          <QuestionBankExplorerCard
-            questionBank={questionBank}
-            onUpdateQuestion={handleUpdateQuestionInBank}
-            onDeleteQuestion={handleDeleteQuestionFromBank}
-            onDownloadCsv={handleDownloadQuestionBankCsv}
-            title="Quiz question pools"
-            subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
-            showCreateButton={false}
-            readOnly
-          />
-        )}
-
-        {(activeTab === "TRAINING" ||
-          (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <TrainingAndVettingPortal
-              ctx={{
-                questionBanksOnly: activeTab === "QUESTION_BANKS",
-                activePoolSize,
-                activeTrack,
-                examinerSlots,
-                setExaminerSlots,
-                registrations,
-                ingestParsedSlotRows,
-                activityAlert,
-                activityCompletedDate,
-                activityProofUrl,
-                activitySubmissions,
-                badges,
-                bulkImporting,
-                bulkQDomain,
-                bulkQMode,
-                bulkQStatus,
-                bulkQTrack,
-                bulkSheetUrl,
-                commRating,
-                computeTrainingAndActivityProgress,
-                coordCsvInputRef,
-                coordFeedback,
-                coordTargetRoll,
-                drawnQuestions,
-                dsRating,
-                evalBanner,
-                evalSkillsets,
-                evaluations,
-                examinerNotes,
-                examinerSlotScope,
-                formatTimer,
-                handleAddQuestionToBank,
-                handleCreateQuestionDirect,
-                handleUpdateQuestionInBank,
-                handleDeleteQuestionFromBank,
-                handleDownloadQuestionBankCsv,
-                handleAddSingleSlot,
-                handleBatchTrainingCsvUpload,
-                handleCoordinatorReviewActivity,
-                handleCoordinatorUpdateStageScore,
-                handleDownloadSampleQuestionCsv,
-                handleDownloadSampleSlotsCsv,
-                handleDownloadSampleTrainingCsv,
-                handleDownloadFullTrainingReportCsv,
-                handleDownloadExaminerVivaReportCsv,
-                handleDownloadRecruiterDrivesReportCsv,
-                handleDownloadMasterAllDataCsv,
-                trainingStagesByRoll,
-                handleLogActivityPoint,
-                handlePasteSlotRowsSubmit,
-                handleQuestionBankFileUpload,
-                handleQuestionBankSheetUrlImport,
-                handleSaveExaminerEvaluation,
-                handleSpreadsheetSlotFileUpload,
-                handleStartRandomQuiz,
-                handleSubmitQuiz,
-                isPlacementReady,
-                isQuizActive,
-                manualSlotDate,
-                manualSlotEmail,
-                manualSlotInstructor,
-                manualSlotName,
-                manualSlotTime,
-                marksheet,
-                oneOnOneSlots,
-                dbSyncStatus,
-                setOneOnOneSlots,
-                performingExceptionallyGood,
-                progRating,
-                qbBanner,
-                qbCorrectIdx,
-                qbDomain,
-                qbOpt0,
-                qbOpt1,
-                qbOpt2,
-                qbOpt3,
-                qbPrompt,
-                qbTrack,
-                questionBank,
-                quizAnswers,
-                quizBanner,
-                remedialTasksText,
-                resolveActiveStudentRoll,
-                resumes,
-                secondsLeft,
-                selectedActivityToLog,
-                selectedSlotIdForEval,
-                setActiveTrackId,
-                setActivityCompletedDate,
-                setActivityProofUrl,
-                setBulkQDomain,
-                setBulkQMode,
-                setBulkQStatus,
-                setBulkQTrack,
-                setBulkSheetUrl,
-                setCommRating,
-                setCoordTargetRoll,
-                setDrawnQuestions,
-                setDriveDocPreview,
-                setDsRating,
-                setEvalSkillsets,
-                setExaminerNotes,
-                setExaminerSlotScope,
-                setIsPlacementReady,
-                setManualSlotDate,
-                setManualSlotEmail,
-                setManualSlotInstructor,
-                setManualSlotName,
-                setManualSlotTime,
-                setPerformingExceptionallyGood,
-                setPreviewSubmission,
-                setProgRating,
-                setQbCorrectIdx,
-                setQbDomain,
-                setQbOpt0,
-                setQbOpt1,
-                setQbOpt2,
-                setQbOpt3,
-                setQbPrompt,
-                setQbTrack,
-                setQuizAnswers,
-                setQuizBanner,
-                setRemedialTasksText,
-                setSelectedActivityToLog,
-                setSelectedSlotIdForEval,
-                setSlotPasteText,
-                setSlotProgressFilter,
-                setSlotUploadAlert,
-                slotPasteText,
-                slotProgressFilter,
-                slotUploadAlert,
-                studentApplyingTrack,
-                studentTargetDomain,
-                toggleModuleComplete,
-                tracks,
-                trainingStages,
-                user,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-sm text-muted">
-                Loading...
-              </div>
-            }
-          >
-            <PlacementOffersPortal
-              ctx={{
-                user,
-                registrations,
-                newCompany,
-                jobs,
-                applications,
-                interviews,
-                offers,
-                placementAlert,
-                setPlacementAlert,
-                handleRespondToOffer,
-                handleUpdateInterviewStatus,
-                handleIssueOfferLetter,
-                ofrAppId,
-                setOfrAppId,
-                ofrCtcLpa,
-                setOfrCtcLpa,
-                ofrJoiningDate,
-                setOfrJoiningDate,
-                ofrExpiresAt,
-                setOfrExpiresAt,
-                handleScheduleInterview,
-                ivAppId,
-                setIvAppId,
-                ivRoundType,
-                setIvRoundType,
-                ivDateTime,
-                setIvDateTime,
-                ivMode,
-                setIvMode,
-                ivPanelist,
-                setIvPanelist,
-                ivMeetingLink,
-                setIvMeetingLink,
-              }}
-            />
-          </Suspense>
-        )}
-
-        {(activeTab === "GOVERNANCE" ||
-          activeTab === "ACCOUNTS" ||
-          activeTab === "AUDIT") &&
-          user.role === "ADMIN" && (
-            <Suspense
-              fallback={
-                <div className="p-8 text-center text-sm text-muted">Loading...</div>
-              }
-            >
-              <AdminGovernancePortal
-                ctx={{
-                  ...adminGovernanceCtx,
-                  adminSection:
-                    activeTab === "ACCOUNTS"
-                      ? "ACCOUNTS"
-                      : activeTab === "AUDIT"
-                        ? "AUDIT"
-                        : "DASHBOARD",
-                }}
-              />
-            </Suspense>
-          )}
-
-        {activeTab === "NOTIFICATIONS" &&
-          (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
-            <Suspense
-              fallback={
-                <div className="p-8 text-center text-sm text-muted">
-                  Loading...
-                </div>
-              }
-            >
-              <NotificationManagementPortal />
-            </Suspense>
-          )}
-
-        <SharedModals
-          ctx={{
-            previewSubmission,
-            setPreviewSubmission,
-            driveDocPreview,
-            setDriveDocPreview,
-          }}
+      {activeTab === "APPLICATIONS" && user.role === "STUDENT" && (
+        <StudentApplications
+          applications={myStudentApplications}
+          interviews={myStudentInterviews}
+          offers={myStudentOffers}
+          onRespondToOffer={handleRespondToOffer}
+          alert={placementAlert}
+          onNavigate={setActiveTab}
         />
-        {recruiterCandidateDossier && (
-          <ProfileDialog
-            name={recruiterCandidateDossier.name}
-            role="STUDENT"
-            loading={recruiterCandidateDossier.loading}
-            error={recruiterCandidateDossier.error}
-            student={recruiterCandidateDossier.data}
-            onClose={() => setRecruiterCandidateDossier(null)}
+      )}
+
+      {activeTab === "RECRUITMENT" && user.role === "STUDENT" && (
+        <StudentJobs
+          jobs={studentMatchingJobs}
+          applications={myStudentApplications}
+          resumes={resumes}
+          selectedResumeId={selectedResumeIdForApply}
+          onSelectResume={setSelectedResumeIdForApply}
+          evaluate={evaluateEligibilityForDrive}
+          onApply={handleApplyToDrive}
+          alert={jobAlert}
+        />
+      )}
+
+      {(activeTab === "RECRUITER_DRIVES" ||
+        activeTab === "CANDIDATES" ||
+        (activeTab === "RECRUITMENT" && user.role !== "STUDENT")) && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <RecruitmentPortal
+            ctx={{
+              adminCommandAlert,
+              setAdminCommandAlert,
+              editingJobId,
+              setEditingJobId,
+              editJobDraft,
+              setEditJobDraft,
+              handleAdminStartEditJob,
+              handleAdminSaveEditJob,
+              handleAdminDeleteJob,
+              studentSection: "JOBS",
+              recruiterSection:
+                activeTab === "CANDIDATES" ? "CANDIDATES" : "DRIVES",
+              activeBacklogs,
+              activeJdModalJob,
+              applications,
+              cgpaInput,
+              evaluateEligibilityForDrive,
+              fullName,
+              getActiveStudentBadges,
+              getActiveStudentEvaluation,
+              handleApplyToDrive,
+              handleCreateNewDrive,
+              handleJdPdfUpload,
+              handleOpenRecruiterCandidateDossier,
+              handleUpdateApplicationStatus,
+              interviews,
+              isPlacementReady,
+              jobAlert,
+              jobs,
+              newApplicationDeadline,
+              newCompany,
+              newCompensation,
+              newJdPdfName,
+              newJdText,
+              newJobCode,
+              newJobDomain,
+              newJobTitle,
+              newLocation,
+              newMaxBacklogs,
+              newMinCgpa,
+              newOpeningsCount,
+              newRequireReady,
+              newRequiredSkillsInput,
+              newRoleType,
+              newSelectionRounds,
+              newWorkMode,
+              offers,
+              opportunityDomainFilter,
+              opportunitySearchQuery,
+              opportunityTrackFilter,
+              programLevel,
+              recruiterShowAllDrives,
+              recruiterWorkspaceView:
+                activeTab === "CANDIDATES"
+                  ? "ATS_PIPELINE"
+                  : user.role === "RECRUITER" &&
+                      recruiterWorkspaceView === "ATS_PIPELINE"
+                    ? "MY_DRIVES"
+                    : recruiterWorkspaceView,
+              registrations,
+              resolveActiveStudentRoll,
+              resumes,
+              selectedResumeIdForApply,
+              setActiveJdModalJob,
+              setActiveTab,
+              setJobAlert,
+              setNewApplicationDeadline,
+              setNewCompany,
+              setNewCompensation,
+              setNewJdPdfDataUrl,
+              setNewJdPdfName,
+              setNewJdText,
+              setNewJobCode,
+              setNewJobDomain,
+              setNewJobTitle,
+              setNewLocation,
+              setNewMaxBacklogs,
+              setNewMinCgpa,
+              setNewOpeningsCount,
+              setNewRequireReady,
+              setNewRequiredSkillsInput,
+              setNewRoleType,
+              setNewSelectionRounds,
+              setNewWorkMode,
+              setOpportunityDomainFilter,
+              setOpportunitySearchQuery,
+              setOpportunityTrackFilter,
+              setRecruiterWorkspaceView,
+              setSelectedResumeIdForApply,
+              studentApplyingTrack,
+              studentTargetDomain,
+              user,
+            }}
           />
+        </Suspense>
+      )}
+
+      {activeTab === "IDENTITY" && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <IdentityPortal
+            ctx={{
+              activeBacklogs,
+              category,
+              cgpaInput,
+              currentCtc,
+              degreeType,
+              fullName,
+              gender,
+              githubUsername,
+              handleAddResume,
+              handleDeleteResume,
+              handleSaveHandles,
+              handleSaveRegistration,
+              handleUploadMarksheet,
+              handlesSavedBanner,
+              isWorkingProf,
+              kaggleUsername,
+              linkedinId,
+              marksheet,
+              marksheetAlert,
+              marksheetDriveUrl,
+              mobileNumber,
+              newResumeDriveUrl,
+              newResumeTitle,
+              newTarget,
+              personalEmail,
+              presentCompany,
+              programLevel,
+              regAlert,
+              resolveStudentRegMeta,
+              resumes,
+              setActiveBacklogs,
+              setCategory,
+              setCgpaInput,
+              setCurrentCtc,
+              setDegreeType,
+              setDriveDocPreview,
+              setFullName,
+              setGender,
+              setGithubUsername,
+              setHandlesSavedBanner,
+              setIsWorkingProf,
+              setKaggleUsername,
+              setLinkedinId,
+              setMarksheetDriveUrl,
+              setMobileNumber,
+              setNewResumeDriveUrl,
+              setNewResumeTitle,
+              setNewTarget,
+              setPersonalEmail,
+              setPresentCompany,
+              setProgramLevel,
+              setStateName,
+              setWorkDomain,
+              setWorkLocation,
+              setYearsExp,
+              stateName,
+              studentApplyingTrack,
+              studentTargetDomain,
+              user,
+              vaultAlert,
+              workDomain,
+              workLocation,
+              yearsExp,
+            }}
+          />
+        </Suspense>
+      )}
+
+      {activeTab === "QUESTION_BANKS" && user.role === "EXAMINER" && (
+        <QuestionBankExplorerCard
+          questionBank={questionBank}
+          onUpdateQuestion={handleUpdateQuestionInBank}
+          onDeleteQuestion={handleDeleteQuestionFromBank}
+          onDownloadCsv={handleDownloadQuestionBankCsv}
+          title="Quiz question pools"
+          subtitle="Browse the questions in each pool. Only coordinators can add or change questions."
+          showCreateButton={false}
+          readOnly
+        />
+      )}
+
+      {(activeTab === "TRAINING" ||
+        (activeTab === "QUESTION_BANKS" && user.role !== "EXAMINER")) && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <TrainingAndVettingPortal
+            ctx={{
+              questionBanksOnly: activeTab === "QUESTION_BANKS",
+              activePoolSize,
+              activeTrack,
+              examinerSlots,
+              setExaminerSlots,
+              registrations,
+              ingestParsedSlotRows,
+              activityAlert,
+              activityCompletedDate,
+              activityProofUrl,
+              activitySubmissions,
+              badges,
+              bulkImporting,
+              bulkQDomain,
+              bulkQMode,
+              bulkQStatus,
+              bulkQTrack,
+              bulkSheetUrl,
+              commRating,
+              computeTrainingAndActivityProgress,
+              coordCsvInputRef,
+              coordFeedback,
+              coordTargetRoll,
+              drawnQuestions,
+              dsRating,
+              evalBanner,
+              evalSkillsets,
+              evaluations,
+              examinerNotes,
+              examinerSlotScope,
+              formatTimer,
+              handleAddQuestionToBank,
+              handleCreateQuestionDirect,
+              handleUpdateQuestionInBank,
+              handleDeleteQuestionFromBank,
+              handleDownloadQuestionBankCsv,
+              handleAddSingleSlot,
+              handleBatchTrainingCsvUpload,
+              handleCoordinatorReviewActivity,
+              handleCoordinatorUpdateStageScore,
+              handleDownloadSampleQuestionCsv,
+              handleDownloadSampleSlotsCsv,
+              handleDownloadSampleTrainingCsv,
+              handleDownloadFullTrainingReportCsv,
+              handleDownloadExaminerVivaReportCsv,
+              handleDownloadRecruiterDrivesReportCsv,
+              handleDownloadMasterAllDataCsv,
+              trainingStagesByRoll,
+              handleLogActivityPoint,
+              handlePasteSlotRowsSubmit,
+              handleQuestionBankFileUpload,
+              handleQuestionBankSheetUrlImport,
+              handleSaveExaminerEvaluation,
+              handleSpreadsheetSlotFileUpload,
+              handleStartRandomQuiz,
+              handleSubmitQuiz,
+              isPlacementReady,
+              isQuizActive,
+              manualSlotDate,
+              manualSlotEmail,
+              manualSlotInstructor,
+              manualSlotName,
+              manualSlotTime,
+              marksheet,
+              oneOnOneSlots,
+              dbSyncStatus,
+              setOneOnOneSlots,
+              performingExceptionallyGood,
+              progRating,
+              qbBanner,
+              qbCorrectIdx,
+              qbDomain,
+              qbOpt0,
+              qbOpt1,
+              qbOpt2,
+              qbOpt3,
+              qbPrompt,
+              qbTrack,
+              questionBank,
+              quizAnswers,
+              quizBanner,
+              remedialTasksText,
+              resolveActiveStudentRoll,
+              resumes,
+              secondsLeft,
+              selectedActivityToLog,
+              selectedSlotIdForEval,
+              setActiveTrackId,
+              setActivityCompletedDate,
+              setActivityProofUrl,
+              setBulkQDomain,
+              setBulkQMode,
+              setBulkQStatus,
+              setBulkQTrack,
+              setBulkSheetUrl,
+              setCommRating,
+              setCoordTargetRoll,
+              setDrawnQuestions,
+              setDriveDocPreview,
+              setDsRating,
+              setEvalSkillsets,
+              setExaminerNotes,
+              setExaminerSlotScope,
+              setIsPlacementReady,
+              setManualSlotDate,
+              setManualSlotEmail,
+              setManualSlotInstructor,
+              setManualSlotName,
+              setManualSlotTime,
+              setPerformingExceptionallyGood,
+              setPreviewSubmission,
+              setProgRating,
+              setQbCorrectIdx,
+              setQbDomain,
+              setQbOpt0,
+              setQbOpt1,
+              setQbOpt2,
+              setQbOpt3,
+              setQbPrompt,
+              setQbTrack,
+              setQuizAnswers,
+              setQuizBanner,
+              setRemedialTasksText,
+              setSelectedActivityToLog,
+              setSelectedSlotIdForEval,
+              setSlotPasteText,
+              setSlotProgressFilter,
+              setSlotUploadAlert,
+              slotPasteText,
+              slotProgressFilter,
+              slotUploadAlert,
+              studentApplyingTrack,
+              studentTargetDomain,
+              toggleModuleComplete,
+              tracks,
+              trainingStages,
+              user,
+            }}
+          />
+        </Suspense>
+      )}
+
+      {activeTab === "PLACEMENT" && (user.role as Role) !== "STUDENT" && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <PlacementOffersPortal
+            ctx={{
+              user,
+              registrations,
+              newCompany,
+              jobs,
+              applications,
+              interviews,
+              offers,
+              placementAlert,
+              setPlacementAlert,
+              handleRespondToOffer,
+              handleUpdateInterviewStatus,
+              handleIssueOfferLetter,
+              ofrAppId,
+              setOfrAppId,
+              ofrCtcLpa,
+              setOfrCtcLpa,
+              ofrJoiningDate,
+              setOfrJoiningDate,
+              ofrExpiresAt,
+              setOfrExpiresAt,
+              handleScheduleInterview,
+              ivAppId,
+              setIvAppId,
+              ivRoundType,
+              setIvRoundType,
+              ivDateTime,
+              setIvDateTime,
+              ivMode,
+              setIvMode,
+              ivPanelist,
+              setIvPanelist,
+              ivMeetingLink,
+              setIvMeetingLink,
+            }}
+          />
+        </Suspense>
+      )}
+      {activeTab === "ACTIVITY_CATALOGUE" &&
+        (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-muted">
+                Loading Activity Catalogue Management...
+              </div>
+            }
+          >
+            <ActivityCatalogueManagement />
+          </Suspense>
         )}
-        {activeTab === "HELPDESK" && (
+      {(activeTab === "GOVERNANCE" ||
+        activeTab === "ACCOUNTS" ||
+        activeTab === "AUDIT") &&
+        user.role === "ADMIN" && (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-muted">
@@ -7607,28 +7682,79 @@ export default function App() {
               </div>
             }
           >
-            <HelpdeskPortal
+            <AdminGovernancePortal
               ctx={{
-                user,
-                fullName,
-                helpdeskTickets,
-                setHelpdeskTickets,
-                hdFilterStatus,
-                setHdFilterStatus,
-                hdSubject,
-                setHdSubject,
-                hdCategory,
-                setHdCategory,
-                hdPriority,
-                setHdPriority,
-                hdDescription,
-                setHdDescription,
-                hdReplyDrafts,
-                setHdReplyDrafts,
+                ...adminGovernanceCtx,
+                adminSection:
+                  activeTab === "ACCOUNTS"
+                    ? "ACCOUNTS"
+                    : activeTab === "AUDIT"
+                      ? "AUDIT"
+                      : "DASHBOARD",
               }}
             />
           </Suspense>
         )}
+
+      {activeTab === "NOTIFICATIONS" &&
+        (user.role === "ADMIN" || user.role === "PLACEMENT_COORDINATOR") && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-muted">
+                Loading...
+              </div>
+            }
+          >
+            <NotificationManagementPortal />
+          </Suspense>
+        )}
+
+      <SharedModals
+        ctx={{
+          previewSubmission,
+          setPreviewSubmission,
+          driveDocPreview,
+          setDriveDocPreview,
+        }}
+      />
+      {recruiterCandidateDossier && (
+        <ProfileDialog
+          name={recruiterCandidateDossier.name}
+          role="STUDENT"
+          loading={recruiterCandidateDossier.loading}
+          error={recruiterCandidateDossier.error}
+          student={recruiterCandidateDossier.data}
+          onClose={() => setRecruiterCandidateDossier(null)}
+        />
+      )}
+      {activeTab === "HELPDESK" && (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-sm text-muted">Loading...</div>
+          }
+        >
+          <HelpdeskPortal
+            ctx={{
+              user,
+              fullName,
+              helpdeskTickets,
+              setHelpdeskTickets,
+              hdFilterStatus,
+              setHdFilterStatus,
+              hdSubject,
+              setHdSubject,
+              hdCategory,
+              setHdCategory,
+              hdPriority,
+              setHdPriority,
+              hdDescription,
+              setHdDescription,
+              hdReplyDrafts,
+              setHdReplyDrafts,
+            }}
+          />
+        </Suspense>
+      )}
     </AppShell>
   );
 }

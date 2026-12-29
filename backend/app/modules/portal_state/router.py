@@ -10,6 +10,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.modules.activities.models import (
+    ActivityCatalogueItem,
+    ActivityCatalogueVersion,
+)
 from app.modules.audit.service import record_audit_event
 from app.modules.iam.models import Role, RoleName, User, UserRole
 from app.modules.iam.security import CurrentPrincipal, get_current_principal, require_roles
@@ -657,6 +661,11 @@ class ActivitySubmissionDTO(BaseModel):
     completedDate: str
     reviewStatus: str
     reviewerNote: Optional[str] = None
+    activityTitleSnapshot: Optional[str] = None
+    activityPointsSnapshot: Optional[int] = None
+    activityDomainSnapshot: Optional[str] = None
+    activityTypeSnapshot: Optional[str] = None
+    catalogueVersionSnapshot: Optional[int] = None
 
 
 class StudentProfileDTO(BaseModel):
@@ -1440,6 +1449,11 @@ async def get_portal_bootstrap_state(
                 completedDate=a.completed_date,
                 reviewStatus=a.review_status,
                 reviewerNote=a.reviewer_note,
+                activityTitleSnapshot=a.activity_title_snapshot,
+                activityPointsSnapshot=a.activity_points_snapshot,
+                activityDomainSnapshot=a.activity_domain_snapshot,
+                activityTypeSnapshot=a.activity_type_snapshot,
+                catalogueVersionSnapshot=a.catalogue_version_snapshot,
             )
             for a in act_rows
         ],
@@ -1572,7 +1586,7 @@ async def sync_portal_state(
                 rec.attempts_used = st.attemptsUsed
                 rec.status_text = st.statusText
 
-        # 2. Activity ledger submissions
+    # 2. Activity ledger submissions
     if payload.activitySubmissions:
         if principal.active_role == RoleName.STUDENT:
             for sub in payload.activitySubmissions:
@@ -1582,12 +1596,41 @@ async def sync_portal_state(
                 if existing:
                     continue
 
-                await db.merge(
+                # Resolve the activity from the currently published catalogue.
+                catalogue_result = await db.execute(
+                    select(ActivityCatalogueItem, ActivityCatalogueVersion)
+                    .join(
+                        ActivityCatalogueVersion,
+                        ActivityCatalogueVersion.id == ActivityCatalogueItem.catalogue_version_id,
+                    )
+                    .where(
+                        ActivityCatalogueItem.activity_id == sub.activityId,
+                        ActivityCatalogueItem.is_active.is_(True),
+                        ActivityCatalogueVersion.status == "PUBLISHED",
+                    )
+                    .order_by(ActivityCatalogueVersion.version_number.desc())
+                    .limit(1)
+                )
+                catalogue_entry = catalogue_result.one_or_none()
+
+                if catalogue_entry is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"Activity {sub.activityId} is not available "
+                            "in the currently published catalogue."
+                        ),
+                    )
+
+                activity, version = catalogue_entry
+
+                # Save immutable catalogue snapshots from PostgreSQL.
+                db.add(
                     ActivityPointSubmissionRecord(
                         id=sub.id,
                         student_name=principal.user.full_name,
                         student_email=principal.user.email,
-                        activity_id=sub.activityId,
+                        activity_id=activity.activity_id,
                         evidence_file_name=sub.evidenceFileName,
                         evidence_file_type=sub.evidenceFileType,
                         evidence_file_size=sub.evidenceFileSize,
@@ -1595,6 +1638,11 @@ async def sync_portal_state(
                         completed_date=sub.completedDate,
                         review_status="PENDING_COORDINATOR",
                         reviewer_note=None,
+                        activity_title_snapshot=activity.title,
+                        activity_points_snapshot=activity.points,
+                        activity_domain_snapshot=activity.domain,
+                        activity_type_snapshot=activity.activity_type,
+                        catalogue_version_snapshot=version.version_number,
                     )
                 )
 
@@ -1603,21 +1651,14 @@ async def sync_portal_state(
             RoleName.ADMIN,
         }:
             for sub in payload.activitySubmissions:
-                await db.merge(
-                    ActivityPointSubmissionRecord(
-                        id=sub.id,
-                        student_name=sub.studentName,
-                        student_email=sub.studentEmail,
-                        activity_id=sub.activityId,
-                        evidence_file_name=sub.evidenceFileName,
-                        evidence_file_type=sub.evidenceFileType,
-                        evidence_file_size=sub.evidenceFileSize,
-                        proof_url=sub.proofUrl,
-                        completed_date=sub.completedDate,
-                        review_status=sub.reviewStatus,
-                        reviewer_note=sub.reviewerNote,
-                    )
-                )
+                existing = await db.get(ActivityPointSubmissionRecord, sub.id)
+
+                # Review actions must never overwrite submission snapshots.
+                if existing is None:
+                    continue
+
+                existing.review_status = sub.reviewStatus
+                existing.reviewer_note = sub.reviewerNote
 
         # 3. Student Career & Academic Profile
     if payload.studentProfile:

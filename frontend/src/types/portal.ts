@@ -132,6 +132,7 @@ export interface RegistrationRequestRecord {
 export type ActiveTab =
   | "IDENTITY"
   | "TRAINING"
+  | "ACTIVITY_CATALOGUE"
   | "QUESTION_BANKS"
   | "RECRUITMENT"
   | "PLACEMENT"
