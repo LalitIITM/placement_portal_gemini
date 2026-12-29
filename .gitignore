@@ -40,3 +40,5 @@ user_ids.txt
 **/*_before_*.sql
 # PostgreSQL migration backups
 backups/postgres_migration/
+# Keep the authoritative activity catalogue template in Git
+!backend/templates/activity_catalogue_template.csv

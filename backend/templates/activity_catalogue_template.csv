@@ -1,0 +1,30 @@
+﻿activity_id,domain,type,topic,title,description,points,platform_url,is_active
+T1-DBMS-1,COMMON,INTERNSHIP,DBMS,SQL Basic Certification (HackerRank),SQL Basic Certification Skills on HackerRank,0,https://www.hackerrank.com/skills-verification,TRUE
+T1-DBMS-2,COMMON,INTERNSHIP,DBMS,SQL Intermediate Certification (HackerRank),SQL Intermediate Certification Skills on HackerRank,1,https://www.hackerrank.com/skills-verification,TRUE
+T1-DBMS-3,COMMON,INTERNSHIP,DBMS,SQL Advanced Certification (HackerRank),SQL Advanced Certification Skills on HackerRank,2,https://www.hackerrank.com/skills-verification,TRUE
+T1-PDSA-1,COMMON,INTERNSHIP,PDSA (Python),PDSA Tasks Easy (20 LeetCode),Solve 20 Easy Level Questions on LeetCode,0,https://leetcode.com/u/...,TRUE
+T1-PDSA-2,COMMON,INTERNSHIP,PDSA (Python),PDSA Tasks Medium (25 LeetCode),Solve 25 Intermediate Level Questions on LeetCode,2,https://leetcode.com/u/...,TRUE
+T1-PDSA-3,COMMON,INTERNSHIP,PDSA (Python),PDSA Tasks Hard (10 LeetCode),Solve 10 Advanced Level Questions on LeetCode,4,https://leetcode.com/u/...,TRUE
+T1-SYS-1,COMMON,INTERNSHIP,System Commands,VM Task — Solve VMT1.x Series,"Complete VMT1.x series & HackerRank Linux Shell challenges (grep, sed, awk)",3,https://www.hackerrank.com/domains/shell,TRUE
+T1-CLD-1,COMMON,INTERNSHIP,Cloud & DevOps,Introduction to Cloud Computing / AWS Cloud Foundation,Simplilearn Intro to Cloud Computing or AWS Certified Cloud Practitioner,3,https://www.simplilearn.com/...,TRUE
+T21-JAVA-1,SOFTWARE_DEVELOPMENT,INTERNSHIP,Java,Java Tasks Easy (HackerRank),Practice Java Easy Tasks on HackerRank,1,https://www.hackerrank.com/domains/java,TRUE
+T21-JAVA-2,SOFTWARE_DEVELOPMENT,INTERNSHIP,Java,Java Tasks Medium (5 Badges),Earn 5 Badges from Java Tasks on HackerRank,4,https://www.hackerrank.com/domains/java,TRUE
+T21-MAD-1,SOFTWARE_DEVELOPMENT,INTERNSHIP,Modern App Dev,"Build 4 GitHub Projects (Flask, Vue3)","Build 4 projects in GitHub using Flask, Vue3 & code contributions",5,https://github.com/...,TRUE
+T21-LNX-1,SOFTWARE_DEVELOPMENT,INTERNSHIP,Linux Club,Linux Club Mandatory Activity,Complete mandatory IIC Linux Club practical task,10,IIC Linux Club Submission Link,TRUE
+T21-SWE-1,SOFTWARE_DEVELOPMENT,INTERNSHIP,Certification,Software Engineer Intern Certificate (HackerRank),HackerRank Software Engineer Intern Role Certification,5,https://www.hackerrank.com/skills-verification,TRUE
+T22-KAG-1,DATA_SCIENCE,INTERNSHIP,ML Practice (Kaggle),Kaggle Regression Competition (RMSE <= 0.50),Compete in Regression-based Kaggle Competition and achieve RMSE <= 0.50,5,https://www.kaggle.com/...,TRUE
+T22-KAG-2,DATA_SCIENCE,INTERNSHIP,ML Practice (Kaggle),Kaggle Classification Competition (Accuracy >= 80%),Compete in Classification-based Kaggle Competition and achieve Accuracy >= 80%,5,https://www.kaggle.com/...,TRUE
+T22-MLC-1,DATA_SCIENCE,INTERNSHIP,ML Certification,Machine Learning Basics Certification,Complete verified Machine Learning Basics Certification,15,Certificate URL,TRUE
+T31-SYS-1,SOFTWARE_DEVELOPMENT,FULL_TIME,System Commands,VM Tasks — Solve VMT2.x Series,Complete advanced VMT2.x series virtual machine tasks,5,VM Submission Proof,TRUE
+T31-EXR-1,SOFTWARE_DEVELOPMENT,FULL_TIME,Bash (Exercism),Bash Track on Exercism (30 Problems),Solve 30 problems in the Bash track on Exercism,2,https://exercism.org/profiles/...,TRUE
+T31-EXR-2,SOFTWARE_DEVELOPMENT,FULL_TIME,Bash (Exercism),Exercism Reputation > 100 Points,Achieve over 100 reputation points on Exercism,3,https://exercism.org/profiles/...,TRUE
+T31-CLD-1,SOFTWARE_DEVELOPMENT,FULL_TIME,Cloud Associate,Associate Cloud Certification (AWS / Azure AZ-204 / GCP),"AWS Associate, Microsoft Azure AZ-204, or Google Associate Certification",5,Credly / Certificate URL,TRUE
+T31-APP-1,SOFTWARE_DEVELOPMENT,FULL_TIME,App Dev & GenAI,4 Open-Source / FastAPI / React / RAG Chatbot GitHub Projects,"Open-source contributions + 4 GitHub projects using FastAPI, NodeJS/React, GenAI & RAG",5,https://github.com/...,TRUE
+T31-WEB-1,SOFTWARE_DEVELOPMENT,FULL_TIME,Web Dev Club,Web Development Club Mandatory Activity,Complete mandatory IIC Web Development Club activity,10,IIC Web Dev Club Link,TRUE
+T31-SWE-1,SOFTWARE_DEVELOPMENT,FULL_TIME,Certification,Software Engineer Certificate (HackerRank),HackerRank Software Engineer Role Certification,10,https://www.hackerrank.com/skills-verification,TRUE
+T32-VIZ-1,DATA_SCIENCE,FULL_TIME,Data Visualization,Power BI / Tableau / Python Data Analysis Certification,"Microsoft Power BI Data Analyst, Tableau, or Data Analysis with Python Certification",5,Certificate URL,TRUE
+T32-AIML-1,DATA_SCIENCE,FULL_TIME,AI & ML Club,AI & ML Club Mandatory Activity,Complete mandatory IIC AI & ML Club project/activity,10,IIC AI & ML Club Link,TRUE
+T32-DLP-1,DATA_SCIENCE,FULL_TIME,Deep Learning (DLP),DLP — NPPE 1 Score,Complete and qualify in NPPE1 of Deep Learning Practice (DLP),5,IITM BS DLP Scorecard,TRUE
+T32-DLP-2,DATA_SCIENCE,FULL_TIME,Deep Learning (DLP),DLP — NPPE 2 Score,Complete and qualify in NPPE2 of Deep Learning Practice (DLP),5,IITM BS DLP Scorecard,TRUE
+T32-DLP-3,DATA_SCIENCE,FULL_TIME,Deep Learning (DLP),DLP — NPPE 3 Score,Complete and qualify in NPPE3 of Deep Learning Practice (DLP),5,IITM BS DLP Scorecard,TRUE
+T32-AWS-1,DATA_SCIENCE,FULL_TIME,AWS / GenAI Cert,AWS Academy Data Engineering / ML / NLP / GenAI Foundations,"Complete AWS Academy Data Engineering, ML Foundations, NLP, or GenAI Foundations",10,AWS Credly / Certificate URL,TRUE
