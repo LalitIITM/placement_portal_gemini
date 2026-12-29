@@ -1,4 +1,5 @@
 import { test, expect, APIRequestContext } from "@playwright/test";
+import { saveVivaRequirements } from "./vivaEligibility";
 
 const BACKEND_URL = (
   process.env.LIVE_BACKEND_URL || "http://localhost:8001"
@@ -616,7 +617,14 @@ test.describe
     );
     expect(snapshotInitRes.ok(), await snapshotInitRes.text()).toBeTruthy();
 
-    // 3. Admin allots a real 1-on-1 slot to the student and examiner
+    // 3. Only a student who meets every viva condition can be allotted a slot
+    await saveVivaRequirements(request, BACKEND_URL, adminToken, {
+      roll: studentRollNumber,
+      email: studentEmail,
+      name: `CI Test Student ${runId}`,
+    });
+
+    // Admin allots a real 1-on-1 slot to the student and examiner
     const slotDate = new Date(Date.now() + 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);

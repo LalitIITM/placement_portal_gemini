@@ -1,5 +1,6 @@
 import QuestionBankExplorerCard from "./QuestionBankExplorerCard";
-import { apiFetch } from "../services/apiClient";
+import VivaDetails from "./VivaDetails";
+import { apiErrorText, apiFetch } from "../services/apiClient";
 import { useMemo, useState } from "react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
@@ -164,6 +165,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     manualSlotTime,
     marksheet,
     oneOnOneSlots,
+    dbSyncStatus,
     setOneOnOneSlots,
     performingExceptionallyGood,
     progRating,
@@ -409,12 +411,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
         },
       );
 
-      const data = await res.json().catch(() => ({}));
-
       if (!res.ok) {
         setStudentSlotAlert(
-          data?.detail ||
-            `Booking failed (HTTP ${res.status}). Please try again.`,
+          await apiErrorText(res, "Could not book this slot. Try again."),
         );
 
         if (res.status === 409) {
@@ -432,6 +431,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
 
         return;
       }
+
+      const data = await res.json().catch(() => ({}));
 
       if (data?.status !== "booked" || !data?.slot?.id) {
         setStudentSlotAlert(
@@ -546,8 +547,9 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
   const coordTabs: Array<{ key: string; label: string; count?: number }> = [
     { key: "EVIDENCE", label: "Evidence", count: pendingEvidenceCount },
     { key: "MARKS", label: "Level marks" },
+    { key: "VIVA", label: "Viva details" },
     { key: "SLOTS", label: "Viva slots", count: effectiveOneOnOneSlots.length },
-    { key: "STUDENTS", label: "Students and results" },
+    { key: "STUDENTS", label: "Students" },
   ];
   const coordTabsBar = (
     <div className="tabs" role="tablist">
@@ -571,6 +573,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
     return (
       <div className="space-y-6">
         {!ctx.questionBanksOnly && coordTabsBar}
+        {!ctx.questionBanksOnly && coordTab === "VIVA" && <VivaDetails syncStatus={dbSyncStatus} />}
         {isCoordOrAdmin &&
           !ctx.questionBanksOnly &&
           coordTab === "SLOTS" &&
@@ -1211,7 +1214,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
               <div className="card-head">
                 <div>
                   <h2>Activity evidence to review</h2>
-                  <p>Students need 25 points for internships or 50 for placements before booking a viva. Points last a year.</p>
+                  <p>Students need 25 points for internships or 50 for placements before booking a viva. Points last 180 days.</p>
                 </div>
                 {pendingSubs.length > 0 && <span className="badge badge-warning plain">{pendingSubs.length} to review</span>}
               </div>
@@ -2105,17 +2108,12 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     <tr>
                       <th>Student</th>
                       <th>Programme</th>
-                      <th>Viva</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
                     {coordinatorStudents.map((reg: any) => {
                       const roll = String(reg.email || "").split("@")[0].trim().toUpperCase();
-                      const ev = (evaluations || []).find((e: any) => String(e.studentRoll || "").trim().toUpperCase() === roll);
-                      const slot = effectiveOneOnOneSlots.find(
-                        (sl: any) => String(sl.studentEmail || "").toLowerCase() === String(reg.email || "").toLowerCase(),
-                      );
                       return (
                         <tr key={reg.id}>
                           <td>
@@ -2125,17 +2123,6 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                           <td>
                             {reg.orgOrDept || "BS programme"}
                             {reg.status !== "APPROVED" && <div className="cell-sub">Account not active</div>}
-                          </td>
-                          <td>
-                            {ev ? (
-                              <span className={ev.isPlacementReady ? "badge badge-success" : "badge badge-warning"}>
-                                {ev.isPlacementReady ? "Placement ready" : "Needs another viva"}
-                              </span>
-                            ) : slot ? (
-                              <span className="text-[13px]">Booked for {slot.date}</span>
-                            ) : (
-                              <span className="muted text-[13px]">Not booked</span>
-                            )}
                           </td>
                           <td>
                             <div className="table-actions">
@@ -2159,8 +2146,8 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
           (() => {
             const mySlots = effectiveOneOnOneSlots.filter(
               (s: any) =>
-                s.studentEmail.toLowerCase() === user.email.toLowerCase() ||
-                s.studentName.toLowerCase() === user.name.toLowerCase(),
+                s.studentEmail?.toLowerCase() === user.email.toLowerCase() ||
+                s.studentName?.toLowerCase() === user.name.toLowerCase(),
             );
             const latestSlot = mySlots[0] || null;
             const progCheck = computeTrainingAndActivityProgress();
@@ -2405,7 +2392,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   );
                 })()}
 
-                {/* Parallel IIC Activity Points Portal (1-Year Validity) */}
+                {/* Parallel IIC Activity Points Portal (180-day validity) */}
                 {studentTab === "POINTS" && (() => {
                   const dev = studentTargetDomain === "DATA_SCIENCE" ? "Data science" : "Development";
                   const tables: Array<[string, string, number, number, number]> = [
@@ -2431,7 +2418,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                             {prog.earnedPointsForTrack}
                             <small> / {prog.requiredTotalPoints}</small>
                           </div>
-                          <div className="stat-meta">Points stay valid for a year</div>
+                          <div className="stat-meta">Points count for 180 days</div>
                         </div>
                         {tables.map(([k, label, got, max, min]) => (
                           <div className="card stat" key={k}>

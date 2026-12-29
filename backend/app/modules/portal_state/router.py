@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -39,6 +39,7 @@ from app.modules.portal_state.models import (
     StudentResumeRecord,
     StudentTrainingStageRecord,
 )
+from app.modules.portal_state.viva_rules import list_viva_candidates, viva_booking_blockers
 from app.modules.recruitment.models import (
     ApplicationStatus,
     JobApplication,
@@ -3067,8 +3068,8 @@ async def create_examiner_availability(
     if not isinstance(existing_slots, list):
         existing_slots = []
 
-    existing_slots.extend(response_slots)
-    payload["examinerSlots"] = existing_slots
+    # Build a new list: changing the stored one in place hides the change from SQLAlchemy.
+    payload["examinerSlots"] = [*existing_slots, *response_slots]
     snapshot.payload = payload
 
     await db.flush()
@@ -3166,6 +3167,27 @@ async def clear_open_examiner_slots(
     }
 
 
+class VivaCandidateOut(BaseModel):
+    userId: str
+    studentName: str
+    studentEmail: str
+    studentRoll: str
+    status: Literal["NOT_BOOKED", "REQUESTED", "SCHEDULED", "COMPLETED"]
+    date: Optional[str]
+    slotTime: Optional[str]
+    instructor: Optional[str]
+    isPlacementReady: Optional[bool]
+
+
+@router.get("/viva-candidates", response_model=list[VivaCandidateOut])
+async def get_viva_candidates(
+    principal: CurrentPrincipal = Depends(require_roles(RoleName.PLACEMENT_COORDINATOR, RoleName.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    """The "Viva details" list: only students who meet every viva condition (BRULE-05)."""
+    return await list_viva_candidates(db)
+
+
 @router.post("/examiner-slots/{slot_id}/book")
 async def book_examiner_slot(
     slot_id: str,
@@ -3177,6 +3199,18 @@ async def book_examiner_slot(
     student_email = principal.user.email.strip()
     student_email_lower = student_email.lower()
     student_name = (principal.user.full_name or "").strip() or student_email.split("@")[0].upper()
+
+    student = (
+        await db.execute(select(Student).where(Student.user_id == principal.user.id))
+    ).scalar_one_or_none()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student profile not found.")
+    blockers = await viva_booking_blockers(db, student, student_email)
+    if blockers:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"message": "You cannot book a viva yet.", "reasons": blockers},
+        )
 
     snap_row = (
         await db.execute(
@@ -3405,6 +3439,22 @@ async def approve_examiner_slot(
             detail="The normalized appointment does not match this booking.",
         )
 
+    student = (
+        await db.execute(
+            select(Student)
+            .join(User, Student.user_id == User.id)
+            .where(func.lower(User.email) == student_email)
+        )
+    ).scalar_one_or_none()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student record not found.")
+    blockers = await viva_booking_blockers(db, student, student_email, has_viva=True)
+    if blockers:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This student is not eligible for a viva yet. Still needed: {' '.join(blockers)}",
+        )
+
     # Prevent another active appointment for the same examiner and time.
     conflicting_slot = (
         (
@@ -3615,6 +3665,18 @@ async def bulk_allot_examiner_slots(
             .scalars()
             .all()
         )
+
+        blockers = await viva_booking_blockers(
+            db, student, normalized_student_email, has_viva=bool(existing_rows)
+        )
+        if blockers:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Row {row_number}: student is not eligible for a viva yet. "
+                    f"Still needed: {' '.join(blockers)}"
+                ),
+            )
 
         # A student-requested appointment cannot be directly reassigned.
         requested_rows = [record for record in existing_rows if str(record.status).upper() == "REQUESTED"]
