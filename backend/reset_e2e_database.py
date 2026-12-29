@@ -59,6 +59,7 @@ import app.main  # noqa: E402, F401
 from app.modules.iam.seed import ensure_base_seed  # noqa: E402
 from app.modules.recruitment.seed import ensure_recruitment_seed  # noqa: E402
 from app.modules.training.seed import ensure_training_seed  # noqa: E402
+from app.modules.activities.seed import ensure_activity_catalogue_seed  # noqa: E402
 from app.shared.database import AsyncSessionLocal, engine  # noqa: E402
 
 
@@ -92,6 +93,7 @@ async def reset_database() -> None:
         await ensure_base_seed(session)
         await ensure_training_seed(session)
         await ensure_recruitment_seed(session)
+        await ensure_activity_catalogue_seed(session)
         await session.commit()
 
     print("E2E database reset and baseline seeds restored.", flush=True)

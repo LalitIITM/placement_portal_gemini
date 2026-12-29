@@ -215,6 +215,11 @@ export interface ActivitySubmission {
   completedDate: string;
   reviewStatus: "PENDING_COORDINATOR" | "APPROVED" | "REJECTED";
   reviewerNote?: string;
+  activityTitleSnapshot?: string;
+  activityPointsSnapshot?: number;
+  activityDomainSnapshot?: string;
+  activityTypeSnapshot?: string;
+  catalogueVersionSnapshot?: number;
 }
 
 export type AppStatusOption =
@@ -292,6 +297,8 @@ export interface TrainingTrack {
   attemptsUsed: number;
   maxAttempts: number;
   bestScorePct: number | null;
+  /** Questions in the bank the server draws from. */
+  poolSize?: number;
   modules: CourseModuleItem[];
 }
 

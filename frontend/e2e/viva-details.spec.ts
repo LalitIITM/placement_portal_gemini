@@ -67,8 +67,17 @@ test.describe.serial("Viva details lists only eligible students", () => {
     const passed = await approvedStudent(request, adminToken, `26A${run}`, eligible);
     const failedMock = await approvedStudent(request, adminToken, `26B${run}`, noMock);
     await approvedStudent(request, adminToken, `26C${run}`, nothing);
-    await saveVivaRequirements(request, BACKEND_URL, adminToken, passed);
-    await saveVivaRequirements(request, BACKEND_URL, adminToken, failedMock, { mockInterview: "No-Hire" });
+    const passedToken = await login(request, passed.email, "STUDENT");
+    const failedMockToken = await login(request, failedMock.email, "STUDENT");
+    await saveVivaRequirements(request, BACKEND_URL, adminToken, passedToken, passed);
+    await saveVivaRequirements(
+      request,
+      BACKEND_URL,
+      adminToken,
+      failedMockToken,
+      failedMock,
+      { mockInterview: "No-Hire" },
+    );
   });
 
   async function expectOnlyEligible(page: Page) {

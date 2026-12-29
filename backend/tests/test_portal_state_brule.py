@@ -361,7 +361,7 @@ async def test_portal_state_roundtrip_persistence(register_approved_student) -> 
         assert len(initial["trainingStages"]) >= 1
 
         first_stage = dict(initial["trainingStages"][0])
-        first_stage["obtainedMarks"] = 88
+        first_stage["obtainedMarks"] = 18
         first_stage["attemptsUsed"] = 1
         first_stage["statusText"] = "PASSED"
 
@@ -515,7 +515,7 @@ async def test_portal_state_roundtrip_persistence(register_approved_student) -> 
 
         assert data["studentProfile"]["fullName"] == "Priya Nair"
         assert data["studentProfile"]["cgpa"] == "9.12"
-        assert data["trainingStages"][0]["obtainedMarks"] == 88
+        assert data["trainingStages"][0]["obtainedMarks"] == 18
         # An admin-created ticket must not appear in a student's scoped view.
         assert len(data["helpdeskTickets"]) == 0
 

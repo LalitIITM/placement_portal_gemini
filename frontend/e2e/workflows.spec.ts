@@ -448,18 +448,6 @@ test.describe
       });
       const workspace = await check.json();
 
-      console.log(`RESUME COUNT AFTER POST ${i}:`, {
-        status: check.status(),
-        studentId: workspace.id,
-        email: workspace.email,
-        rollNumber: workspace.roll_number,
-        count: (workspace.resumes || []).length,
-        resumes: (workspace.resumes || []).map((r: any) => ({
-          id: r.id,
-          fileName: r.file_name,
-        })),
-      });
-
       expect(check.ok(), await check.text()).toBeTruthy();
       expect(
         (workspace.resumes || []).length,
@@ -473,18 +461,6 @@ test.describe
       { headers: authHeaders(studentToken) },
     );
     const beforeFourth = await beforeFourthResponse.json();
-
-    console.log("RESUME CAP DIAGNOSTIC BEFORE FOURTH POST:", {
-      status: beforeFourthResponse.status(),
-      studentId: beforeFourth.id,
-      email: beforeFourth.email,
-      rollNumber: beforeFourth.roll_number,
-      activeResumeCount: (beforeFourth.resumes || []).length,
-      resumes: (beforeFourth.resumes || []).map((r: any) => ({
-        id: r.id,
-        fileName: r.file_name,
-      })),
-    });
 
     expect(
       beforeFourthResponse.ok(),
@@ -618,7 +594,7 @@ test.describe
     expect(snapshotInitRes.ok(), await snapshotInitRes.text()).toBeTruthy();
 
     // 3. Only a student who meets every viva condition can be allotted a slot
-    await saveVivaRequirements(request, BACKEND_URL, adminToken, {
+    await saveVivaRequirements(request, BACKEND_URL, adminToken, studentToken, {
       roll: studentRollNumber,
       email: studentEmail,
       name: `CI Test Student ${runId}`,

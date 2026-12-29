@@ -14,7 +14,7 @@ const STAGES: Array<[string, number, number, number, number]> = [
   ["L3-S2", 3, 2, 0, 0],
 ];
 
-// Data Science: 10 points from Table 1, 15 from Table 2 and 25 from Table 3, enough for either track.
+// Data Science: 10 points from Table 1, 15 from Table 2 and 25 from Table 3.
 const ACTIVITIES = [
   "T1-PDSA-3",
   "T1-SYS-1",
@@ -25,44 +25,81 @@ const ACTIVITIES = [
   "T32-VIZ-1",
 ];
 
-/** Staff record full marks, a cleared mock interview and approved activities for a student. */
+async function sync(
+  request: APIRequestContext,
+  backendUrl: string,
+  token: string,
+  data: Record<string, unknown>,
+) {
+  const res = await request.put(`${backendUrl}/api/v1/portal-state/sync`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data,
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
+/**
+ * Records training results as staff, submits activities as the student,
+ * then approves those existing submissions as staff.
+ */
 export async function saveVivaRequirements(
   request: APIRequestContext,
   backendUrl: string,
   staffToken: string,
+  studentToken: string,
   student: { roll: string; email: string; name: string },
   { mockInterview = "Hire" }: { mockInterview?: "Hire" | "No-Hire" } = {},
 ) {
-  const res = await request.put(`${backendUrl}/api/v1/portal-state/sync`, {
-    headers: { Authorization: `Bearer ${staffToken}` },
-    data: {
+  // 1. Staff records training-stage results.
+  await sync(request, backendUrl, staffToken, {
+    studentRoll: student.roll,
+    trainingStages: STAGES.map(([id, level, stageNum, max, min]) => ({
+      id,
+      level,
+      stageNum,
+      title: id,
+      description: id,
+      evaluationType: id === "L3-S2" ? "AI_MOCK" : "MARKS",
+      maxMarks: max,
+      minRequired: min,
+      obtainedMarks: max,
+      attemptsUsed: 1,
+      maxAttempts: 2,
+      statusText: id === "L3-S2" ? mockInterview : "PASSED",
+    })),
+  });
+
+  // Use the same stable IDs for student submission and staff review.
+  const submissions = ACTIVITIES.map((activityId) => ({
+    id: `${student.roll}-${activityId}`.slice(0, 32),
+    studentName: student.name,
+    studentEmail: student.email,
+    activityId,
+    evidenceFileName: "evidence.pdf",
+    evidenceFileType: "GDRIVE",
+    evidenceFileSize: "Google Drive",
+    completedDate: new Date().toISOString().slice(0, 10),
+    reviewStatus: "PENDING_COORDINATOR",
+  }));
+
+  // 2. The student creates the submissions. The backend supplies identity
+  // and immutable catalogue snapshots from the published database catalogue.
+  await sync(request, backendUrl, studentToken, {
+    studentRoll: student.roll,
+    activitySubmissions: submissions,
+  });
+
+  // 3. Staff approves the submissions that now exist.
+  await sync(
+    request,
+    backendUrl,
+    staffToken,
+    {
       studentRoll: student.roll,
-      trainingStages: STAGES.map(([id, level, stageNum, max, min]) => ({
-        id,
-        level,
-        stageNum,
-        title: id,
-        description: id,
-        evaluationType: id === "L3-S2" ? "AI_MOCK" : "MARKS",
-        maxMarks: max,
-        minRequired: min,
-        obtainedMarks: max,
-        attemptsUsed: 1,
-        maxAttempts: 2,
-        statusText: id === "L3-S2" ? mockInterview : "PASSED",
-      })),
-      activitySubmissions: ACTIVITIES.map((activityId) => ({
-        id: `${student.roll}-${activityId}`.slice(0, 48),
-        studentName: student.name,
-        studentEmail: student.email,
-        activityId,
-        evidenceFileName: "evidence.pdf",
-        evidenceFileType: "GDRIVE",
-        evidenceFileSize: "Google Drive",
-        completedDate: new Date().toISOString().slice(0, 10),
+      activitySubmissions: submissions.map((submission) => ({
+        ...submission,
         reviewStatus: "APPROVED",
       })),
     },
-  });
-  expect(res.ok(), await res.text()).toBeTruthy();
+  );
 }

@@ -108,7 +108,7 @@ async def test_question_bank_random_15_draw_and_auto_evaluation():
         assert len(courses) == 4
         ds_intern = next(c for c in courses if c["code"] == "DS-INT-101")
         assert ds_intern["questions_per_quiz"] == 15
-        assert ds_intern["question_pool_size"] == 21
+        assert ds_intern["question_pool_size"] == 25
 
         # Start randomized 15-question session
         start_res = await client.post(

@@ -1,5 +1,6 @@
 """Only students who meet every condition can have a viva or be listed for one (BRULE-05)."""
 
+import asyncio
 import itertools
 import uuid
 from datetime import date, timedelta
@@ -350,3 +351,31 @@ async def test_staff_cannot_give_a_viva_to_an_ineligible_student(client, admin, 
     refused = await client.post(f"/api/v1/portal-state/examiner-slots/{slot_id}/approve", headers=admin)
     assert refused.status_code == 403, refused.text
     assert "Pass the Level 3 test." in refused.json()["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("together", [False, True])
+async def test_two_eligible_students_cannot_have_one_slot(
+    client, admin, student, register_approved_student, together
+):
+    """The second student has no booking of their own, so only the taken slot can refuse them."""
+    other_email, other_roll = "26f1004322@ds.study.iitm.ac.in", "26F1004322"
+    other = await register_approved_student(
+        client, admin, email=other_email, full_name="Other Student", roll_number=other_roll
+    )
+    await qualify_for_viva(EMAIL, ROLL)
+    await qualify_for_viva(other_email, other_roll)
+    slot_id = await open_slot(client, admin)
+
+    if together:
+        replies = await asyncio.gather(book(client, student, slot_id), book(client, other, slot_id))
+    else:
+        replies = [await book(client, student, slot_id), await book(client, other, slot_id)]
+
+    assert sorted(r.status_code for r in replies) == [200, 409], [r.text for r in replies]
+    refused = next(r for r in replies if r.status_code == 409)
+    assert "already booked a 1-on-1 slot" not in refused.json()["detail"]
+    async with AsyncSessionLocal() as db:
+        slot = await db.get(OneOnOneSlotRecordModel, slot_id)
+    winner = EMAIL if replies[0].status_code == 200 else other_email
+    assert slot.student_email.lower() == winner
