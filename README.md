@@ -1,136 +1,216 @@
 # IITM Placement & Career Portal
 
-An end-to-end campus placement, technical readiness, and recruitment governance platform built with **FastAPI**, **PostgreSQL**, **React (TypeScript)**, and **Playwright**.
+An end-to-end campus placement, technical-readiness and recruitment-governance platform built with **FastAPI, PostgreSQL, React, TypeScript and Playwright**.
 
----
+The platform provides role-based workflows for students, recruiters, examiners, placement coordinators and administrators, with centralized governance, eligibility enforcement and auditability.
 
-## Core Capabilities & Role-Based Workflows
+## 1. Core Capabilities
 
-| Role | Key Capabilities & Governance Rules |
-| :--- | :--- |
-| **Student** | Institutional SSO login, academic profile & skill management, 3-resume cap enforcement, CGPA-gated job discovery, duplicate-blocked applications, timed 15-question readiness assessments, and offer acceptance/decline. |
-| **Recruiter** | Domain-validated self-registration with mandatory **Admin approval gate** (`PENDING` -> `ACTIVE`), job posting creation with CGPA/eligibility cutoffs, ATS pipeline progression (`APPLIED` -> `SHORTLISTED` -> `INTERVIEW_SCHEDULED` -> `OFFERED` -> `OFFER_ACCEPTED`), interview scheduling, and offer release. |
-| **Examiner** | Domain-validated registration with Admin approval gate, read access to domain/track question banks, and 1-on-1 final-stage candidate evaluations with 1-5 skill ratings and remedial tasks (restricted from mutating question banks via RBAC). |
-| **Placement Coordinator** | Cohort readiness management, course/workshop publishing, and question-bank curation (`ADMIN` and `PLACEMENT_COORDINATOR` only). |
-| **Admin** | Approving/rejecting pending Recruiter and Examiner accounts, managing question banks, resolving Student Helpdesk tickets, inspecting immutable audit logs, and tracking placement & CTC analytics. |
+| Role | Key Capabilities |
+|---|---|
+| **Student** | Institutional Google SSO, academic and skill profiles, resume management (maximum 3), job eligibility checks, applications, readiness assessments and offer management. |
+| **Recruiter** | Registration with Admin approval, job posting, eligibility criteria, applicant tracking (ATS), interview scheduling and offer release. |
+| **Examiner** | Admin-approved registration, question-bank access, candidate evaluations, skill ratings and remedial recommendations. |
+| **Placement Coordinator** | Cohort readiness, training and workshop management, activity catalogue administration and question-bank curation. |
+| **Admin** | Account approvals, governance, question-bank management, helpdesk, audit logs and placement analytics. |
 
----
+## 2. Activity Catalogue & Readiness
 
-## Tech Stack
+The Activity Catalogue provides centralized management of student technical-readiness activities.
 
-- **Backend**: Python 3.12, FastAPI, SQLAlchemy (Async), Alembic, PostgreSQL
-- **Frontend**: React, TypeScript, Vite
-- **Testing & QA**: Playwright E2E Suite (13 end-to-end tests covering smoke, persistence, RBAC, and Steps A-F business rules)
+- Download the current catalogue or CSV template.
+- Upload CSV files and preview validation results before publication.
+- Publish a new version with full replacement of the active catalogue.
+- Maintain version history and activity snapshots for student submissions.
+- Track student readiness using activity points and programme eligibility rules.
 
----
+**Readiness thresholds**
 
-## Project Structure
+| Requirement | Internship | Full-Time |
+|---|---:|---:|
+| Common activities | 10 | 10 |
+| Internship activities | 15 | 15 |
+| Full-Time activities | — | 25 |
+| **Combined minimum** | **25** | **50** |
+
+A student registered for Full-Time is eligible for both Internship and Full-Time opportunities. An Internship-registered student is eligible only for Internship opportunities.
+
+## 3. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12, FastAPI, SQLAlchemy Async |
+| Database | PostgreSQL |
+| Migrations | Alembic |
+| Frontend | React, TypeScript, Vite |
+| Authentication | Google OAuth, JWT and role-based access control |
+| Testing | Pytest, Playwright |
+| Infrastructure | Docker, GitHub Actions |
+
+## 4. Project Structure
 
 ```text
 placement_platform_gemini/
-â”œâ”€â”€ backend/
-â”‚   â”œâ”€â”€ alembic/                 # Database schema migrations
-â”‚   â””â”€â”€ app/
-â”‚       â”œâ”€â”€ main.py              # FastAPI entrypoint & router registration
-â”‚       â””â”€â”€ modules/
-â”‚           â”œâ”€â”€ audit/           # Immutable audit trail service
-â”‚           â”œâ”€â”€ iam/             # SSO/auth, JWT security, role guards & approval workflows
-â”‚           â”œâ”€â”€ placement/       # Interviews, offers, helpdesk & placement analytics
-â”‚           â”œâ”€â”€ portal_state/    # Cross-role state synchronization
-â”‚           â”œâ”€â”€ recruitment/     # Job postings, eligibility checks & ATS transitions
-â”‚           â”œâ”€â”€ student/         # Student profiles, skills & 3-resume cap enforcement
-â”‚           â””â”€â”€ training/        # Courses, timed quizzes, question banks & evaluations
-â””â”€â”€ frontend/
-    â”œâ”€â”€ e2e/
-    â”‚   â””â”€â”€ workflows.spec.ts    # Full 13-test Playwright E2E & BRULE verification suite
-    â”œâ”€â”€ playwright.config.ts     # Isolated E2E runner config (Backend :8010, Frontend :5174)
-    â””â”€â”€ package.json
+├── backend/
+│   ├── alembic/                  # Database migrations
+│   ├── app/
+│   │   ├── main.py               # FastAPI application
+│   │   └── modules/
+│   │       ├── activities/       # Activity catalogue and versioning
+│   │       ├── audit/            # Audit trail
+│   │       ├── iam/              # Authentication and access control
+│   │       ├── placement/        # Placement and analytics
+│   │       ├── portal_state/     # Cross-role workflows
+│   │       ├── recruitment/      # Jobs and ATS
+│   │       ├── student/          # Student profiles
+│   │       └── training/         # Courses and assessments
+│   ├── templates/                # CSV templates
+│   └── tests/                    # Backend tests
+└── frontend/
+    ├── e2e/                      # Playwright tests and helpers
+    ├── src/
+    │   ├── components/
+    │   ├── services/
+    │   └── utils/
+    └── playwright.config.ts
 ```
 
----
+## 5. Local Development Setup
 
-## Local Development Setup
+### Prerequisites
 
-### 1. Start PostgreSQL & Run Migrations
-Ensure Docker is running, start the `placement_postgres` container, and apply the latest Alembic schema migrations:
+- Python 3.12
+- Node.js 20+
+- Docker Desktop
+- PostgreSQL 16
+
+### Step 1: Start PostgreSQL
 
 ```bash
 docker start placement_postgres
+```
+
+Ensure the backend `.env` contains the appropriate local database URL and application configuration.
+
+### Step 2: Run database migrations
+
+From the project root:
+
+```bash
 cd backend
 .venv/Scripts/python.exe -m alembic upgrade head
 ```
 
-### 2. Start the Backend API
-Run FastAPI on port `8010` (avoiding collisions with any local services on `:8000`):
+### Step 3: Start the backend
 
 ```bash
 cd backend
-.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010 --reload
+.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Interactive API documentation is available at `[http://127.0.0.1:8010/docs](http://127.0.0.1:8010/docs)`.
+API documentation:
 
-### 3. Start the Frontend Dev Server
+http://127.0.0.1:8000/docs
+
+### Step 4: Start the frontend
+
+In another terminal:
 
 ```bash
 cd frontend
 npm install
-VITE_API_BASE_URL=[http://127.0.0.1:8010](http://127.0.0.1:8010) npm run dev -- --host 127.0.0.1 --port 5174
+npm run dev
 ```
 
----
+The Vite development server uses the configured API base URL. Set `VITE_API_BASE_URL` if the backend is running on a different port.
 
-## Running Backend Tests
+## 6. Testing
 
-Backend tests reset database tables in their fixtures. Point `DATABASE_URL` at a dedicated disposable PostgreSQL database before running them; never use a development or production database. GitHub Actions uses its own PostgreSQL service database and explicitly disables live test suites.
+### Backend tests
 
-```powershell
-Set-Location backend
-$env:DATABASE_URL = "postgresql+asyncpg://<user>:<password>@localhost:5432/<disposable_test_db>"
-$env:RUN_LIVE_API_TESTS = "0"
-$env:RUN_LIVE_DEPLOYMENT_TESTS = "0"
-& .\.venv\Scripts\python.exe -m pytest
+Use a dedicated disposable PostgreSQL test database. Never point automated tests at development or production databases.
+
+```bash
+cd backend
+
+unset DATABASE_URL
+python -m pytest -q
 ```
 
-Live API and deployment checks are skipped by default and have no production URL defaults. To run them deliberately, set the relevant `RUN_LIVE_*` variable to `1`, provide the explicit `LIVE_BACKEND_URL` (and `LIVE_FRONTEND_URL` for deployment checks), and target an authorized disposable test deployment. The live registration check also requires `TEST_ADMIN_EMAIL` and `TEST_ADMIN_PASSWORD` so it can remove its test account. Because user creation/deletion is audited, immutable audit entries remain; never run live write checks against production.
+The backend test configuration must resolve to the intended isolated test database. GitHub Actions uses a separate PostgreSQL service.
 
----
+### Frontend unit tests and production build
 
-## Running End-to-End Tests (Playwright)
+```bash
+cd frontend
 
-`frontend/playwright.config.ts` automatically spins up isolated backend (`127.0.0.1:8010`) and frontend (`127.0.0.1:5174`) instances with `reuseExistingServer: false`.
+npm run test:unit
+npm run build
+```
 
-With `placement_postgres` running and migrated:
+### Playwright end-to-end tests
 
 ```bash
 cd frontend
 npm run test:e2e
 ```
 
-To inspect the HTML test report after a run:
+The Playwright configuration starts isolated backend and frontend instances:
+
+- Local backend: `127.0.0.1:8001`
+- Local frontend: `127.0.0.1:5174`
+- CI backend: `127.0.0.1:8010`
+
+The global setup resets the dedicated E2E database and restores baseline seed data before tests. Global teardown performs cleanup after execution.
+
+To view the HTML report:
 
 ```bash
-cd frontend
 npm run test:e2e:report
 ```
 
-### E2E Coverage Matrix (13/13 Passing)
-- **Smoke & Navigation (Tests 1-7)**: Clean render with zero console/HTTP 500 errors, full tab traversal across all roles, and state persistence across full browser reloads (`F5`).
-- **Step A (IAM & Governance)**: Institutional domain validation, `PENDING` approval gate enforcement, and Admin account approval.
-- **Step B (Recruiter & Drives)**: Creation of standard-eligible and high-CGPA-cutoff (`9.95`) job postings.
-- **Step C (Student Lifecycle & Eligibility)**: Profile persistence, 3-resume cap enforcement, ineligible CGPA rejection, eligible application submission, and duplicate application blocking.
-- **Step D (Examiner & Training RBAC)**: Separation of duties (`EXAMINER` blocked from creating question banks with `403`, `ADMIN`/`PLACEMENT_COORDINATOR` permitted), 1-on-1 candidate evaluation submission, and Student receipt.
-- **Step E (ATS, Interviews & Offers)**: Status progression (`SHORTLISTED` -> `INTERVIEW_SCHEDULED`), interview slot scheduling, offer release, and Student offer acceptance.
-- **Step F (Governance, Helpdesk & Audit)**: Helpdesk ticket lifecycle sync, placement analytics verification, and immutable audit log entries.
+### Current E2E Coverage
 
+**16 Playwright tests passing locally.**
 
+| Area | Coverage |
+|---|---|
+| Authentication and governance | Role access, account approval and permissions |
+| Recruiter workflows | Job creation and eligibility criteria |
+| Student lifecycle | Profiles, resumes, applications and duplicate prevention |
+| Training and assessment | Question banks, assessments and examiner RBAC |
+| Viva eligibility | Activity points, training requirements and candidate evaluation |
+| Recruitment lifecycle | ATS progression, interviews and offers |
+| Governance | Helpdesk, analytics and audit records |
 
+## 7. CI/CD
 
+GitHub Actions validates the project through separate backend, frontend and full-stack E2E jobs.
 
+- Backend linting, migrations and Pytest.
+- Frontend TypeScript checks, unit tests and production build.
+- Full-stack Playwright E2E tests against an isolated PostgreSQL service.
 
+All three CI jobs must pass before integration into `main`.
 
+## 8. Security & Configuration
 
+Store secrets in environment variables or local `.env` files. Never commit credentials.
 
-Google OAuth Client ID: YOUR_GOOGLE_OAUTH_CLIENT_ID
+Required configuration may include:
 
-Google OAuth Client Secret: YOUR_GOOGLE_OAUTH_CLIENT_SECRET
+```env
+DATABASE_URL=
+SECRET_KEY=
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+REDIS_URL=
+```
+
+Keep `.env` files excluded from Git. Use separate credentials and databases for development, testing and production.
+
+---
+
+**Project:** IITM Placement & Career Portal  
+**Repository:** `placement_portal_gemini`  
+**Architecture:** Role-based, API-driven, database-backed placement platform
