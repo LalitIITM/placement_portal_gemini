@@ -50,6 +50,11 @@ from app.modules.portal_state.training_records import (
     check_new_proof,
     stages_by_roll,
 )
+from app.modules.training_config.service import (
+    lock_training_config,
+    new_student_stage,
+    published_config,
+)
 from app.modules.portal_state.viva_rules import list_viva_candidates, viva_booking_blockers
 from app.modules.recruitment.models import (
     ApplicationStatus,
@@ -153,6 +158,7 @@ SNAPSHOT_ENTRY_FIELDS = {
         "evaluationType",
         "maxMarks",
         "minRequired",
+        "levelPassPct",
         "obtainedMarks",
         "attemptsUsed",
         "maxAttempts",
@@ -478,164 +484,6 @@ def _validate_snapshot_entries(snapshot: dict[str, Any]) -> None:
                     )
 
 
-DEFAULT_STAGE_ROWS = [
-    {
-        "stage_id": "L1-S1",
-        "level": 1,
-        "stage_num": 1,
-        "title": "Placement Prep",
-        "description": "Video-based communication training",
-        "evaluation_type": "MARKS",
-        "max_marks": 20,
-        "min_required": 14,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L1-S2",
-        "level": 1,
-        "stage_num": 2,
-        "title": "Listening Comprehension I",
-        "description": "Listen to audio and write a paragraph response via LMS",
-        "evaluation_type": "MARKS",
-        "max_marks": 20,
-        "min_required": 14,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L1-S3",
-        "level": 1,
-        "stage_num": 3,
-        "title": "Listening Comprehension II",
-        "description": "Listen and speak to answer given questions",
-        "evaluation_type": "MARKS",
-        "max_marks": 20,
-        "min_required": 14,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L1-S4",
-        "level": 1,
-        "stage_num": 4,
-        "title": "Self-Introduction Video",
-        "description": "Formally dressed video recording",
-        "evaluation_type": "MARKS",
-        "max_marks": 40,
-        "min_required": 28,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L1-S5",
-        "level": 1,
-        "stage_num": 5,
-        "title": "Email Writing",
-        "description": "Write formal/professional corporate emails",
-        "evaluation_type": "MARKS",
-        "max_marks": 20,
-        "min_required": 14,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L2-S1",
-        "level": 2,
-        "stage_num": 1,
-        "title": "Behavioral Assessment",
-        "description": "Scenario-based response & live training assessment",
-        "evaluation_type": "MARKS",
-        "max_marks": 20,
-        "min_required": 14,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L2-S2",
-        "level": 2,
-        "stage_num": 2,
-        "title": "Self-Paced Aptitude Test",
-        "description": "Analytical, quantitative, and logical tests",
-        "evaluation_type": "MARKS",
-        "max_marks": 30,
-        "min_required": 21,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L2-S3",
-        "level": 2,
-        "stage_num": 3,
-        "title": "Project Presentation",
-        "description": "Present a short-term project added in resume",
-        "evaluation_type": "MARKS",
-        "max_marks": 30,
-        "min_required": 21,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L3-S1",
-        "level": 3,
-        "stage_num": 1,
-        "title": "Technical Comprehensive Test",
-        "description": "Test on syllabus and industry-based concepts",
-        "evaluation_type": "MARKS",
-        "max_marks": 25,
-        "min_required": 15,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L3-S2",
-        "level": 3,
-        "stage_num": 2,
-        "title": "Technical AI Mock Interview",
-        "description": "Realistic, AI-evaluated interview simulation",
-        "evaluation_type": "AI_MOCK",
-        "max_marks": 0,
-        "min_required": 0,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "PENDING",
-    },
-    {
-        "stage_id": "L3-S3",
-        "level": 3,
-        "stage_num": 3,
-        "title": "1-on-1 Session with Examiner",
-        "description": "Domain fundamentals, resume deep-dive & placement readiness",
-        "evaluation_type": "ONE_ON_ONE",
-        "max_marks": 0,
-        "min_required": 0,
-        "obtained_marks": 0,
-        "attempts_used": 0,
-        "max_attempts": 2,
-        "status_text": "No",
-    },
-]
-
-
 DEFAULT_ACTIVITIES = []
 
 
@@ -650,6 +498,7 @@ class TrainingStageDTO(BaseModel):
     evaluationType: str
     maxMarks: int
     minRequired: int
+    levelPassPct: int = 0
     obtainedMarks: int
     attemptsUsed: int
     maxAttempts: int = 2
@@ -871,6 +720,8 @@ async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTraini
             detail="A valid student roll number is required to initialize training stages.",
         )
 
+    # A new version must not be published between reading the stages and saving marks in them.
+    await lock_training_config(db)
     rows = (
         (
             await db.execute(
@@ -887,7 +738,10 @@ async def _ensure_roll_stages(db: AsyncSession, roll: str) -> list[StudentTraini
     )
 
     if not rows:
-        rows_to_insert = [{"student_roll": normalized_roll, **dict(item)} for item in DEFAULT_STAGE_ROWS]
+        _, config = await published_config(db)
+        if not config:
+            raise HTTPException(status.HTTP_409_CONFLICT, "No training levels are published yet.")
+        rows_to_insert = [new_student_stage(normalized_roll, stage) for stage in config]
 
         stmt = (
             pg_insert(StudentTrainingStageRecord.__table__)
@@ -1460,6 +1314,7 @@ async def get_portal_bootstrap_state(
                 evaluationType=r.evaluation_type,
                 maxMarks=r.max_marks,
                 minRequired=r.min_required,
+                levelPassPct=r.level_pass_pct,
                 obtainedMarks=r.obtained_marks,
                 attemptsUsed=r.attempts_used,
                 maxAttempts=r.max_attempts,

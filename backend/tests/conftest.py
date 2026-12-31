@@ -52,6 +52,7 @@ if resolved_url.database not in ALLOWED_TEST_DATABASES:
 
 # Application imports happen only after DATABASE_URL is safely configured.
 from app.modules.iam.seed import ensure_base_seed  # noqa: E402
+from app.modules.training_config.seed import ensure_training_config_seed  # noqa: E402
 from app.shared.database import AsyncSessionLocal, engine  # noqa: E402
 
 
@@ -92,6 +93,7 @@ async def isolated_test_database():
 
     async with AsyncSessionLocal() as session:
         await ensure_base_seed(session)
+        await ensure_training_config_seed(session)
         await session.commit()
 
     try:

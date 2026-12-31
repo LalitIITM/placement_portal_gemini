@@ -98,7 +98,7 @@ test.describe.serial("Viva details lists only eligible students", () => {
     await openPortal(page, await login(request, "coordinator@study.iitm.ac.in", "PLACEMENT_COORDINATOR"));
     const tab = page.getByRole("tab", { name: "Viva details" });
     if (!(await tab.isVisible().catch(() => false)))
-      await page.getByRole("button", { name: /training/i }).first().click({ timeout: 20000 });
+      await page.getByRole("button", { name: /training review/i }).first().click({ timeout: 20000 });
     await tab.click();
     await expectOnlyEligible(page);
   });

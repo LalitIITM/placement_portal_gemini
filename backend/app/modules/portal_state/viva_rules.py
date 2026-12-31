@@ -27,11 +27,6 @@ ACTIVITY_POINT_VALID_DAYS = 180  # BRULE-16
 
 ACTIVE_SLOT_STATUSES = {"REQUESTED", "ALLOTTED", "SCHEDULED"}
 
-LEVEL_STAGES = {
-    1: ({"L1-S1", "L1-S2", "L1-S3", "L1-S4", "L1-S5"}, 80),
-    2: ({"L2-S1", "L2-S2", "L2-S3"}, 60),
-}
-
 # Activity id -> (table, domain, points), from ACTIVITY_CATALOG in frontend/src/data/seedCatalog.ts.
 ACTIVITIES = {
     "T1-DBMS-1": ("TABLE_1", "COMMON", 1),
@@ -74,15 +69,33 @@ def activity_is_current(completed_date: str, today: date) -> bool:
     return completed >= today - timedelta(days=ACTIVITY_POINT_VALID_DAYS)
 
 
-def level_passed(level: int, stages: dict[str, StudentTrainingStageRecord]) -> bool:
-    """Level 1 or 2: every stage at its pass mark and the level total high enough."""
-    stage_ids, pass_pct = LEVEL_STAGES[level]
-    rows = [stages[stage_id] for stage_id in stage_ids if stage_id in stages]
-    return (
-        len(rows) == len(stage_ids)
-        and all(row.obtained_marks >= row.min_required for row in rows)
-        and sum(row.obtained_marks for row in rows) * 100 >= pass_pct * sum(row.max_marks for row in rows)
+def level_stages(
+    level: int, stages: dict[str, StudentTrainingStageRecord]
+) -> list[StudentTrainingStageRecord]:
+    """The stages staff record results for. The viva itself is not one of them."""
+    return sorted(
+        (row for row in stages.values() if row.level == level and row.evaluation_type != "ONE_ON_ONE"),
+        key=lambda row: row.stage_num,
     )
+
+
+def stage_passed(row: StudentTrainingStageRecord) -> bool:
+    if row.evaluation_type == "AI_MOCK":
+        return row.status_text == "Hire"
+    return row.obtained_marks >= row.min_required
+
+
+def level_total_reached(rows: list[StudentTrainingStageRecord]) -> bool:
+    return all(
+        sum(r.obtained_marks for r in rows) * 100 >= row.level_pass_pct * sum(r.max_marks for r in rows)
+        for row in rows
+    )
+
+
+def level_passed(level: int, stages: dict[str, StudentTrainingStageRecord]) -> bool:
+    """Every stage passed and the level total high enough. The stages come from the uploaded levels."""
+    rows = level_stages(level, stages)
+    return bool(rows) and all(stage_passed(row) for row in rows) and level_total_reached(rows)
 
 
 def viva_blockers(
@@ -94,21 +107,23 @@ def viva_blockers(
 ) -> list[str]:
     """What is still missing, in words the student can act on. Empty means eligible.
 
-    The third Level 3 stage is the viva itself, so Level 3 here means its test and mock interview.
+    The last Level 3 stage is the viva itself, so Level 3 here means the stages before it.
     has_viva: the points were valid when the viva was booked, so their expiry since then is ignored.
     """
     stages = {stage.stage_id: stage for stage in stage_rows}
     blockers: list[str] = []
 
-    for level in LEVEL_STAGES:
+    for level in (1, 2):
         if not level_passed(level, stages):
             blockers.append(f"Pass Level {level}.")
 
-    tech_test, mock = stages.get("L3-S1"), stages.get("L3-S2")
-    if tech_test is None or tech_test.obtained_marks < tech_test.min_required:
-        blockers.append("Pass the Level 3 test.")
-    if mock is None or mock.status_text != "Hire":
-        blockers.append("Pass the mock interview.")
+    # Level 3 is named stage by stage, because the viva is part of it.
+    final = level_stages(3, stages)
+    if not final:
+        blockers.append("Pass the Level 3 stages before the viva.")
+    blockers.extend(f"Level 3: pass {row.title}." for row in final if not stage_passed(row))
+    if not level_total_reached(final):
+        blockers.append(f"Level 3: reach {final[0].level_pass_pct}% in total.")
 
     today = datetime.now(INDIA).date()
     # Each activity counts once, however many times it was submitted.

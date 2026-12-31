@@ -1310,7 +1310,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   <div className="card-head">
                     <div>
                       <h2>Level marks</h2>
-                      <p>Level 1 needs 80%, Level 2 needs 60%. Each stage allows two attempts.</p>
+                      <p>Each stage allows two attempts.</p>
                     </div>
                   </div>
                   <div className="card-body stack">
@@ -1350,13 +1350,13 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                         <div>
                           <div className="stat-label">Level 1</div>
                           <div className="strong">
-                            {prog.l1Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l1Passed ? "passed" : "below 80%"}</span>
+                            {prog.l1Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l1Passed ? "passed" : `needs ${prog.l1Needs}`}</span>
                           </div>
                         </div>
                         <div>
                           <div className="stat-label">Level 2</div>
                           <div className="strong">
-                            {prog.l2Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l2Passed ? "passed" : "below 60%"}</span>
+                            {prog.l2Pct.toFixed(0)}% <span className="muted text-[12.5px]">{prog.l2Passed ? "passed" : `needs ${prog.l2Needs}`}</span>
                           </div>
                         </div>
                         <div>
@@ -2221,7 +2221,7 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                   </div>
                 ) : !progCheck.eligibleForOneOnOne ? (
                   <div className="empty">
-                    <p className="text-[12.5px]">To book a slot, pass Levels 1 and 2, the Level 3 test and the mock interview, and earn your activity points.</p>
+                    <p className="text-[12.5px]">To book a slot, pass Levels 1 and 2 and the Level 3 stages before the viva, and earn your activity points.</p>
                   </div>
                 ) : openPoolSlots.length === 0 ? (
                   <div className="empty">
@@ -2301,10 +2301,10 @@ export default function TrainingAndVettingPortal({ ctx }: { ctx: any }) {
                     const stages = trainingStages.filter((st: any) => st.level === lvl);
                     const meta =
                       lvl === 1
-                        ? { name: "Level 1 · Soft skills", cutoff: "Overall 80%, each stage 70%", passed: prog.l1Passed, pct: prog.l1Pct }
+                        ? { name: "Level 1 · Soft skills", cutoff: `Needs ${prog.l1Needs}`, passed: prog.l1Passed, pct: prog.l1Pct }
                         : lvl === 2
-                          ? { name: "Level 2 · Focus finder", cutoff: "Overall 60%, each stage 70%", passed: prog.l2Passed, pct: prog.l2Pct }
-                          : { name: "Level 3 · Hire tracking", cutoff: "Each stage 60%, plus activity points", passed: prog.overallPlacementReady, pct: prog.overallPlacementReady ? 100 : prog.l3PreSessionPassed ? 66 : 0 };
+                          ? { name: "Level 2 · Focus finder", cutoff: `Needs ${prog.l2Needs}`, passed: prog.l2Passed, pct: prog.l2Pct }
+                          : { name: "Level 3 · Hire tracking", cutoff: "Needs every stage and activity points", passed: prog.overallPlacementReady, pct: prog.overallPlacementReady ? 100 : prog.l3PreSessionPassed ? 66 : 0 };
                     const open = lvl === 1 || (lvl === 2 ? prog.l1Passed : prog.l1Passed && prog.l2Passed);
                     const state = meta.passed ? "done" : open ? "current" : "locked";
                     return { lvl, stages, meta, state };
