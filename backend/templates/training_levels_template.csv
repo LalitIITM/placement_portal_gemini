@@ -1,0 +1,12 @@
+stage_id,level,stage_num,title,description,evaluation_type,max_marks,min_required,level_pass_percent
+L1-S1,1,1,Placement Prep,Video-based communication training,MARKS,20,14,80
+L1-S2,1,2,Listening Comprehension I,Listen to audio and write a paragraph response via LMS,MARKS,20,14,80
+L1-S3,1,3,Listening Comprehension II,Listen and speak to answer given questions,MARKS,20,14,80
+L1-S4,1,4,Self-Introduction Video,Formally dressed video recording,MARKS,40,28,80
+L1-S5,1,5,Email Writing,Write formal/professional corporate emails,MARKS,20,14,80
+L2-S1,2,1,Behavioral Assessment,Scenario-based response & live training assessment,MARKS,20,14,60
+L2-S2,2,2,Self-Paced Aptitude Test,"Analytical, quantitative, and logical tests",MARKS,30,21,60
+L2-S3,2,3,Project Presentation,Present a short-term project added in resume,MARKS,30,21,60
+L3-S1,3,1,Technical Comprehensive Test,Test on syllabus and industry-based concepts,MARKS,25,15,0
+L3-S2,3,2,Technical AI Mock Interview,"Realistic, AI-evaluated interview simulation",AI_MOCK,0,0,0
+L3-S3,3,3,1-on-1 Session with Examiner,"Domain fundamentals, resume deep-dive & placement readiness",ONE_ON_ONE,0,0,0
