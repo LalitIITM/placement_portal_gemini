@@ -13,7 +13,7 @@ from app.modules.portal_state.models import (
     PortalStateSnapshot,
     StudentTrainingStageRecord,
 )
-from app.modules.portal_state.router import DEFAULT_STAGE_ROWS
+from app.modules.training_config.service import new_student_stage, published_config
 from app.shared.database import AsyncSessionLocal
 
 
@@ -28,10 +28,10 @@ async def qualify_for_viva(email: str, roll: str, completed: str | None = None) 
         await session.execute(
             delete(StudentTrainingStageRecord).where(StudentTrainingStageRecord.student_roll == roll)
         )
-        for row in DEFAULT_STAGE_ROWS:
+        for stage in (await published_config(session))[1]:
+            row = new_student_stage(roll, stage)
             session.add(
                 StudentTrainingStageRecord(
-                    student_roll=roll,
                     **{
                         **row,
                         "obtained_marks": row["max_marks"],

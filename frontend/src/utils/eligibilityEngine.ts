@@ -58,14 +58,39 @@ export function approvedActivityPoints(
   return ACTIVITY_CATALOG.filter((a) => ids.has(a.id)).reduce((sum, a) => sum + a.points, 0);
 }
 
-/** Every stage at its pass mark, and the level total at least passPct. */
-export function isLevelPassed(
-  stages: Array<Pick<TrainingStageScore, "obtainedMarks" | "minRequired" | "maxMarks">>,
-  passPct: number,
-): boolean {
-  const got = stages.reduce((sum, s) => sum + s.obtainedMarks, 0);
-  const max = stages.reduce((sum, s) => sum + s.maxMarks, 0);
-  return max > 0 && stages.every((s) => s.obtainedMarks >= s.minRequired) && got * 100 >= passPct * max;
+type StageResult = Pick<
+  TrainingStageScore,
+  "level" | "evaluationType" | "obtainedMarks" | "minRequired" | "maxMarks" | "levelPassPct" | "statusText"
+>;
+
+/** For the viva itself, use the examiner's evaluation. */
+export function isStagePassed(stage: StageResult): boolean {
+  return stage.evaluationType === "MARKS"
+    ? stage.obtainedMarks >= stage.minRequired
+    : stage.statusText === "Hire";
+}
+
+/** One level's marks and whether it is passed, without the viva. Same rule as level_passed in viva_rules.py. */
+export function levelProgress(stages: StageResult[], level: number) {
+  const scored = stages.filter((s) => s.level === level && s.evaluationType !== "ONE_ON_ONE");
+  const obtained = scored.reduce((sum, s) => sum + s.obtainedMarks, 0);
+  const max = scored.reduce((sum, s) => sum + s.maxMarks, 0);
+  const passPct = scored[0]?.levelPassPct ?? 0;
+  const passed = scored.length > 0 && scored.every(isStagePassed) && obtained * 100 >= passPct * max;
+  return { obtained, max, passPct, passed, pct: max > 0 ? (obtained / max) * 100 : passed ? 100 : 0 };
+}
+
+/** Level 3 results as text, for tables and exports. */
+export function levelThreeResults(stages: TrainingStageScore[]): { test: string; mock: string } {
+  const list = (type: TrainingStageScore["evaluationType"], text: (s: TrainingStageScore) => string) =>
+    stages
+      .filter((s) => s.level === 3 && s.evaluationType === type)
+      .map((s) => (s.attemptsUsed > 0 ? text(s) : "Not taken"))
+      .join(" | ") || "None";
+  return {
+    test: list("MARKS", (s) => `${s.obtainedMarks}/${s.maxMarks}`),
+    mock: list("AI_MOCK", (s) => s.statusText),
+  };
 }
 
 const LEVEL_LABELS: Record<ProgramLevelOption, string> = {

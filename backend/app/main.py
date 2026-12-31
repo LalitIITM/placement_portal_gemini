@@ -24,6 +24,9 @@ from app.modules.recruitment.seed import ensure_recruitment_seed
 from app.modules.student import models as student_models  # noqa: F401
 from app.modules.student.router import router as student_router
 from app.modules.training import models as training_models  # noqa: F401
+from app.modules.training_config import models as training_config_models  # noqa: F401
+from app.modules.training_config.router import router as training_config_router
+from app.modules.training_config.seed import ensure_training_config_seed
 from app.modules.training.router import router as training_router
 from app.modules.training.seed import ensure_training_seed
 from app.shared.database import AsyncSessionLocal
@@ -34,6 +37,7 @@ async def lifespan(app: FastAPI):
     async with AsyncSessionLocal() as session:
         await ensure_base_seed(session)
         await ensure_training_seed(session)
+        await ensure_training_config_seed(session)
         await ensure_recruitment_seed(session)
         await session.commit()
     yield
@@ -68,6 +72,7 @@ app.include_router(recruitment_router)
 app.include_router(placement_router)
 app.include_router(portal_state_router)
 app.include_router(activities_router)
+app.include_router(training_config_router)
 app.include_router(training_records_router)
 
 

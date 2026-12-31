@@ -21,7 +21,7 @@ from app.modules.audit.service import record_audit_event
 from app.modules.iam.models import RoleName
 from app.modules.iam.security import CurrentPrincipal, require_roles
 from app.modules.portal_state.models import ActivityPointSubmissionRecord, StudentTrainingStageRecord
-from app.modules.portal_state.viva_rules import ACTIVITIES, INDIA, activity_is_current, level_passed
+from app.modules.portal_state.viva_rules import ACTIVITIES, INDIA, activity_is_current, level_passed, level_stages
 from app.modules.student.models import Student
 from app.shared.database import get_db
 
@@ -63,6 +63,7 @@ def stage_dict(row: StudentTrainingStageRecord) -> dict[str, Any]:
         "evaluationType": row.evaluation_type,
         "maxMarks": row.max_marks,
         "minRequired": row.min_required,
+        "levelPassPct": row.level_pass_pct,
         "obtainedMarks": row.obtained_marks,
         "attemptsUsed": row.attempts_used,
         "maxAttempts": row.max_attempts,
@@ -134,9 +135,9 @@ async def apply_stage_results(
                     raise HTTPException(409, f"BRULE-05: the student has to pass Level {lower} first.")
         if row.attempts_used == 1 and item.attempt == 2:
             failed = row.status_text not in {"PASSED", "Hire"}
-            level_done = all(s.attempts_used > 0 for s in stages.values() if s.level == row.level)
+            level_done = all(s.attempts_used > 0 for s in level_stages(row.level, stages))
             # Every stage can be passed while the level total is still short; that also allows a retry.
-            if not failed and not (row.level < 3 and level_done and not level_passed(row.level, stages)):
+            if not failed and not (row.level_pass_pct > 0 and level_done and not level_passed(row.level, stages)):
                 raise HTTPException(
                     409, f"BRULE-10: {row.title} is passed, so there is no second attempt."
                 )

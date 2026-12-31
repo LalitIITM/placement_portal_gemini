@@ -22,6 +22,8 @@ class StudentTrainingStageRecord(Base, TimestampMixin):
     evaluation_type: Mapped[str] = mapped_column(String(24), nullable=False)
     max_marks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     min_required: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # The level total needed, in percent. The same on every stage of a level; 0 means no total is needed.
+    level_pass_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     obtained_marks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     attempts_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_attempts: Mapped[int] = mapped_column(Integer, default=2, nullable=False)

@@ -133,6 +133,7 @@ export type ActiveTab =
   | "IDENTITY"
   | "TRAINING"
   | "ACTIVITY_CATALOGUE"
+  | "TRAINING_LEVELS"
   | "QUESTION_BANKS"
   | "RECRUITMENT"
   | "PLACEMENT"
@@ -186,6 +187,8 @@ export interface TrainingStageScore {
   evaluationType: "MARKS" | "AI_MOCK" | "ONE_ON_ONE";
   maxMarks: number;
   minRequired: number;
+  /** Percent of the level total needed. The same on every stage of a level; 0 means none. */
+  levelPassPct: number;
   obtainedMarks: number;
   attemptsUsed: number;
   maxAttempts: number;

@@ -6,7 +6,8 @@ import {
 } from "./utils/validation";
 import {
   evaluateDriveEligibility,
-  isLevelPassed,
+  levelProgress,
+  levelThreeResults,
   isActivityPointValid,
   type EligibilityResult,
 } from "./utils/eligibilityEngine";
@@ -39,6 +40,7 @@ import {
   UserRound,
   Users,
   FileSpreadsheet,
+  Layers,
 } from "lucide-react";
 import AppShell, {
   type NavEntry,
@@ -96,7 +98,6 @@ import {
   INITIAL_JOBS,
   INITIAL_OFFERS,
   INITIAL_TRACKS,
-  INITIAL_TRAINING_STAGES,
   QUIZ_DURATION_SECONDS,
   buildInitialQuestionBank,
   dedupeEvaluationsByRoll,
@@ -116,6 +117,9 @@ export { ACTIVITY_CATALOG };
 
 const AdminGovernancePortal = lazy(
   () => import("./components/AdminGovernancePortal"),
+);
+const TrainingLevelsManagement = lazy(
+  () => import("./components/TrainingLevelsManagement"),
 );
 const ActivityCatalogueManagement = lazy(
   () => import("./components/ActivityCatalogueManagement"),
@@ -468,16 +472,15 @@ export default function App() {
     ];
 
     const rows = Array.from(studentMap.values()).map((st) => {
-      const stages = allStagesMap[st.roll] || INITIAL_TRAINING_STAGES;
-      const l1 = stages.filter((s) => s.level === 1);
-      const l2 = stages.filter((s) => s.level === 2);
-      const l1Obt = l1.reduce((acc, s) => acc + s.obtainedMarks, 0);
-      const l1Max = l1.reduce((acc, s) => acc + s.maxMarks, 0) || 120;
-      const l2Obt = l2.reduce((acc, s) => acc + s.obtainedMarks, 0);
-      const l2Max = l2.reduce((acc, s) => acc + s.maxMarks, 0) || 80;
-      const l3s1 = stages.find((s) => s.id === "L3-S1");
-      const l3s2 = stages.find((s) => s.id === "L3-S2");
-      const l3s3 = stages.find((s) => s.id === "L3-S3");
+      const stages = allStagesMap[st.roll] || trainingConfig;
+      const l1 = levelProgress(stages, 1);
+      const l2 = levelProgress(stages, 2);
+      const l3 = levelThreeResults(stages);
+      const stageList = (level: number) =>
+        stages
+          .filter((s) => s.level === level)
+          .map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`)
+          .join(" | ");
 
       const subs = activitySubmissions.filter(
         (sub) =>
@@ -532,19 +535,17 @@ export default function App() {
         st.fullName,
         st.email,
         st.status,
-        l1Obt,
-        l1Max,
-        isLevelPassed(l1, 80) ? "PASSED" : "IN_PROGRESS",
-        l1.map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`).join(" | "),
-        l2Obt,
-        l2Max,
-        isLevelPassed(l2, 60) ? "PASSED" : "IN_PROGRESS",
-        l2.map((s) => `${s.id}:${s.obtainedMarks}/${s.maxMarks}`).join(" | "),
-        l3s1
-          ? `${l3s1.obtainedMarks}/${l3s1.maxMarks} (${l3s1.statusText})`
-          : "0/25",
-        l3s2 ? l3s2.statusText : "Pending",
-        ev?.isPlacementReady ? "Yes" : l3s3?.statusText || "Pending",
+        l1.obtained,
+        l1.max,
+        l1.passed ? "PASSED" : "IN_PROGRESS",
+        stageList(1),
+        l2.obtained,
+        l2.max,
+        l2.passed ? "PASSED" : "IN_PROGRESS",
+        stageList(2),
+        l3.test,
+        l3.mock,
+        ev?.isPlacementReady ? "Yes" : "Pending",
         approvedPts,
         pendingSubs.length,
         subs
@@ -981,15 +982,10 @@ export default function App() {
       .filter((r) => r.role === "STUDENT")
       .forEach((st) => {
         const roll = (st.email.split("@")[0] || "").trim().toUpperCase();
-        const stages = allStagesMap[roll] || [];
-        const l1Obt = stages
-          .filter((s) => s.level === 1)
-          .reduce((a, s) => a + s.obtainedMarks, 0);
-        const l2Obt = stages
-          .filter((s) => s.level === 2)
-          .reduce((a, s) => a + s.obtainedMarks, 0);
-        const l3s1 = stages.find((s) => s.id === "L3-S1");
-        const l3s2 = stages.find((s) => s.id === "L3-S2");
+        const stages = allStagesMap[roll] || trainingConfig;
+        const l1 = levelProgress(stages, 1);
+        const l2 = levelProgress(stages, 2);
+        const l3 = levelThreeResults(stages);
         const ev = evaluations.find(
           (e) =>
             String(e.studentRoll || "")
@@ -1027,10 +1023,10 @@ export default function App() {
             roll,
             st.fullName,
             st.email,
-            `${l1Obt}/120`,
-            `${l2Obt}/80`,
-            l3s1 ? `${l3s1.obtainedMarks}/${l3s1.maxMarks}` : "0/25",
-            l3s2?.statusText || "Pending",
+            `${l1.obtained}/${l1.max}`,
+            `${l2.obtained}/${l2.max}`,
+            l3.test,
+            l3.mock,
             approvedPts,
             ev
               ? ev.isPlacementReady
@@ -1580,9 +1576,9 @@ export default function App() {
     useState<QuizDomainOption>("DATA_SCIENCE");
   const [studentApplyingTrack, setStudentApplyingTrack] =
     useState<StudentTrackOption>("INTERNSHIP");
-  const [trainingStages, setTrainingStages] = useState<TrainingStageScore[]>(
-    INITIAL_TRAINING_STAGES,
-  );
+  // The published levels with no results: what a student without saved marks sees.
+  const [trainingConfig, setTrainingConfig] = useState<TrainingStageScore[]>([]);
+  const [trainingStages, setTrainingStages] = useState<TrainingStageScore[]>([]);
   const [trainingStagesByRoll, setTrainingStagesByRoll] = useState<
     Record<string, TrainingStageScore[]>
   >({});
@@ -2514,7 +2510,19 @@ export default function App() {
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        const configRes = await apiFetch("/api/v1/training/config/current");
+        if (!configRes.ok) throw new Error(`HTTP ${configRes.status}`);
+        const publishedStages: TrainingStageScore[] = (
+          await configRes.json()
+        ).stages.map((stage: TrainingStageScore) => ({
+          ...stage,
+          obtainedMarks: 0,
+          attemptsUsed: 0,
+          maxAttempts: 2,
+          statusText: "PENDING",
+        }));
         if (cancelled) return;
+        setTrainingConfig(publishedStages);
         setActivityCatalogueLoading(true);
 
         try {
@@ -2586,7 +2594,7 @@ export default function App() {
         ) {
           setTrainingStages(snapByRoll[rollToFetch]);
         } else {
-          setTrainingStages(INITIAL_TRAINING_STAGES);
+          setTrainingStages(publishedStages);
         }
         if (Array.isArray(data.activitySubmissions)) {
           setActivitySubmissions(data.activitySubmissions);
@@ -5849,30 +5857,11 @@ export default function App() {
   // Increment 3: Live Eligibility Engine Evaluation (BRULE-21 to BRULE-25)
   // The server repeats the viva conditions in portal_state/viva_rules.py. Change both together.
   const computeTrainingAndActivityProgress = () => {
-    const l1Stages = trainingStages.filter((s) => s.level === 1);
-    const l1Max = l1Stages.reduce((acc, s) => acc + s.maxMarks, 0);
-    const l1Obt = l1Stages.reduce((acc, s) => acc + s.obtainedMarks, 0);
-    const l1Pct = l1Max ? (l1Obt / l1Max) * 100 : 0;
-    const l1StagesPassed = l1Stages.every(
-      (s) => s.obtainedMarks >= s.minRequired,
-    );
-    const l1Passed = l1StagesPassed && l1Pct >= 80;
-
-    const l2Stages = trainingStages.filter((s) => s.level === 2);
-    const l2Max = l2Stages.reduce((acc, s) => acc + s.maxMarks, 0);
-    const l2Obt = l2Stages.reduce((acc, s) => acc + s.obtainedMarks, 0);
-    const l2Pct = l2Max ? (l2Obt / l2Max) * 100 : 0;
-    const l2StagesPassed = l2Stages.every(
-      (s) => s.obtainedMarks >= s.minRequired,
-    );
-    const l2Passed = l2StagesPassed && l2Pct >= 60;
-
-    const l3TechTest = trainingStages.find((s) => s.id === "L3-S1")!;
-    const l3AiMock = trainingStages.find((s) => s.id === "L3-S2")!;
-    const l3OneOnOne = trainingStages.find((s) => s.id === "L3-S3")!;
-    const l3PreSessionPassed =
-      l3TechTest.obtainedMarks >= l3TechTest.minRequired &&
-      l3AiMock.statusText === "Hire";
+    const levelNeeds = (passPct: number) =>
+      passPct > 0 ? `${passPct}% overall and every stage` : "every stage";
+    const l1 = levelProgress(trainingStages, 1);
+    const l2 = levelProgress(trainingStages, 2);
+    const l3PreSessionPassed = levelProgress(trainingStages, 3).passed;
 
     const activeRollForPoints = resolveActiveStudentRoll();
     const validSubmittedIds = new Set(
@@ -5963,28 +5952,24 @@ export default function App() {
           : hasInternshipBadge || hasFullTimeBadge;
 
     const eligibleForOneOnOne =
-      l1Passed && l2Passed && l3PreSessionPassed && meetsTableMinimums;
+      l1.passed && l2.passed && l3PreSessionPassed && meetsTableMinimums;
     const studentEval = evaluations.find(
       (ev) =>
         String(ev.studentRoll || "")
           .trim()
           .toUpperCase() === activeRollForPoints,
     );
-    const oneOnOneCleared = studentEval
-      ? Boolean(studentEval.isPlacementReady)
-      : l3OneOnOne.statusText === "Yes";
+    const oneOnOneCleared = Boolean(studentEval?.isPlacementReady);
     const overallPlacementReady =
       eligibleForOneOnOne && domainTrackQuizPassed && oneOnOneCleared;
 
     return {
-      l1Obt,
-      l1Max,
-      l1Pct,
-      l1Passed,
-      l2Obt,
-      l2Max,
-      l2Pct,
-      l2Passed,
+      l1Pct: l1.pct,
+      l1Passed: l1.passed,
+      l1Needs: levelNeeds(l1.passPct),
+      l2Pct: l2.pct,
+      l2Passed: l2.passed,
+      l2Needs: levelNeeds(l2.passPct),
       l3PreSessionPassed,
       table1Points,
       table2Points,
@@ -6162,18 +6147,12 @@ export default function App() {
 
   const handleDownloadSampleTrainingCsv = () => {
     const header = "roll_no,stage_id,attempt_no,score_or_outcome";
-    const sampleRows = [
-      `${coordTargetRoll},L1-S1,1,18`,
-      `${coordTargetRoll},L1-S2,1,17`,
-      `${coordTargetRoll},L1-S3,2,18`,
-      `${coordTargetRoll},L1-S4,1,36`,
-      `${coordTargetRoll},L1-S5,1,18`,
-      `${coordTargetRoll},L2-S1,1,16`,
-      `${coordTargetRoll},L2-S2,1,25`,
-      `${coordTargetRoll},L2-S3,1,24`,
-      `${coordTargetRoll},L3-S1,1,20`,
-      `${coordTargetRoll},L3-S2,1,Hire`,
-    ];
+    const sampleRows = trainingStages
+      .filter((stage) => stage.evaluationType !== "ONE_ON_ONE")
+      .map(
+        (stage) =>
+          `${coordTargetRoll},${stage.id},1,${stage.evaluationType === "MARKS" ? stage.maxMarks : "Hire"}`,
+      );
     const blob = new Blob([[header, ...sampleRows].join("\n")], {
       type: "text/csv;charset=utf-8;",
     });
@@ -6210,7 +6189,7 @@ export default function App() {
 
       const updatesByRoll = new Map<
         string,
-        Map<string, { attemptNo: number; rawVal: string }>
+        Map<string, { attemptNo: number; rawVal: string; isMarks: boolean }>
       >();
       const errors: string[] = [];
       let appliedCount = 0;
@@ -6229,7 +6208,8 @@ export default function App() {
           errors.push(`Row ${i + 1}: Missing roll_no.`);
           continue;
         }
-        const stage = INITIAL_TRAINING_STAGES.find(
+        // Each student is checked against the version of the levels they are on.
+        const stage = (trainingStagesByRoll[rollNo] ?? trainingConfig).find(
           (s) => s.id === stageId.toUpperCase(),
         );
         if (!stage || stage.evaluationType === "ONE_ON_ONE") {
@@ -6263,7 +6243,11 @@ export default function App() {
         if (!updatesByRoll.has(rollNo)) {
           updatesByRoll.set(rollNo, new Map());
         }
-        updatesByRoll.get(rollNo)!.set(stage.id, { attemptNo, rawVal });
+        updatesByRoll.get(rollNo)!.set(stage.id, {
+          attemptNo,
+          rawVal,
+          isMarks: stage.evaluationType === "MARKS",
+        });
         appliedCount++;
       }
 
@@ -6274,15 +6258,15 @@ export default function App() {
         try {
           await saveTrainingResults(
             rollNo,
-            Array.from(stageMap, ([stageId, { attemptNo, rawVal }]) => ({
+            Array.from(stageMap, ([stageId, { attemptNo, rawVal, isMarks }]) => ({
               stageId,
               attempt: attemptNo,
-              ...(stageId === "L3-S2"
-                ? {
+              ...(isMarks
+                ? { marks: Number(rawVal) }
+                : {
                     outcome:
                       rawVal.toLowerCase() === "hire" ? "Hire" : "No-Hire",
-                  }
-                : { marks: Number(rawVal) }),
+                  }),
             })),
             marksReason,
           );
@@ -6902,6 +6886,11 @@ export default function App() {
         icon: FileSpreadsheet,
       },
       {
+        tab: "TRAINING_LEVELS",
+        label: "Training levels",
+        icon: Layers,
+      },
+      {
         tab: "TRAINING",
         label: "Training review",
         icon: ListChecks,
@@ -6943,6 +6932,11 @@ export default function App() {
         tab: "ACTIVITY_CATALOGUE",
         label: "Activity Catalogue",
         icon: FileSpreadsheet,
+      },
+      {
+        tab: "TRAINING_LEVELS",
+        label: "Training levels",
+        icon: Layers,
       },
       {
         tab: "TRAINING",
@@ -7121,6 +7115,10 @@ export default function App() {
       description: isStaffRole
         ? "Answer questions from students, recruiters and examiners."
         : "Ask the placement office a question and follow the replies.",
+    },
+    TRAINING_LEVELS: {
+      title: "Training levels",
+      description: "Set the stages and pass marks of Levels 1, 2 and 3.",
     },
     ACTIVITY_CATALOGUE: {
       title: "Activity Catalogue",
@@ -7683,6 +7681,21 @@ export default function App() {
               />
             </Suspense>
           )}
+          {activeTab === "TRAINING_LEVELS" &&
+            (user.role === "ADMIN" ||
+              user.role === "PLACEMENT_COORDINATOR") && (
+              <Suspense
+                fallback={
+                  <div className="p-8 text-center text-sm text-muted">
+                    Loading training levels...
+                  </div>
+                }
+              >
+                <TrainingLevelsManagement
+                  onPublished={() => setLoadTry((n) => n + 1)}
+                />
+              </Suspense>
+            )}
           {activeTab === "ACTIVITY_CATALOGUE" &&
             (user.role === "ADMIN" ||
               user.role === "PLACEMENT_COORDINATOR") && (

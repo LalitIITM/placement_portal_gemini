@@ -5,7 +5,7 @@ import {
   isActivityPointValid,
   type EligibilityContext,
   approvedActivityPoints,
-  isLevelPassed,
+  levelProgress,
 } from "../utils/eligibilityEngine.js";
 import { INITIAL_JOBS, INITIAL_TRACKS } from "../data/seedCatalog.js";
 import type { JobDriveItem } from "../types/portal.js";
@@ -181,10 +181,31 @@ test("approvedActivityPoints uses the catalogue points and counts each valid act
   );
 });
 
-test("isLevelPassed needs every stage and the total", () => {
-  const stage = (obtainedMarks: number) => ({ obtainedMarks, minRequired: 14, maxMarks: 20 });
-  assert.equal(isLevelPassed([stage(16), stage(16)], 80), true);
-  assert.equal(isLevelPassed([stage(20), stage(13)], 80), false);
-  assert.equal(isLevelPassed([stage(14), stage(14)], 80), false);
-  assert.equal(isLevelPassed([], 80), false);
+test("levelProgress needs every stage and the level total, and leaves out the viva", () => {
+  const stage = (obtainedMarks: number, levelPassPct = 80) => ({
+    level: 3 as const,
+    evaluationType: "MARKS" as const,
+    obtainedMarks,
+    minRequired: 14,
+    maxMarks: 20,
+    levelPassPct,
+    statusText: "PASSED",
+  });
+  const other = (evaluationType: "AI_MOCK" | "ONE_ON_ONE", statusText: string) => ({
+    ...stage(0),
+    evaluationType,
+    statusText,
+    minRequired: 0,
+    maxMarks: 0,
+  });
+  const passed = (...stages: Parameters<typeof levelProgress>[0]) => levelProgress(stages, 3).passed;
+  assert.equal(passed(stage(16), stage(16)), true);
+  assert.equal(passed(stage(20), stage(13)), false);
+  assert.equal(passed(stage(14), stage(14)), false);
+  assert.equal(passed(stage(14, 0), stage(14, 0)), true);
+  assert.equal(passed(stage(16), other("AI_MOCK", "PENDING")), false);
+  assert.equal(passed(stage(16), other("AI_MOCK", "Hire"), other("ONE_ON_ONE", "PENDING")), true);
+  assert.equal(passed(), false);
+  assert.equal(levelProgress([stage(16), stage(14)], 3).pct, 75);
+  assert.equal(levelProgress([stage(16)], 1).passed, false);
 });

@@ -1,5 +1,5 @@
 import ProfileDialog from "./ProfileDialog";
-import { approvedActivityPoints, isLevelPassed } from "../utils/eligibilityEngine";
+import { approvedActivityPoints, levelProgress, levelThreeResults } from "../utils/eligibilityEngine";
 import VivaDetails from "./VivaDetails";
 import { useState } from "react";
 import {
@@ -193,29 +193,21 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
   const trainingRows = (studentRegs as RegistrationRequestRecord[]).map((st) => {
     const roll = rollOf(st.email);
     const stages: any[] = trainingStagesByRoll?.[roll] ?? [];
-    const sum = (list: any[], key: string) => list.reduce((acc, s) => acc + (s[key] || 0), 0);
-    const l1 = stages.filter((s) => s.level === 1);
-    const l2 = stages.filter((s) => s.level === 2);
-    const l1Obt = sum(l1, "obtainedMarks");
-    const l1Max = sum(l1, "maxMarks") || 120;
-    const l2Obt = sum(l2, "obtainedMarks");
-    const l2Max = sum(l2, "maxMarks") || 80;
-    const l3s1 = stages.find((s) => s.id === "L3-S1");
-    const l3s2 = stages.find((s) => s.id === "L3-S2");
+    const l1 = levelProgress(stages, 1);
+    const l2 = levelProgress(stages, 2);
+    const l3 = levelThreeResults(stages);
     const subs = (activitySubmissions || []).filter((sub: any) => rollOf(sub.studentEmail) === roll);
     const ev = (evaluations || []).find((e: any) => String(e.studentRoll || "").trim().toUpperCase() === roll);
     return {
       id: st.id,
       name: st.fullName,
       roll,
-      l1Obt,
-      l1Max,
-      l1Passed: isLevelPassed(l1, 80),
-      l2Obt,
-      l2Max,
-      l2Passed: isLevelPassed(l2, 60),
-      l3Test: l3s1 ? `${l3s1.obtainedMarks} / ${l3s1.maxMarks}` : "not taken",
-      l3Mock: l3s2?.statusText ? String(l3s2.statusText).toLowerCase() : "not done",
+      l1Text: l1.max ? `${l1.obtained} / ${l1.max}` : "Not started",
+      l1Passed: l1.passed,
+      l2Text: l2.max ? `${l2.obtained} / ${l2.max}` : "Not started",
+      l2Passed: l2.passed,
+      l3Test: l3.test,
+      l3Mock: l3.mock,
       points: approvedActivityPoints(subs),
       pendingCnt: subs.filter((s: any) => s.reviewStatus === "PENDING_COORDINATOR").length,
       badgeCount: (badges || []).filter(
@@ -953,7 +945,6 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
           <div className="card-head">
             <div>
               <h2>Training progress</h2>
-              <p>Level 1 needs 80%, Level 2 needs 60%.</p>
             </div>
           </div>
           {trainingRows.length === 0 ? (
@@ -981,11 +972,11 @@ export default function AdminGovernancePortal({ ctx }: { ctx: any }) {
                         <div className="cell-sub mono">{r.roll}</div>
                       </td>
                       <td className="num">
-                        {r.l1Obt} / {r.l1Max}
+                        {r.l1Text}
                         <div className="cell-sub">{r.l1Passed ? "Passed" : "In progress"}</div>
                       </td>
                       <td className="num">
-                        {r.l2Obt} / {r.l2Max}
+                        {r.l2Text}
                         <div className="cell-sub">{r.l2Passed ? "Passed" : "In progress"}</div>
                       </td>
                       <td>

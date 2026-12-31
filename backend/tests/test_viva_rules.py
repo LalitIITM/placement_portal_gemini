@@ -176,8 +176,7 @@ async def test_viva_needs_every_condition(client, admin, student):
     assert refused.json()["detail"]["reasons"] == [
         "Pass Level 1.",
         "Pass Level 2.",
-        "Pass the Level 3 test.",
-        "Pass the mock interview.",
+        "Pass the Level 3 stages before the viva.",
         "Earn the activity points for your track.",
     ]
 
@@ -194,7 +193,7 @@ async def test_viva_needs_every_condition(client, admin, student):
     await set_stage("L1-S1", obtained_marks=20)
 
     await set_stage("L3-S2", status_text="No Hire")
-    assert await reasons() == ["Pass the mock interview."]
+    assert await reasons() == ["Level 3: pass Technical AI Mock Interview."]
     await set_stage("L3-S2", status_text="Hire")
 
     await set_points(completed_date=(date.today() - timedelta(days=183)).isoformat())
@@ -350,7 +349,7 @@ async def test_staff_cannot_give_a_viva_to_an_ineligible_student(client, admin, 
     await fail_test()
     refused = await client.post(f"/api/v1/portal-state/examiner-slots/{slot_id}/approve", headers=admin)
     assert refused.status_code == 403, refused.text
-    assert "Pass the Level 3 test." in refused.json()["detail"]
+    assert "Level 3: pass Technical Comprehensive Test." in refused.json()["detail"]
 
 
 @pytest.mark.asyncio
